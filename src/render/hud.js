@@ -88,8 +88,12 @@ export function createHud() {
     const ransom = ransomOf(world);
     gainLife = Math.max(0, gainLife - dt);
     if (ransom && points !== null && ransom.points > points) {
-      gain = (gainLife > 0 ? gain : 0) + (ransom.points - points);
-      gainLife = 0.9;
+      // 0.8초 단위로 묶어 보여 준다
+      if (gainLife <= 0) {
+        gain = 0;
+        gainLife = 0.8;
+      }
+      gain += ransom.points - points;
     }
     points = ransom ? ransom.points : null;
   }

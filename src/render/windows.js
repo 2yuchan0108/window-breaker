@@ -140,8 +140,20 @@ export function createWindowLayer() {
     const accent = bombAccent(o.state);
     frame(ctx, o, accent, '논리 폭탄');
     const shiver = warn ? 0 : Math.sin(t * (o.state === 'charge' ? 22 : 13)) * 3;
-    if (warn) drawIcon(ctx, o.targetType, w / 2, 88 + Math.sin(t * 3) * 3, 32, t);
-    else bombIcon(ctx, w / 2 + shiver, 88, 30, t);
+    if (!warn) {
+      bombIcon(ctx, w / 2 + shiver, 88, 30, t);
+    } else if (o.targetType === 'trojan') {
+      // 목마와, 게임 속에서 위장한 모습을 함께 보여 준다
+      drawIcon(ctx, 'trojan', w / 2 - 18, 90 + Math.sin(t * 3) * 3, 32, t, undefined, { revealed: true, fuse: 0 });
+      drawIcon(ctx, 'trojan', w - 38, 106, 15, t);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 10px ${FONT_UI}`;
+      ctx.fillStyle = '#b8ffd6';
+      ctx.fillText('위장 모습', w - 38, 132);
+    } else {
+      drawIcon(ctx, o.targetType, w / 2, 88 + Math.sin(t * 3) * 3, 32, t);
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = accent;

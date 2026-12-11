@@ -542,7 +542,7 @@ kbd {
   .caption { margin: 8px 0 14px; }
   .caption.second { margin-top: 5px; margin-bottom: 14px; }
   .stage-note { margin-top: 3px; }
-  .card { gap: 2px; padding-block: 7px; }
+  .card { gap: 2px; padding-block: 10px 6px; }
   .card strong { font-size: 17px; }
   .title-screen .menu.horizontal { margin-top: 8px; }
   .tabs { margin-bottom: 8px; }

@@ -410,4 +410,4 @@ export const sprites4 = {
 };
 
 // 창형 객체 속 그림 등에서 색을 모를 때 쓰는 기본색
-export const MOB_COLORS = { virus: '#7dff5a', worm: '#ff6bb5', trojan: '#d89a4a' };
+export const MOB_COLORS = { virus: '#7dff5a', worm: '#c6ff4d', trojan: '#ffd84d' };

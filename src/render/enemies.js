@@ -478,11 +478,11 @@ const look = { x: 0, y: 0 };
 const glowState = new WeakMap();
 
 // 창 속 그림이나 방향 표시에 쓰는 정지 아이콘
-export function drawIcon(ctx, name, x, y, R, age, color = MOB_COLORS[name] ?? '#ff6a9a') {
+export function drawIcon(ctx, name, x, y, R, age, color = MOB_COLORS[name] ?? '#ff6a9a', data = {}) {
   ctx.save();
   ctx.translate(x, y);
   ctx.lineJoin = 'round';
-  (sprites[name] ?? sprites.virus)(ctx, R, age, palette(color, 0), { data: {} }, { x: 0, y: 0.4 });
+  (sprites[name] ?? sprites.virus)(ctx, R, age, palette(color, 0), { data }, { x: 0, y: 0.4 });
   ctx.restore();
 }
 
