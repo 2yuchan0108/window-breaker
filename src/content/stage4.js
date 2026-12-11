@@ -2,7 +2,7 @@
 import { VIEW, clamp } from '../core/shared.js';
 import { createScript } from './script.js';
 import { calmWindow, sweep } from './boss.js';
-import { wave, row, gates, tunnelRings, scanLines } from './stages.js';
+import { wave, row, gates, tunnelRings, checker, scanLines, blooms } from './stages.js';
 import { clearOverlays, spawnIdiot, spawnBomb } from './overlays.js';
 import { spawnWorm } from './virus.js';
 import { huntLoop, pressureLoop, heated, ZONERS } from './patterns.js';
@@ -106,49 +106,104 @@ function* terminalWaves(w) {
   yield* mixed(w, [...virusRow(3, 0.2), ['charger', -0.6, -0.4], ['charger', 0.6, -0.4, { wait: 1.6 }]], [], 8);
 }
 
+// 구간 안의 소제목 배너. 잠깐 숨을 돌릴 틈이 된다.
+function* theme(w, title, subtitle) {
+  w.emit('banner', { title, subtitle, duration: 2, style: 'spell' });
+  w.emit('sfx', { name: 'glitch' });
+  yield 1.2;
+}
+
+// 보급품은 지금 플레이어가 있는 곳으로 보낸다(긴 구간에서 놓치지 않게).
+function supply(w, ...kinds) {
+  kinds.forEach((kind, i) => w.spawnItem(kind, w.player.x + (i - (kinds.length - 1) / 2) * 50, w.player.y, 700));
+}
+
+// 웜 행렬: 좌우에서 번갈아 줄지어 지나간다.
+function* wormParade(w, rows, gap = 2.2) {
+  for (let i = 0; i < rows.length; i++) {
+    spawnWorm(w, { fy: rows[i], dir: i % 2 ? -1 : 1 });
+    yield gap;
+  }
+}
+
+// 트로이 매복: 네 귀퉁이에서 한꺼번에 위장한 채 다가온다.
+const ambush = (spread, rise) => [[-spread, -rise], [spread, rise], [spread, -rise], [-spread, rise]]
+  .map(([fx, fy], i) => ['trojan', fx, fy, {}, i ? 0.5 : 0]);
+
 // 각 보스 앞의 웨이브. 바이러스 몹과 기존 몹이 섞여 나오고 뒤로 갈수록 까다로워진다.
 // 논리 폭탄이 떠 있는 동안에는 대상 몹이 함께 나온다: 그 몹은 피해서 나머지만 골라 쏜다.
 const ZONE_WAVES = [
-  // 랜섬웨어 전: 소개 + idiot 창
+  // 랜섬웨어 전: 감염 입구 → 큐브 오류 지대 → 웜 행렬
   function* (w) {
+    yield* theme(w, '감염 입구', '바이러스가 몰려온다');
     yield* mixed(w, [...virusRow(3, -0.3), ...row('drone', 3, 0.35, 0.4)], [], 8);
     yield* mixed(w, [...trojans([-0.5, -0.2], [0.5, 0.2]), ['turret', 0, -0.35], ['charger', 0, 0.4, { wait: 1.8 }]], [], 10);
     spawnIdiot(w);
     yield* mixed(w, [['mine', -0.5, -0.3], ['mine', 0.5, -0.3], ['mine', 0, 0.4, {}, 1.2]],
       [{ fy: -0.35, dir: 1 }, { fy: 0.35, dir: -1 }], 10);
-    yield* tunnelRings(w, 5, '#7dff5a');
-    w.spawnItem('power', 0, 40, 900);
+
+    yield* theme(w, '큐브 오류 지대', '깨진 벽의 틈을 찾아라');
+    for (const e of virusRow(2, -0.5)) w.spawnEnemy(e[0], { x: 0, y: 0, z: VIEW.Z_FAR, fx: e[1], fy: e[2] });
+    yield* gates(w, 5, '#7dff5a');
+    supply(w, 'life', 'power');
+    yield* tunnelRings(w, 4, '#7dff5a');
+
+    yield* theme(w, '웜 행렬', '머리를 노려라');
     spawnIdiot(w);
+    yield* wormParade(w, [-0.4, 0.3, -0.1]);
+    yield* mixed(w, [['sniper', -0.8, -0.6], ['sniper', 0.8, 0.5, {}, 1]], [{ fy: 0.45, dir: -1 }], 9);
     yield* mixed(w, [['splitter', 0, -0.1], ...virusRow(3, -0.45), ['trojan', 0, 0.3, {}, 1.5], ['sniper', 0.8, -0.6]], [], 11);
   },
-  // 웜 퀸 전: 논리 폭탄
+  // 웜 퀸 전: 논리 폭탄 → 트로이 매복 → 감염된 둥지
   function* (w) {
+    yield* theme(w, '지뢰밭 프로세스', 'Danger 창의 몹은 쏘지 마라');
     spawnBomb(w, 'virus');
-    yield 0.8;
     // 바이러스는 두고 드론과 포탑만 골라 쏜다
     yield* mixed(w, [...virusRow(2, -0.1), ['turret', -0.6, -0.35], ...row('drone', 3, 0.4, 0.4), ['sniper', 0.8, -0.6, {}, 1]], [], 10);
     yield* mixed(w, [['shield', 0, 0], ...trojans([-0.6, 0.3], [0.6, -0.2]), ...row('charger', 3, -0.5, 0.8, { wait: 1.2 })], [], 10);
-    w.spawnItem('bomb', 0, 40, 900);
+
+    yield* theme(w, '트로이 매복', '아이템처럼 보여도 믿지 마라');
+    supply(w, 'power', 'bomb'); // 진짜 보급품 사이로 위장한 목마가 섞여 온다
+    yield* mixed(w, [...ambush(0.75, 0.5), ['drone', 0, -0.5, {}, 1]], [], 9);
+    yield* mixed(w, [...ambush(0.45, 0.3), ['sniper', 0, -0.75], ...row('charger', 2, 0.1, 0.9, { wait: 1.3 })], [], 9);
+    supply(w, 'life');
     spawnIdiot(w);
+
+    yield* theme(w, '역류 구간', '웜이 거꾸로 올라온다');
+    yield* wormParade(w, [0.4, -0.35], 2.5);
+    yield* tunnelRings(w, 5, '#ffd84d');
+
+    yield* theme(w, '감염된 둥지', '웜 사이로 골라 쏴라');
     spawnBomb(w, 'worm');
-    yield 0.6;
-    // 웜 사이로 분열체와 저격수를 쏜다
     yield* mixed(w, [['splitter', -0.4, -0.2], ['sniper', -0.8, -0.6], ['sniper', 0.8, -0.6, {}, 1], ...virusRow(2, 0.45)],
       [{ fy: 0.1, dir: -1 }], 11);
     yield* gates(w, 3, '#9bf6a0');
     yield* mixed(w, [['turret', -0.55, -0.2], ['turret', 0.55, -0.2], ...virusRow(3, 0.35)], [{ fy: -0.4, dir: 1 }], 11);
   },
-  // 제로데이 전: 전부 섞어서
+  // 제로데이 전: 연쇄 폭탄 → 팝업 폭주 → 시스템 붕괴
   function* (w) {
+    yield* theme(w, '연쇄 폭탄', '대상이 계속 바뀐다');
     spawnIdiot(w);
     spawnBomb(w, 'trojan');
     yield* mixed(w, [...trojans([-0.35, 0], [0.35, 0.1]), ['shield', 0, -0.3], ['sniper', -0.8, -0.6], ...virusRow(3, 0.45), ['trojan', 0, 0.4, {}, 3]], [], 10);
     spawnBomb(w, 'virus');
     yield* mixed(w, [...virusRow(3, 0.1), ['turret', -0.65, -0.35], ['splitter', 0.5, -0.2], ...row('mine', 3, 0.55, 0.4)],
       [{ fy: -0.4, dir: -1 }], 11);
-    yield* scanLines(w, 3);
-    w.spawnItem('power', 0, 40, 900);
-    spawnIdiot(w);
+    supply(w, 'life', 'power');
+
+    yield* theme(w, '팝업 폭주', 'X 를 눌러 시야를 되찾아라');
+    for (let i = 0; i < 3; i++) spawnIdiot(w);
+    yield* mixed(w, [['shield', -0.4, 0], ['shield', 0.4, 0, {}, 1], ...row('drone', 4, -0.5, 0.5)], [], 10);
+    yield* mixed(w, [['turret', 0, -0.35], ['splitter', -0.5, 0.3], ...row('mine', 3, 0.5, 0.6)], [], 9);
+
+    yield* theme(w, '큐브 붕괴', '칸을 옮겨 다녀라');
+    supply(w, 'bomb');
+    yield* checker(w, 4, '#9bf6a0');
+    yield* scanLines(w, 4);
+    yield* blooms(w, 2, '#7dff5a');
+
+    yield* theme(w, '시스템 붕괴', '마지막 감염 파동');
+    supply(w, 'life');
     spawnBomb(w, 'worm');
     yield* mixed(w, [['shield', -0.45, 0], ['turret', 0.55, -0.3], ['sniper', 0, -0.75, {}, 1], ['trojan', 0, 0.3, {}, 1],
       ...row('charger', 3, 0.6, 0.7, { wait: 1.6 })], [{ fy: 0, dir: 1 }, { fy: -0.5, dir: -1 }], 13);
@@ -177,9 +232,9 @@ function* bossFight(w, index) {
 export function* stage4(w, flow, source) {
   const skip = Number.isInteger(w.startBoss) ? clamp(w.startBoss, 0, STAGE4_BOSSES.length - 1) : null;
   const layers = () => {
-    flow.hunt = createScript(huntLoop(w, source, ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.65), delay: 1.5 }));
+    flow.hunt = createScript(huntLoop(w, source, ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.75), delay: 1.5 }));
     flow.zone = createScript(huntLoop(w, source, ZONERS, { every: heated(w, 1.3), delay: 2.5 }));
-    flow.press = createScript(pressureLoop(w, source, { cycle: 0.8, delay: 1, color: '#9bf6a0' }));
+    flow.press = createScript(pressureLoop(w, source, { cycle: 0.9, delay: 1, color: '#9bf6a0' }));
   };
   const quiet = () => { flow.hunt = flow.press = flow.zone = null; };
 

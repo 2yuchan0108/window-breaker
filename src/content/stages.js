@@ -44,7 +44,7 @@ export function* tunnelRings(w, count, color) {
   yield 2.0;
 }
 
-function* checker(w, count, color) {
+export function* checker(w, count, color) {
   for (let i = 0; i < count; i++) {
     lattice(w, { parity: i % 2, T: 2.8, color });
     yield pace(w, 1.6);
