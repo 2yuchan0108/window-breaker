@@ -3,6 +3,7 @@ import { TAU, clamp, lerp, project } from '../core/shared.js';
 import { rgba, pathPoints, polyPath, fitText, FONT_UI, FONT_MONO } from './util.js';
 import { THEMES, themeIndex } from './background.js';
 import { padlock } from './spritekit.js';
+import { largestPiece } from './split.js';
 
 const TOP = 36; // 타이틀 바(28px) 아래
 
@@ -227,10 +228,11 @@ export function createHud() {
     return w;
   }
 
-  function drawBoss(ctx, W) {
+  // area = 가로 방향으로 보스 바를 놓을 구간 (창이 갈라지면 넓은 쪽)
+  function drawBoss(ctx, area) {
     if (!boss) return;
-    const w = Math.min(600, W - 28);
-    const x = (W - w) / 2;
+    const w = Math.min(600, area.w - 28);
+    const x = area.x + (area.w - w) / 2;
     const y = TOP + 52 - (1 - bossIn) * 14;
     ctx.globalAlpha = bossIn;
     panel(ctx, x, y, w, 40, '#ff6a88', 10);
@@ -304,9 +306,9 @@ export function createHud() {
   }
 
   // 랜섬웨어: 체력 대신 포인트 게이지와 남은 시간
-  function drawRansom(ctx, o, W, t) {
-    const w = Math.min(600, W - 28);
-    const x = (W - w) / 2;
+  function drawRansom(ctx, o, area, t) {
+    const w = Math.min(600, area.w - 28);
+    const x = area.x + (area.w - w) / 2;
     const y = TOP + 52 - (boss ? (1 - bossIn) * 14 : 0);
     const state = o?.state ?? 'locked';
     const accent = state === 'failed' ? '#ff4d5e' : state === 'paid' ? '#4dffb0' : '#b36bff';
@@ -389,8 +391,9 @@ export function createHud() {
     const ransom = ransomOf(world);
     const gauge = boss?.gauge === true || (!boss && !!ransom && !!world.overlaysInCanvas);
     drawCombo(ctx, world, W, gauge ? TOP + 140 : boss ? TOP + 118 : TOP + 70);
-    if (gauge) drawRansom(ctx, ransom, W, t);
-    else drawBoss(ctx, W);
+    const area = largestPiece(world.split, W, H);
+    if (gauge) drawRansom(ctx, ransom, area, t);
+    else drawBoss(ctx, area);
 
     ctx.globalAlpha = fadeFor('bl', dt, q.x, q.y, 12, H - 70, 180, 58);
     const lw = drawVitals(ctx, world, H, compact);

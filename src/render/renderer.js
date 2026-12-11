@@ -12,6 +12,8 @@ import { createHud } from './hud.js';
 import { createPortalView } from './portals.js';
 import { createTransition } from './transition.js';
 import { createWindowLayer } from './windows.js';
+import { createSplitView, activeSplit, largestPiece } from './split.js';
+import { createTimeFx } from './timefx.js';
 import { loadSettings } from '../ui/settings.js';
 
 const BUCKETS = 72;
@@ -48,6 +50,8 @@ export function createRenderer(canvas) {
   const portals = createPortalView();
   const transition = createTransition();
   const windows = createWindowLayer();
+  const splitView = createSplitView();
+  const timeFx = createTimeFx();
   const depth = createLayers();
   const base = { dpr: 1, ox: 0, oy: 0 };
   const view = { cx: VIEW.W / 2, cy: VIEW.H / 2, camX: 0, camY: 0 };
@@ -91,6 +95,8 @@ export function createRenderer(canvas) {
     hud.reset();
     portals.reset();
     transition.reset();
+    splitView.reset();
+    timeFx.reset();
     background.setStage(world.startStage ?? 0, world.zone);
     const mine = (fn) => (data) => { if (current === world) fn(data ?? {}); };
     unsubscribe = [
@@ -120,7 +126,9 @@ export function createRenderer(canvas) {
 
   function render(world, dt = 0) {
     if (!world) return;
-    time += dt;
+    // 감속(LAG) 중에는 배경과 파티클도 느리게 흐른다
+    const slow = timeFx.flowSpeed(world);
+    time += dt * slow;
     const t = time;
     const p = world.player ?? { x: 0, y: 0 };
     view.camX = (p.x ?? 0) * VIEW.CAM_FOLLOW;
@@ -129,8 +137,10 @@ export function createRenderer(canvas) {
     transition.update(dt, world);
     portals.update(dt);
     background.setStage(world.stageIndex ?? 0, world.zone);
-    background.update(dt, ((p.overdriveTime ?? 0) > 0 ? 1.8 : world.boss ? 0.75 : 1) * transition.speed());
-    particles.update(dt);
+    timeFx.update(dt, world);
+    const pace = (p.overdriveTime ?? 0) > 0 ? 1.8 : world.boss ? 0.75 : 1;
+    background.update(dt * slow, pace * transition.speed() * timeFx.still());
+    particles.update(dt * slow);
     overlay.update(dt, world);
     playerView.update(dt, p);
     hud.update(dt, world);
@@ -164,16 +174,26 @@ export function createRenderer(canvas) {
     drawDepth(world, depth.split, 0, t);
     particles.draw(ctx, view);
     playerView.drawHitbox(ctx, world, view, t);
+    splitView.preview(ctx, world, view, W, H, t);
 
     base.ox = 0;
     base.oy = 0;
     applyBase();
+    // 창이 갈라졌으면 게임 화면을 조각낸다. 그 뒤의 HUD 는 자르지 않고 넓은 조각에 맞춘다.
+    const split = activeSplit(world.split);
+    splitView.apply(ctx, canvas, split, base.dpr, W, H, dt);
+    const area = largestPiece(split, W, H);
     transition.draw(ctx, canvas, base.dpr, W, H, loadSettings().screenShake);
     overlay.drawScreen(ctx, world, W, H);
+    timeFx.drawScreen(ctx, world, W, H, area);
     overlay.drawCracks(ctx, W, H);
     hud.draw(ctx, world, view, W, H, dt, t);
+    timeFx.drawChip(ctx, world, area);
     windows.draw(ctx, world, view, W, H, t); // 창은 HUD 까지 가린다
-    overlay.drawBanners(ctx, W, H);
+    ctx.save();
+    ctx.translate(area.x, area.y);
+    overlay.drawBanners(ctx, area.w, area.h);
+    ctx.restore();
   }
 
   // 이동 가능 영역 모서리 표시
