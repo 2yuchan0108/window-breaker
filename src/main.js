@@ -220,7 +220,8 @@ function frame(now) {
           }
           cursor = { x: sampled.pointer.x - window.innerWidth / 2, y: sampled.pointer.y - window.innerHeight / 2 };
         }
-        world.update(STEP, query.has('autoplay') ? botInput(world) : sampled);
+        // manual: 테스트에서 건너뛴 뒤에는 실제 입력으로 조작한다
+        world.update(STEP, query.has('autoplay') && !query.has('manual') ? botInput(world) : sampled);
         acc -= STEP;
       }
     }
@@ -243,6 +244,7 @@ if (query.has('autoplay')) {
   for (let i = 0; i < Number(query.get('skip') ?? 0) / STEP && world.state === 'playing'; i++) {
     world.update(STEP, botInput(world));
   }
+  window.__world = world; // 테스트 훅
 } else {
   toTitle();
 }
