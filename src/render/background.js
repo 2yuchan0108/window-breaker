@@ -4,6 +4,7 @@ import { mix, rgba, polyPath, FONT_MONO } from './util.js';
 import { drawGlow } from './sprites.js';
 import { createTerminalLayer, createVirusLayer } from './zones.js';
 import { createNetworkLayer } from './network.js';
+import { createPcbLayer } from './pcb.js';
 
 export const THEMES = [
   { name: '부팅 섹터', top: '#030b1c', mid: '#06203a', line: '#2fd6e6', accent: '#4b8bff', star: '#bfefff', core: '#1c7fb8' },
@@ -11,13 +12,15 @@ export const THEMES = [
   { name: '커널 코어', top: '#150308', mid: '#330915', line: '#ff4668', accent: '#ff9a3d', star: '#ffd0d8', core: '#a3163a' },
   { name: '터미널', top: '#010703', mid: '#04200f', line: '#2bff84', accent: '#b6ff5e', star: '#8dffbb', core: '#0f7a3c' },
   { name: '바이러스 구역', top: '#0a0314', mid: '#1d0830', line: '#ff3ea5', accent: '#7dff5e', star: '#e8c8ff', core: '#571a86' },
-  { name: '네트워크 구역', top: '#02040f', mid: '#081a3c', line: '#4cc9f0', accent: '#ffb347', star: '#cfe8ff', core: '#1b4f9c' }
+  { name: '네트워크 구역', top: '#02040f', mid: '#081a3c', line: '#4cc9f0', accent: '#ffb347', star: '#cfe8ff', core: '#1b4f9c' },
+  { name: '하드웨어 구역', top: '#020b09', mid: '#07241d', line: '#e0963c', accent: '#7fe8ff', star: '#ffe0b0', core: '#12604a' }
 ];
 
 const TERMINAL = 3;
 const VIRUS = 4;
 const NETWORK = 5;
-const ZONES = { terminal: TERMINAL, virus: VIRUS, network: NETWORK };
+const HARDWARE = 6;
+const ZONES = { terminal: TERMINAL, virus: VIRUS, network: NETWORK, hardware: HARDWARE };
 
 // world.zone 이 있으면 구역 배경, 없으면 스테이지 배경
 export const themeIndex = (stageIndex, zone) => ZONES[zone] ?? clamp(stageIndex | 0, 0, TERMINAL);
@@ -45,6 +48,7 @@ export function createBackground() {
   const terminal = createTerminalLayer();
   const virus = createVirusLayer();
   const network = createNetworkLayer();
+  const pcb = createPcbLayer();
 
   function setStage(i, zone) {
     const s = themeIndex(i, zone);
@@ -224,6 +228,7 @@ export function createBackground() {
       if (i === TERMINAL) terminal.draw(ctx, view, w, h, scroll, time, alpha);
       else if (i === VIRUS) virus.draw(ctx, view, w, h, scroll, time, alpha);
       else if (i === NETWORK) network.draw(ctx, view, w, h, scroll, time, alpha);
+      else if (i === HARDWARE) pcb.draw(ctx, view, w, h, scroll, time, alpha);
       else if (i === 0) drawBoxTunnel(ctx, view, HW, HH, true);
       else if (i === 1) { drawBoxTunnel(ctx, view, HW, HH, false); drawCanyon(ctx, view, HW, HH); }
       else drawCoreTunnel(ctx, view, Math.hypot(HW, HH) * 0.86);

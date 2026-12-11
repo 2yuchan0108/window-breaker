@@ -4,6 +4,11 @@ import { rgba, mix, polyPath, FONT_UI, FONT_MONO } from './util.js';
 import { drawGlow } from './sprites.js';
 import { padlock } from './spritekit.js';
 
+// 이름이나 색이 빠진 포탈의 기본값
+const DEFAULTS = {
+  virus: ['바이러스', '#7dff5a'], network: ['네트워크', '#4cc9f0'], hardware: ['하드웨어', '#ff9a3d'], memory: ['메모리', '#c77dff']
+};
+
 export function createPortalView() {
   let denied = null; // {id, age}
   const order = [];
@@ -83,7 +88,7 @@ export function createPortalView() {
 
   function portal(ctx, view, o, t) {
     const z = o.z ?? 0;
-    const color = o.color ?? '#2bff84';
+    const color = o.color ?? DEFAULTS[o.id]?.[1] ?? '#2bff84';
     const tint = o.locked ? mix(color, '#5a6470', 0.55) : color;
     const q = project(o.x, o.y, z, view);
     const R = Math.max(6, (o.r ?? 70) * q.s);
@@ -190,7 +195,7 @@ export function createPortalView() {
     const below = (o.y ?? 0) > 0;
     const labelY = below ? R * 1.12 + size + 8 : -R * 1.12 - size - 8;
     const state = o.cleared ? '완료' : o.locked ? '잠김' : '진입 가능';
-    tag(ctx, 0, labelY, o.label ?? '???', state, tint, o.cleared ? '#8dffbb' : o.locked ? '#ff9aae' : '#d8ff5e', size);
+    tag(ctx, 0, labelY, o.label ?? DEFAULTS[o.id]?.[0] ?? '???', state, tint, o.cleared ? '#8dffbb' : o.locked ? '#ff9aae' : '#d8ff5e', size);
 
     if (shaking) {
       ctx.globalAlpha = alpha * Math.min(1, shaking * 2);

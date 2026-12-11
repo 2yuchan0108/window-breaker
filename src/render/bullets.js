@@ -5,7 +5,7 @@ import { rgba } from './util.js';
 
 const SPIN = { big: 1.6, mine: 0.9, star: 3.2, shard: 4.5 };
 
-// base = {dpr, ox, oy} : 현재 화면 변환 (흔들림 포함)
+// base = {dpr, m, tilt, margin} : 현재 화면 변환 m (흔들림·기울기 포함), margin = 기울었을 때 더 그릴 여백
 // slim: 탄이 아주 많으면 바깥 광원을 빼고 그리는 면적을 줄여 60fps 를 지킨다.
 export function drawBullet(ctx, b, view, base, t, w, h, slim) {
   const z = b.z || 0;
@@ -17,7 +17,8 @@ export function drawBullet(ctx, b, view, base, t, w, h, slim) {
   if (z < -90) return;
   let r = (b.r || 10) * s;
   if (r < 2.6) r = 2.6;
-  if (x < -r * 4 || x > w + r * 4 || y < -r * 4 || y > h + r * 4) return;
+  const pad = r * 4 + base.margin;
+  if (x < -pad || x > w + pad || y < -pad || y > h + pad) return;
   const kind = b.kind || 'orb';
   const cell = bulletSprite(kind, b.color || '#ff4d8d', slim);
   // 먼 탄은 살짝 어둡게. z≈0 에 머무는 탄(|z|<20)은 또렷해야 한다.
@@ -47,11 +48,12 @@ export function drawBullet(ctx, b, view, base, t, w, h, slim) {
   }
 
   if (angle) {
-    const c = Math.cos(angle) * base.dpr;
-    const sn = Math.sin(angle) * base.dpr;
-    ctx.setTransform(c, sn, -sn, c, (x + base.ox) * base.dpr, (y + base.oy) * base.dpr);
+    const m = base.m;
+    const c = Math.cos(angle + base.tilt) * base.dpr;
+    const sn = Math.sin(angle + base.tilt) * base.dpr;
+    ctx.setTransform(c, sn, -sn, c, m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]);
     ctx.drawImage(bulletAtlas(), sx, sy, hw * 2, hh * 2, -dw, -dh, dw * 2, dh * 2);
-    ctx.setTransform(base.dpr, 0, 0, base.dpr, base.ox * base.dpr, base.oy * base.dpr);
+    ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
   } else {
     ctx.drawImage(bulletAtlas(), sx, sy, hw * 2, hh * 2, x - dw, y - dh, dw * 2, dh * 2);
   }

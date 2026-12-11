@@ -6,6 +6,7 @@ import { drawBullet, drawShot, drawImpactMarkers } from './bullets.js';
 import { createPlayerView } from './player.js';
 import { drawHazardWarn, drawHazardFire } from './hazards.js';
 import { drawItem } from './items.js';
+import { drawGlow } from './sprites.js';
 import { createParticles } from './particles.js';
 import { createOverlay } from './overlay.js';
 import { createHud } from './hud.js';
@@ -15,6 +16,7 @@ import { createWindowLayer } from './windows.js';
 import { createSplitFx, largestPiece } from './split.js';
 import { createNetFx } from './netfx.js';
 import { createTimeFx } from './timefx.js';
+import { createHwFx } from './hwfx.js';
 import { loadSettings } from '../ui/settings.js';
 
 const BUCKETS = 72;
@@ -60,8 +62,9 @@ export function createRenderer(canvas) {
   const splitFx = createSplitFx();
   const netFx = createNetFx();
   const timeFx = createTimeFx();
+  const hwFx = createHwFx();
   const depth = createLayers();
-  const base = { dpr: 1, ox: 0, oy: 0 };
+  const base = { dpr: 1, ox: 0, oy: 0, tilt: 0, margin: 0, m: [1, 0, 0, 1, 0, 0] };
   const view = { cx: VIEW.W / 2, cy: VIEW.H / 2, camX: 0, camY: 0 };
 
   let W = VIEW.W;
@@ -71,8 +74,57 @@ export function createRenderer(canvas) {
   let time = 0;
   let idleTime = 0;
 
+  // 화면 중심을 축으로 tilt 만큼 돌리고 흔들림(ox, oy)을 더한 변환
   function applyBase() {
-    ctx.setTransform(base.dpr, 0, 0, base.dpr, base.ox * base.dpr, base.oy * base.dpr);
+    const { dpr, ox, oy, tilt, m } = base;
+    const c = Math.cos(tilt);
+    const s = Math.sin(tilt);
+    m[0] = c * dpr;
+    m[1] = s * dpr;
+    m[2] = -s * dpr;
+    m[3] = c * dpr;
+    m[4] = (view.cx + ox - c * view.cx + s * view.cy) * dpr;
+    m[5] = (view.cy + oy - s * view.cx - c * view.cy) * dpr;
+    ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+  }
+
+  function setScene(ox, oy, tilt) {
+    base.ox = ox;
+    base.oy = oy;
+    base.tilt = tilt;
+    // 기울면 화면 밖이던 곳이 모서리에 들어온다
+    base.margin = tilt ? (Math.hypot(W, H) - Math.min(W, H)) / 2 : 0;
+    applyBase();
+  }
+
+  // 장면 좌표 → 기울어진 뒤의 화면 좌표
+  function toScreen(x, y, tilt) {
+    const c = Math.cos(tilt);
+    const s = Math.sin(tilt);
+    const dx = x - view.cx;
+    const dy = y - view.cy;
+    return { x: view.cx + dx * c - dy * s, y: view.cy + dx * s + dy * c };
+  }
+
+  // 기울거나 하드웨어 구역이면 배경을 대각선 크기로 그려 모서리가 비지 않게 한다
+  function drawBackground(world) {
+    if (!base.tilt && world.zone !== 'hardware') {
+      background.draw(ctx, view, W, H);
+      return;
+    }
+    const size = Math.ceil(Math.hypot(W, H)) + 40;
+    ctx.save();
+    ctx.translate((W - size) / 2, (H - size) / 2);
+    background.draw(ctx, { cx: size / 2, cy: size / 2, camX: view.camX, camY: view.camY }, size, size);
+    ctx.restore();
+  }
+
+  // 손전등 위치: 조준점(마우스)과 기체. 마우스가 없으면 기체 앞쪽
+  function aimPoint(world, tilt) {
+    if (world.cursor) return toScreen(view.cx + world.cursor.x, view.cy + world.cursor.y, tilt);
+    const p = world.player;
+    const q = world.aim ? project(world.aim.x, world.aim.y, world.aim.z, view) : project(p.x, p.y, 900, view);
+    return toScreen(q.x, q.y, tilt);
   }
 
   function resize(cssW, cssH, dpr = 1) {
@@ -107,6 +159,7 @@ export function createRenderer(canvas) {
     netFx.reset();
     document.body.classList.remove('split');
     timeFx.reset();
+    hwFx.reset();
     background.setStage(world.startStage ?? 0, world.zone);
     const mine = (fn) => (data) => { if (current === world) fn(data ?? {}); };
     unsubscribe = [
@@ -190,14 +243,15 @@ export function createRenderer(canvas) {
     playerView.update(dt, p);
     hud.update(dt, world);
 
+    hwFx.update(dt, world);
+
     const shake = overlay.shakeOffset(loadSettings().screenShake && dt > 0);
-    base.ox = shake.x;
-    base.oy = shake.y;
-    applyBase();
+    const tilt = Number.isFinite(world.tilt) ? world.tilt : 0;
+    setScene(shake.x, shake.y, tilt);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
 
-    background.draw(ctx, view, W, H);
+    drawBackground(world);
     drawBounds(world);
 
     const hazards = world.hazards ?? [];
@@ -220,12 +274,33 @@ export function createRenderer(canvas) {
     drawDepth(world, depth.split, 0, t);
     particles.draw(ctx, view);
     playerView.drawHitbox(ctx, world, view, t);
+    hwFx.drawWind(ctx, world, view, W, H);
     netFx.drawOver(ctx, world, view, W, H, t);
     splitFx.preview(ctx, world, view, W, H, t);
 
-    base.ox = 0;
-    base.oy = 0;
-    applyBase();
+    // 어둠: 그 위에 착탄 마커와 장판 예고를 다시 그려 어둠 속에서도 보이게 한다
+    setScene(0, 0, 0);
+    const aimAt = aimPoint(world, tilt);
+    const ship = project(p.x, p.y, 0, view);
+    const shipAt = toScreen(ship.x, ship.y, tilt);
+    if (hwFx.drawDarkness(ctx, W, H, [[aimAt.x, aimAt.y, hwFx.LIGHT_R], [shipAt.x, shipAt.y, hwFx.SHIP_R]])) {
+      setScene(shake.x, shake.y, tilt);
+      for (const h of hazards) {
+        if (h.dead) continue;
+        drawHazardWarn(ctx, h, view, t);
+        drawHazardFire(ctx, h, view, t);
+      }
+      drawImpactMarkers(ctx, world, view, t);
+      netFx.drawOver(ctx, world, view, W, H, t);
+      playerView.drawHitbox(ctx, world, view, t);
+      // 전원 버튼의 대기등: 어디 있는지는 알 수 있게
+      const boss = world.boss;
+      if (boss?.sprite === 'boss_power') {
+        const q = project(boss.x, boss.y, boss.z, view);
+        drawGlow(ctx, '#ff9a3d', q.x, q.y, 26 + (boss.r ?? 80) * q.s * 0.5, 0.55 * hwFx.darkness);
+      }
+      setScene(0, 0, 0);
+    }
     // 창이 갈라진 동안에는 보스 바와 배너를 가장 넓은 조각에 맞춘다
     const area = largestPiece(world.split, W, H);
     transition.draw(ctx, surface, base.dpr, W, H, loadSettings().screenShake);
@@ -234,7 +309,13 @@ export function createRenderer(canvas) {
     overlay.drawCracks(ctx, W, H);
     hud.draw(ctx, world, view, W, H, dt, t);
     timeFx.drawChip(ctx, world, area);
+    hwFx.drawWindChip(ctx, area, tilt);
+    hwFx.drawHeatBar(ctx, world, W, H);
+    // 창의 클릭 좌표는 기울이기 전 좌표이므로 장면과 함께 돌려 그린다
+    setScene(0, 0, tilt);
     windows.draw(ctx, world, view, W, H, t); // 창은 HUD 까지 가린다
+    setScene(0, 0, 0);
+    hwFx.drawHeat(ctx, world, aimAt, W);
     ctx.save();
     ctx.translate(area.x, area.y);
     overlay.drawBanners(ctx, area.w, area.h);
@@ -278,9 +359,7 @@ export function createRenderer(canvas) {
     idleTime += dt;
     view.camX = Math.sin(idleTime * 0.23) * 50;
     view.camY = Math.cos(idleTime * 0.31) * 30;
-    base.ox = 0;
-    base.oy = 0;
-    applyBase();
+    setScene(0, 0, 0);
     background.update(dt, 0.45);
     background.draw(ctx, view, W, H);
     for (const pane of panes) {

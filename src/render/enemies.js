@@ -5,6 +5,7 @@ import { drawGlow } from './sprites.js';
 import { paint, circle, eye } from './spritekit.js';
 import { sprites4, MOB_COLORS } from './sprites4.js';
 import { sprites5 } from './sprites5.js';
+import { sprites6 } from './sprites6.js';
 
 const palCache = new Map();
 
@@ -473,7 +474,7 @@ const sprites = {
   }
 };
 
-Object.assign(sprites, sprites4, sprites5);
+Object.assign(sprites, sprites4, sprites5, sprites6);
 
 const look = { x: 0, y: 0 };
 const glowState = new WeakMap();

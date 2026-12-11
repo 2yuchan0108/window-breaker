@@ -108,7 +108,7 @@ export function howto({ tab = 0 }) {
       </ul>`;
   const terminal = `
       <ul>
-        ${item('portal', '<b>포탈</b>은 점선 원 안에 서서 들어갑니다. <b>바이러스·네트워크</b> 중 골라 둘 다 깨면 클리어. 잠긴 곳은 <em>접근 거부</em>.')}
+        ${item('portal', '<b>포탈</b>은 점선 원 안에 서서 들어갑니다. <b>바이러스·네트워크·하드웨어</b>를 원하는 순서로 모두 깨면 클리어. 잠긴 곳은 <em>접근 거부</em>.')}
         ${item('popup', '<b>You are an idiot</b> 창은 조준점을 <b>X</b>에 두고 <kbd>클릭</kbd> 3번이면 터집니다. 누를 때마다 달아납니다.')}
         ${item('bomb', '<b>Danger</b> 창 속의 몹을 없애면 창이 <b>논리 폭탄</b>이 되어 돌진합니다. <kbd>Space</kbd> 대시로 피하세요. 화면 밖의 창은 가장자리 화살표로 표시됩니다.')}
       </ul>
@@ -131,11 +131,23 @@ export function howto({ tab = 0 }) {
         ${item('bot', '<b>디도스</b>는 봇을 부술수록 약해집니다.')}
         ${item('save', '<b>중간 저장</b>은 스테이지 시작과 구역 보스를 깰 때. <b>이어하기</b> / <b>중간 저장부터</b>로 돌아옵니다.')}
       </ul>`;
-  const pages = [basic, terminal, network];
+  const hardware = `
+      <ul>
+        ${item('heat', '<b>과열</b>: 계속 쏘면 총이 멈춥니다. 조준점의 고리가 차기 전에 <b>끊어 쏘세요</b>. 오버드라이브 중에는 달아오르지 않습니다.')}
+        ${item('wind', '<b>쿨링 팬</b>의 바람은 나와 탄을 밀지만 총을 식혀 줍니다. 부수면 멎습니다.')}
+        ${item('battery', '<b>배터리</b>는 터지면 둘레에 전기 장판을 남깁니다.')}
+        ${item('usb', '<b>USB</b>는 한 번에 안 꽂힙니다. 뒤집은 뒤의 돌진을 조심하세요.')}
+      </ul>
+      <ul>
+        ${item('core', '<b>CPU</b>의 코어를 부수면 그 공격이 사라지고 본체가 약해집니다.')}
+        ${item('tilt', '<b>GPU</b>가 화면을 돌려도 이동과 조준은 <b>보이는 화면 그대로</b>입니다.')}
+        ${item('dark', '<b>전원 버튼</b>이 불을 끄면 조준점이 손전등입니다. 착탄 마커와 장판 예고는 어둠 속에서도 보입니다.')}
+      </ul>`;
+  const pages = [basic, terminal, network, hardware];
   return `
   <section class="panel wide">
     <h2>조작법</h2>
-    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}</div>
+    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}${tabButton(3, '하드웨어')}</div>
     <div class="howto">${pages[tab] ?? basic}</div>
     <div class="menu horizontal">${button('back', '돌아가기', 'data-default')}</div>
   </section>`;
@@ -188,7 +200,7 @@ function results(r, clear, stage = 0) {
   return `
   <section class="panel medium result ${clear ? 'clear' : 'over'}">
     <h2>${clear ? 'ALL CLEAR' : 'GAME OVER'}</h2>
-    <p class="subtitle">${clear ? '바이러스와 네트워크 구역을 정화했다. 남은 두 구역은 아직 잠겨 있다.' : '프로세스가 응답을 멈췄습니다.'}</p>
+    <p class="subtitle">${clear ? '바이러스, 네트워크, 하드웨어 구역을 정화했다. 메모리 구역은 아직 잠겨 있다.' : '프로세스가 응답을 멈췄습니다.'}</p>
     <div class="score-line">
       ${clear ? `<span class="rank rank-${rank(r)}" title="피해와 폭탄 사용이 적을수록 높다">${rank(r)}</span>` : ''}
       <div>
