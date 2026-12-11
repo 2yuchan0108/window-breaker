@@ -62,10 +62,10 @@ export const sprites7 = {
     }
   },
 
-  // 인덱스: 색인 꼬리표가 달린 카드 서랍. data.charge 만큼 눈금이 찬다
+  // 인덱스: 색인 꼬리표가 달린 카드 서랍. 기억한 자리(data.marks)가 늘수록 고리가 찬다
   index(g, R, a, P, e, look) {
     const lw = lineW(R);
-    const charge = clamp(e.data?.charge ?? 0, 0, 1);
+    const charge = clamp((e.data?.marks?.length ?? 0) / 5, 0, 1);
     drawGlow(g, P.c, 0, 0, R * 1.7, 0.2 + charge * 0.45);
     for (let i = 0; i < 4; i++) {
       box(g, R * 0.8, -R * 0.86 + i * R * 0.44, R * 0.34, R * 0.34, i % 2 ? P.c : P.l, P.k, lw * 0.6);
@@ -139,11 +139,17 @@ export const sprites7 = {
     g.restore();
   },
 
-  // 데드락(쌍둥이): 서로를 잠근 서버. data.side(-1/1)로 좌우를 뒤집고, data.healing 이면 회복 중
+  // 데드락(쌍둥이): 서로를 잠근 서버. 쌍둥이(B)는 data.owner 를 갖는다.
+  // 본체의 data.side(마지막으로 맞은 쪽)·streak·locked 로 잠금 상태를 보여 준다.
   boss_deadlock(g, R, a, P, e, look) {
     const lw = Math.max(1.2, R * 0.03);
-    const side = Math.sign(e.data?.side ?? ((e.x ?? 0) > 0 ? 1 : -1)) || 1;
-    const healing = !!e.data?.healing;
+    const side = (e.x ?? 0) > 0 ? 1 : -1;
+    const owner = e.data?.owner;
+    const state = owner?.data ?? e.data ?? {};
+    const mine = state.side === (owner ? 'B' : 'A');
+    const healing = mine && !!state.locked; // 잠긴 쪽: 때리면 회복한다
+    const limit = ((owner ?? e).maxHp ?? 0) * 0.12;
+    const gauge = mine && limit > 0 ? clamp((state.streak ?? 0) / limit, 0, 1) : 0;
     drawGlow(g, healing ? '#6dff9a' : P.c, 0, 0, R * 1.9, 0.3 + (healing ? 0.2 : 0));
     // 상대를 향해 뻗은 사슬
     g.strokeStyle = P.l;
@@ -169,6 +175,13 @@ export const sprites7 = {
         text(g, '+', (i - 1) * R * 0.55, R * 0.6 - k * R * 1.6, R * 0.3, '#8dffb0', 900);
         g.globalAlpha /= 1 - k * 0.7;
       }
+      circle(g, 0, 0, R * 1.2, 'rgba(120,255,160,0.08)', '#8dffb0', lw * 1.4);
+      box(g, -R * 0.62, -R * 1.42, R * 1.24, R * 0.3, '#06180c', '#8dffb0', lw);
+      text(g, 'LOCKED', 0, -R * 1.27, R * 0.22, '#d8ffe4', 900);
+    } else if (gauge > 0) {
+      // 잠금까지 남은 여유
+      box(g, -R * 0.7, -R * 1.28, R * 1.4, R * 0.12, 'rgba(0,0,0,0.7)', P.l, lw * 0.5);
+      box(g, -R * 0.7, -R * 1.28, R * 1.4 * gauge, R * 0.12, gauge > 0.7 ? '#ff6a6a' : '#ffd45e', null);
     }
   },
 
@@ -200,6 +213,8 @@ export const sprites7 = {
   // 백업과 연동된 저장 장치: 부술 대상이라 금색 테두리
   backupdisk(g, R, a, P, e) {
     const lw = lineW(R);
+    const total = e.data?.total ?? 0;
+    const left = total > 0 ? clamp((e.data.left ?? total) / total, 0, 1) : 0;
     drawGlow(g, '#ffd45e', 0, 0, R * 1.8, 0.35);
     drum(g, 0, -R * 0.56, R * 0.88, R * 1.12, P.d, P.m, '#ffd45e', lw * 1.3);
     box(g, -R * 0.62, -R * 0.12, R * 1.24, R * 0.48, P.k, P.l, lw * 0.6);
@@ -211,6 +226,13 @@ export const sprites7 = {
     g.lineWidth = lw * 0.8;
     g.beginPath(); g.arc(0, 0, R * 1.26, 0, TAU); g.stroke();
     g.restore();
+    // 복원까지 남은 시간
+    if (total > 0) {
+      g.strokeStyle = left > 0.3 ? '#ffffff' : '#ff6a6a';
+      g.lineWidth = lw * 2;
+      g.beginPath(); g.arc(0, 0, R * 1.46, -Math.PI / 2, -Math.PI / 2 + TAU * left); g.stroke();
+      text(g, `${Math.ceil(e.data.left ?? 0)}s`, 0, -R * 1.78, R * 0.46, '#ffffff', 900);
+    }
   },
 
   // DROP TABLE: 칸이 하나씩 빠져 나가는 거대한 표

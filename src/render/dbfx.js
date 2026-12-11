@@ -36,6 +36,7 @@ const WORDS = [
   [/노랑|노란|YELLOW/i, '#ffe45e'],
   [/보라|PURPLE/i, '#c795ff']
 ];
+const SHAPES = { 빨강: '●', 파랑: '■', 노랑: '▲' };
 const wordColor = (word) => WORDS.find(([re]) => re.test(word))?.[1] ?? '#ffffff';
 
 // 낱말 단위로 줄을 나눈다. AND/OR 앞에서 우선 끊는다.
@@ -88,6 +89,62 @@ export function createDbFx() {
     if (c > confused + 0.2) confusedMax = c;
     confused = c;
     flip = lerp(flip, c > 0 ? 1 : 0, Math.min(1, dt * 7));
+  }
+
+  // 쿼리의 표: 칸마다 색(과 도형), 행·열 번호. 장판보다 아래에 그린다.
+  function drawGrid(ctx, world, view) {
+    const cells = world.query?.cells;
+    if (!cells?.length || show <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = show;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    for (const c of cells) {
+      const q = project(c.x ?? 0, c.y ?? 0, 0, view);
+      const w = c.w * q.s;
+      const h = c.h * q.s;
+      const tint = c.tint ?? '#8fc4ff';
+      ctx.fillStyle = rgba(tint, 0.13);
+      ctx.fillRect(q.x - w / 2 + 3, q.y - h / 2 + 3, w - 6, h - 6);
+      ctx.strokeStyle = rgba(tint, 0.8);
+      ctx.lineWidth = 3;
+      ctx.strokeRect(q.x - w / 2 + 4.5, q.y - h / 2 + 4.5, w - 9, h - 9);
+      // 색 이름은 도형과 함께: 색을 구별하기 어려워도 읽을 수 있게
+      const size = clamp(Math.min(w / 7, h / 5), 13, 24);
+      // 맨 윗줄은 쿼리 문장에 가리지 않게 칸 아래쪽에
+      const y = c.row === 1 ? q.y + h * 0.28 : q.y;
+      const mark = SHAPES[c.color] ?? '◆';
+      ctx.font = `900 ${size}px ${FONT_UI}`;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText(`${mark} ${c.color ?? ''}`, q.x, y);
+      ctx.fillStyle = tint;
+      ctx.fillText(`${mark} ${c.color ?? ''}`, q.x, y);
+      ctx.font = `800 ${Math.round(size * 0.8)}px ${FONT_UI}`;
+      ctx.strokeText(`행 ${c.row} · 열 ${c.col}`, q.x, y + size * 1.15);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`행 ${c.row} · 열 ${c.col}`, q.x, y + size * 1.15);
+    }
+    ctx.restore();
+  }
+
+  // 인덱스가 색인해 둔 자리
+  function drawMarks(ctx, world, view) {
+    ctx.save();
+    ctx.lineWidth = 2;
+    for (const e of world.enemies ?? []) {
+      if (e.dead || e.sprite !== 'index') continue;
+      ctx.strokeStyle = rgba(e.color ?? '#7ee8fa', 0.5);
+      for (const m of e.data?.marks ?? []) {
+        const q = project(m.x, m.y, 0, view);
+        ctx.strokeRect(q.x - 7, q.y - 7, 14, 14);
+        ctx.beginPath();
+        ctx.moveTo(q.x - 11, q.y); ctx.lineTo(q.x + 11, q.y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   // 화면 위의 큰 쿼리 문장과 남은 시간
@@ -260,5 +317,5 @@ export function createDbFx() {
     ctx.restore();
   }
 
-  return { reset, update, drawQuery, drawConfused, drawErased, drawCursorDot };
+  return { reset, update, drawGrid, drawMarks, drawQuery, drawConfused, drawErased, drawCursorDot };
 }

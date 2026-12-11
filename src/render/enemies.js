@@ -504,7 +504,8 @@ export function drawEnemy(ctx, e, view, player, t) {
   const z = e.z ?? 0;
   const p = project(e.x ?? 0, e.y ?? 0, z, view);
   const fake = !!e.data?.fake; // 보스의 가짜 분신: 진짜처럼 보여야 한다
-  const R = Math.max(3, (e.r ?? 24) * p.s) * (e.isBoss ? 1.18 : fake ? 1.45 : 1); // 보스는 존재감 있게
+  const twin = e.sprite === 'boss_deadlock' && !!e.data?.owner; // 쌍둥이 보스의 다른 쪽
+  const R = Math.max(3, (e.r ?? 24) * p.s) * (e.isBoss || twin ? 1.18 : fake ? 1.45 : 1); // 보스는 존재감 있게
   const age = e.age ?? t;
   const flash = flashLevel(e, t) * (e.isBoss ? 0.26 : 0.55);
   const P = palette(e.color ?? DB_COLORS[e.sprite] ?? '#ff6a9a', flash * (e.data?.reveal ?? 1));
@@ -516,7 +517,7 @@ export function drawEnemy(ctx, e, view, player, t) {
   look.x = dx * m;
   look.y = dy * m;
 
-  let alpha = e.isBoss || fake ? 1 : 1 - clamp((z - 500) / VIEW.Z_FAR, 0, 0.4);
+  let alpha = e.isBoss || fake || twin ? 1 : 1 - clamp((z - 500) / VIEW.Z_FAR, 0, 0.4);
   if (age < 0.35) alpha *= age / 0.35;
   if (z < 0) alpha *= clamp(1 + z / 180, 0.15, 1);
   // 모습을 감추는 보스: 완전히 사라지지 않고 흔적은 남는다
@@ -538,7 +539,7 @@ export function drawEnemy(ctx, e, view, player, t) {
 
   ctx.save();
   ctx.translate(p.x, p.y);
-  if (e.invulnerable) {
+  if (e.invulnerable && !(twin && !e.data.owner.invulnerable)) {
     ctx.strokeStyle = rgba('#bfe9ff', 0.4 + Math.sin(t * 5) * 0.12);
     ctx.lineWidth = 1.5;
     polyPath(ctx, 6, R * 1.55, t * 0.4);

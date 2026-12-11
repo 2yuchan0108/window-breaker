@@ -258,6 +258,9 @@ export function createRenderer(canvas) {
     drawBackground(world);
     drawBounds(world);
 
+    dbFx.drawGrid(ctx, world, view);
+    dbFx.drawMarks(ctx, world, view);
+
     const hazards = world.hazards ?? [];
     for (const h of hazards) if (!h.dead) drawHazardWarn(ctx, h, view, t);
 
