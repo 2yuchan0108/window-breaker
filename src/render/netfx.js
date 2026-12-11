@@ -67,8 +67,7 @@ export function createNetFx() {
     for (const e of world.enemies ?? []) {
       if (e.type !== 'fiber' || e.dead) continue;
       alive.add(e);
-      const warning_ = (e.data?.warn ?? 0) > 0;
-      if (warning_) {
+      if ((e.data?.warn ?? 0) > 0) {
         if (e.data.path?.length > 1) warning(ctx, view, e, W, H, t);
         continue;
       }

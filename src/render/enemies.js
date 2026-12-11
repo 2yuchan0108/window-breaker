@@ -497,6 +497,8 @@ function flashLevel(e, t) {
 }
 
 export function drawEnemy(ctx, e, view, player, t) {
+  // 예고 중인 광섬유는 경로만 보인다 (netfx.js)
+  if (e.type === 'fiber' && (e.data?.warn ?? 0) > 0) return;
   const z = e.z ?? 0;
   const p = project(e.x ?? 0, e.y ?? 0, z, view);
   const fake = !!e.data?.fake; // 보스의 가짜 분신: 진짜처럼 보여야 한다

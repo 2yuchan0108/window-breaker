@@ -160,7 +160,9 @@ export const sprites5 = {
   bird(g, R, a, P, e, look) {
     const lw = lineW(R, 0.09);
     const charge = e.data?.state === 'charge';
-    const ready = !charge && (e.data?.warn ?? 0) > 0;
+    // 돌격 직전의 새는 머리 위에 느낌표
+    const left = (e.data?.at ?? Infinity) - (e.data?.t ?? 0);
+    const ready = !charge && left < 0.6;
     const flap = Math.sin(a * (charge ? 20 : 9) + (e.x ?? 0) * 0.05);
     if (charge) drawGlow(g, '#ff3b4e', 0, 0, R * 2.4, 0.85);
     // 날개: 돌격할 때는 뒤로 젖힌다
