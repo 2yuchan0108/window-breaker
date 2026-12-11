@@ -160,6 +160,42 @@ export const SFX = {
       s.tone(o, t + 0.2, { type: 'square', f0: 1040, dur: 0.05, gain: 0.05 });
     }
   },
+  portal: {
+    gap: 0.4,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.9, gain: 0.22, attack: 0.5, type: 'bandpass', f0: 250, f1: 3800, q: 4 });
+      s.tone(o, t, { type: 'sine', f0: 90, f1: 720, dur: 0.75, gain: 0.2, attack: 0.3, vibrato: { rate: 11, depth: 45 } });
+      notes(s, o, t + 0.35, [[64, 0, 0.5], [71, 0.08, 0.5], [76, 0.16, 0.55], [83, 0.24, 0.6]], { type: 'triangle', gain: 0.08 });
+    }
+  },
+  locked: {
+    gap: 0.35,
+    play(s, o, t) {
+      for (let i = 0; i < 2; i++) {
+        s.tone(o, t + i * 0.13, { type: 'square', f0: 155, f1: 140, dur: 0.1, gain: 0.17, filter: { f0: 1300 } });
+        s.tone(o, t + i * 0.13, { type: 'sawtooth', f0: 110, dur: 0.1, gain: 0.12, filter: { f0: 900 } });
+      }
+      s.noise(o, t, { dur: 0.06, gain: 0.14, type: 'bandpass', f0: 900, q: 3 });
+    }
+  },
+  click: {
+    gap: 0.03,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.018, gain: 0.3, type: 'highpass', f0: 3200 });
+      s.tone(o, t, { type: 'square', f0: 1650, f1: 900, dur: 0.035, gain: 0.1 });
+    }
+  },
+  glitch: {
+    gap: 0.12,
+    play(s, o, t) {
+      // 음높이가 제멋대로 튀는 짧은 조각들
+      for (let i = 0; i < 7; i++) {
+        const at = t + i * 0.032;
+        s.tone(o, at, { type: i % 2 ? 'square' : 'sawtooth', f0: 90 + Math.random() * 2300, dur: 0.028, gain: 0.08 });
+        if (i % 3 === 0) s.noise(o, at, { dur: 0.025, gain: 0.2, type: 'bandpass', f0: 500 + Math.random() * 5000, q: 6 });
+      }
+    }
+  },
   shatter: {
     gap: 0.1,
     play(s, o, t) {
