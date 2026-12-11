@@ -4,7 +4,7 @@ import { createBoss, windowCmd } from '../boss.js';
 import {
   amount, pace, farFrom, safeX, safeY, aimed, ring, wall, flower, spokes, lattice, curve,
   retarget, beam, crossBeam, zone,
-  ringLayer, spiralLayer, flowerLayer
+  ringLayer, spiralLayer, flowerLayer, hunter
 } from '../patterns.js';
 
 let serial = 0;
@@ -25,6 +25,7 @@ function* sudoFlower(w, e) {
   for (;;) {
     for (let i = 0; i < 3; i++) {
       flower(w, e, {
+        cx: i === 1 ? w.player.x : 0, cy: i === 1 ? w.player.y : 0,
         R: Math.min(260, w.bounds.halfH * 0.95) - i * 30, petals: 5 + i, n: amount(w, 36),
         rot, T: 2.6, color: ['#ff006e', '#ff5d8f', '#ffbe0b'][i]
       });
@@ -138,7 +139,7 @@ function* panicSpiral(w, e) {
   let dir = 1;
   for (;;) {
     for (let i = 0; i < amount(w, 14); i++) {
-      spokes(w, e, { arms: Math.min(6, amount(w, 4, 3)), radii: [100, 220], rot, twist: 0.3 * dir, T: 2.4, color: '#ff006e', r: 9 });
+      spokes(w, e, { cx: w.player.x * 0.5, cy: w.player.y * 0.5, arms: Math.min(6, amount(w, 4, 3)), radii: [100, 220], rot, twist: 0.3 * dir, T: 2.4, color: '#ff006e', r: 9 });
       rot += 0.15 * dir;
       yield 0.24;
     }
@@ -183,7 +184,7 @@ export default createBoss({
   phases: [
     {
       name: '권한 상승 「SUDO」', hp: 1150, time: 40, scripts: [
-        sudoFlower, sudoCurves,
+        sudoFlower, sudoCurves, hunter(['pincer', 'cage']),
         spiralLayer({ arms: 3, radii: [0.3, 0.7, 1.1], every: 0.33, colors: ['#8338ec', '#b79cff'] })
       ],
       enter(w) { windowCmd(w, 'wander', { radius: 70, speed: 0.8, duration: 40 }); }
@@ -191,19 +192,19 @@ export default createBoss({
     {
       name: '감시 데몬 「WATCHDOG」', hint: '감시 창을 먼저 파괴하라', hp: 700, time: 48,
       scripts: [
-        watchdog, watchdogBarrage,
+        watchdog, watchdogBarrage, hunter(['stream', 'line']),
         ringLayer({ radii: [0.4, 0.75, 1.1], n: 28, every: 0.65, colors: ['#ff006e', '#ff5d8f'], delay: 1.2 })
       ],
       enter(w) { windowCmd(w, 'resize', { width: 900, height: 700, duration: 1.0 }); }
     },
     { name: '강제 종료 「KILL -9」', hint: '팝업이 열리는 자리를 피하라', hp: 1200, time: 40, scripts: [
-      killProcess,
+      killProcess, hunter(['cage', 'cut']),
       spiralLayer({ arms: 4, radii: [0.25, 0.65, 1.05], every: 0.3, colors: ['#3a86ff', '#8ecae6'], delay: 0.8, minArms: 3 })
     ] },
     {
       name: '커널 패닉 「KERNEL PANIC」', hint: '마지막 발악', hp: 1400, time: 50,
       scripts: [
-        panicSpiral, panicEvents,
+        panicSpiral, panicEvents, hunter(['cage', 'pincer', 'line', 'stream'], { every: 0.85 }),
         flowerLayer({ petals: [5, 7, 9], n: 35, every: 1.35, colors: ['#ffbe0b', '#fb5607', '#8338ec'] }),
         ringLayer({ radii: [1.2, 1.45], n: 29, every: 1.3, turn: 0.3, colors: ['#3a86ff'], delay: 1, kind: 'star' })
       ],

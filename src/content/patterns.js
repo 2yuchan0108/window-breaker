@@ -2,7 +2,7 @@
 // 탄은 "출발점에서 T초 뒤 플레이어 평면의 (tx,ty)에 도착"으로 정의한다.
 // 그래서 접근 시간(=반응 시간)이 항상 보장되고, 착탄 모양으로 틈을 설계할 수 있다.
 // 엔진은 b.age 를 먼저 올리고 update 를 부른 뒤 속도를 적분한다.
-import { VIEW, TAU, lerp } from '../core/shared.js';
+import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
 
 export const flightTime = (w, T) => T / w.diff.bulletSpeed;
 export const amount = (w, n, min = 1) => Math.max(min, Math.round(n * w.diff.density));
@@ -79,6 +79,7 @@ export function wall(w, { gapX = 0, gapY = 0, gapR = 95, spacing = 52, T = 2.8, 
   const r = Math.min(26, Math.max(20, step * 0.42));
   const nx = Math.ceil((halfW * 2) / step);
   const ny = Math.ceil((halfH * 2) / step);
+  noteWall(w, w.t + flightTime(w, T));
   // 틈은 다른 탄이나 보스에 가려지기 쉬우므로 통과 지점을 도착할 때까지 표시한다
   w.emit('fx', { kind: 'gap', x: gapX, y: gapY, z: 0, size: hole, life: flightTime(w, T) });
   for (let i = 0; i <= nx; i++) {
@@ -108,32 +109,51 @@ export function lattice(w, { parity = 0, cell = 120, T = 2.6, ...opt } = {}) {
   }
 }
 
-// 휘어지는 탄: 옆으로 (ax,ay) 만큼 부풀었다가 목표에 꽂힌다.
+// 휘는 탄은 착탄 STRAIGHT 초 전부터 반드시 직선이 된다.
+// 착탄 마커가 현재 속도를 직선으로 늘려 그리므로, 이래야 마커가 거짓말하지 않는다.
+const STRAIGHT = 0.85;
+const bendEnd = (t) => Math.max(0.3, 1 - STRAIGHT / t);
+
+// 휘어지는 탄: 옆으로 약 (ax,ay) 만큼 벌어졌다가 대각선으로 파고든다.
 export function curve(w, from, tx, ty, { ax = 0, ay = 0, T = 2.4, ...opt } = {}) {
   const t = flightTime(w, T);
   const s = { x: from.x, y: from.y, z: from.z };
+  const uL = bendEnd(t);
+  // f(u): uL 까지는 포물선, 그 뒤는 (1-u) 에 비례(=직선). 두 구간의 기울기가 이어진다.
+  const peak = (((2 - uL) * uL) / 2);
+  const fAt = (u) => ((2 - uL) * u) / uL - (u * u) / (uL * uL);
+  const c = 1 / fAt(peak);
   return w.spawnBullet({
     x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: -s.z / t, r: 10, kind: 'needle', ...opt,
     update(b, dt) {
       if (b.age - dt >= t) return;
       const u = Math.min(1, b.age / t);
-      const bulge = Math.sin(Math.PI * u);
+      const bulge = c * (u < uL ? fAt(u) : 1 - u);
       b.vx = (lerp(s.x, tx, u) + ax * bulge - b.x) / dt;
       b.vy = (lerp(s.y, ty, u) + ay * bulge - b.y) / dt;
     }
   });
 }
 
-// 소용돌이: (cx,cy) 둘레를 turn 라디안 돌며 반경 R 의 착탄점으로 풀려나간다.
+// 소용돌이: (cx,cy) 둘레를 돌다가 반경 R 의 착탄점으로 곧게 풀려나간다.
 export function swirl(w, from, { cx = 0, cy = 0, R = 180, angle = 0, turn = 3, T = 2.8, ...opt } = {}) {
   const t = flightTime(w, T);
   const s = { x: from.x, y: from.y, z: from.z };
+  const uL = bendEnd(t);
+  let free = false;
   return w.spawnBullet({
     x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: -s.z / t, r: 10, ...opt,
     update(b, dt) {
-      if (b.age - dt >= t) return;
-      const u = Math.min(1, b.age / t);
-      const a = angle + turn * (1 - u);
+      if (free) return;
+      const u = b.age / t;
+      if (u >= uL) {
+        free = true;
+        const left = Math.max(dt, t - b.age + dt);
+        b.vx = (cx + Math.cos(angle) * R - b.x) / left;
+        b.vy = (cy + Math.sin(angle) * R - b.y) / left;
+        return;
+      }
+      const a = angle + turn * (1 - u / uL);
       const rr = R * (0.25 + 0.75 * u) * Math.min(1, u * 4);
       b.vx = (lerp(s.x, cx, u) + Math.cos(a) * rr - b.x) / dt;
       b.vy = (lerp(s.y, cy, u) + Math.sin(a) * rr - b.y) / dt;
@@ -143,7 +163,8 @@ export function swirl(w, from, { cx = 0, cy = 0, R = 180, angle = 0, turn = 3, T
 
 // 멈췄다가 재조준하는 탄.
 export function retarget(w, from, mx, my, { T1 = 1.1, pause = 0.7, T2 = 1.7, zStop = 640, color = '#ffd166', ...opt } = {}) {
-  const t1 = flightTime(w, T1);
+  // 멈추기 전에는 착탄 마커(0.7초 전부터)가 뜨지 않을 만큼 느리게 다가온다
+  const t1 = Math.max(flightTime(w, T1), (0.75 * (from.z - zStop)) / zStop);
   return w.spawnBullet({
     x: from.x, y: from.y, z: from.z,
     vx: (mx - from.x) / t1, vy: (my - from.y) / t1, vz: -(from.z - zStop) / t1,
@@ -213,6 +234,182 @@ export function floorMine(w, from, tx, ty, { T = 2.4, hold = 2.5, color = '#ff9f
   });
 }
 
+// ── 추적 공격 ──
+// 플레이어의 움직임(속도와 선회)을 기록해 두고 조금 뒤의 위치를 읽는다.
+const motion = new WeakMap();
+const walls = new WeakMap();
+
+export function trackMotion(w, dt) {
+  const p = w.player;
+  const vx = p.vx || 0;
+  const vy = p.vy || 0;
+  let m = motion.get(w);
+  if (!m) motion.set(w, (m = { vx, vy, turn: 0 }));
+  let rate = 0;
+  if (Math.hypot(vx, vy) > 60 && Math.hypot(m.vx, m.vy) > 60) {
+    rate = Math.atan2(m.vx * vy - m.vy * vx, m.vx * vx + m.vy * vy) / dt;
+    if (Math.abs(rate) > 8) rate = 0; // 급반전은 선회로 보지 않는다
+  }
+  m.turn += (rate - m.turn) * Math.min(1, dt * 5);
+  m.vx = vx;
+  m.vy = vy;
+}
+
+// tau 초 뒤 예상 위치. lead 0 = 현재 위치, 1 = 지금처럼 계속 움직인다고 가정.
+export function predict(w, tau, lead = 1) {
+  const p = w.player;
+  let vx = p.vx || 0;
+  let vy = p.vy || 0;
+  const speed = Math.hypot(vx, vy);
+  if (speed > 470) { vx *= 470 / speed; vy *= 470 / speed; }
+  const o = clamp(motion.get(w)?.turn ?? 0, -3, 3);
+  let dx = vx * tau;
+  let dy = vy * tau;
+  if (Math.abs(o) > 0.2) {
+    const sn = Math.sin(o * tau) / o;
+    const cs = (1 - Math.cos(o * tau)) / o;
+    dx = vx * sn - vy * cs;
+    dy = vx * cs + vy * sn;
+  }
+  const { halfW, halfH } = w.bounds;
+  return { x: clamp(p.x + dx * lead, -halfW, halfW), y: clamp(p.y + dy * lead, -halfH, halfH) };
+}
+
+// 유도탄: 연두색 별인 동안은 따라오고(via 가 있으면 그 지점으로 벌어지고),
+// z≈560 에서 붉게 바뀌며 궤도를 확정한 뒤에는 끝까지 직선이다.
+const HOMING_TIME = 1.3;
+export function lockShot(w, from, { dx = 0, dy = 0, lead = 1, via = null, T1 = HOMING_TIME, r = 14 } = {}) {
+  const t1 = flightTime(w, T1);
+  const z0 = clamp(from.z, 450, 1000);
+  const zLock = Math.min(560, z0 * 0.8);
+  const sx = from.x;
+  const sy = from.y;
+  let locked = false;
+  return w.spawnBullet({
+    x: sx, y: sy, z: z0, vx: 0, vy: 0, vz: -(z0 - zLock) / t1, r, kind: 'star', color: '#8dff4a',
+    update(b, dt, world) {
+      if (locked) return;
+      if (b.age >= t1) {
+        locked = true;
+        const tau = world.diff.lockTime;
+        const aim = predict(world, tau, lead);
+        b.vx = (aim.x + dx - b.x) / tau;
+        b.vy = (aim.y + dy - b.y) / tau;
+        b.vz = -b.z / tau;
+        b.color = '#ff2b4e';
+        b.kind = 'orb';
+        return;
+      }
+      const u = b.age / t1;
+      const k = via ? Math.sin((u * Math.PI) / 2) : u * u;
+      const goal = via ?? { x: world.player.x + dx, y: world.player.y + dy };
+      b.vx = (lerp(sx, goal.x, k) - b.x) / dt;
+      b.vy = (lerp(sy, goal.y, k) - b.y) / dt;
+    }
+  });
+}
+
+const spread = (w, from, offsets, opt) => {
+  for (const [dx, dy] of offsets) lockShot(w, from, { dx, dy, ...opt });
+};
+const circle = (n, R) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * TAU) * R, Math.sin((i / n) * TAU) * R]);
+// 이동 방향(멈춰 있으면 무작위 방향)
+function heading(w) {
+  const { vx = 0, vy = 0 } = w.player;
+  const len = Math.hypot(vx, vy);
+  if (len > 60) return [vx / len, vy / len];
+  const a = w.rng.range(0, TAU);
+  return [Math.cos(a), Math.sin(a)];
+}
+
+export const HUNTS = {
+  // 그물: 예상 위치를 덮는 둥근 다발
+  cage(w, from) {
+    const d = w.diff.density;
+    // 탄 간격이 판정 지름과 비슷해 안쪽은 빈틈이 없다 → 통째로 벗어나야 한다
+    const offsets = [[0, 0], ...circle(6, d < 0.9 ? 34 : 31)];
+    offsets.push(...circle(d < 0.9 ? 9 : 12, d < 0.9 ? 66 : 62));
+    if (d > 1.1) offsets.push(...circle(16, 94));
+    spread(w, from, offsets, { lead: 1 });
+  },
+  // 길목: 이동 방향을 따라 늘어선 줄
+  line(w, from) {
+    const [hx, hy] = heading(w);
+    const n = amount(w, 7, 4);
+    for (const side of [-17, 17]) {
+      spread(w, from, Array.from({ length: n }, (_, i) => {
+        const k = (i - (n - 1) / 2) * 34;
+        return [hx * k - hy * side, hy * k + hx * side];
+      }), { lead: 1 });
+    }
+  },
+  // 퇴로 차단: 앞길을 가로막는 줄 + 뒤쪽 한 발
+  cut(w, from) {
+    const [hx, hy] = heading(w);
+    const n = amount(w, 5, 3);
+    spread(w, from, Array.from({ length: n }, (_, i) => {
+      const k = (i - (n - 1) / 2) * 36;
+      return [hx * 40 - hy * k, hy * 40 + hx * k];
+    }), { lead: 1 });
+    spread(w, from, [[-hx * 40, -hy * 40], [0, 0]], { lead: 1 });
+  },
+  // 집게: 좌우 가장자리로 크게 벌어졌다가 대각선으로 파고든다
+  pincer(w, from) {
+    const { halfW } = w.bounds;
+    const n = amount(w, 3, 2);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < n; i++) {
+        const k = i - (n - 1) / 2;
+        lockShot(w, from, {
+          via: { x: side * halfW * 1.15, y: w.player.y + k * 110 },
+          dx: side * 17, dy: k * 36, lead: 1
+        });
+      }
+    }
+  },
+  // 조준 연사: 한 발씩 이어서 따라온다. 계속 움직여야 한다.
+  *stream(w, from) {
+    const n = amount(w, 7, 4);
+    for (let i = 0; i < n; i++) {
+      // 번갈아 좌우로 살짝 벌려 쏜다
+      const side = [0, 26, -26, 0][i % 4];
+      const [hx, hy] = heading(w);
+      const lead = [1, 1, 1, 0.7][i % 4];
+      const src = from();
+      for (const wing of [-16, 16]) {
+        lockShot(w, src, { dx: -hy * (side + wing), dy: hx * (side + wing), lead, T1: 1.2 });
+      }
+      yield 0.15;
+    }
+  }
+};
+
+function noteWall(w, arrival) {
+  const list = (walls.get(w) ?? []).filter((t) => t > w.t - 1);
+  list.push(arrival);
+  walls.set(w, list);
+}
+
+// 벽이나 넓은 장판과 동시에 도착하면 피할 수 없게 되므로 그런 때는 쏘지 않는다.
+export function huntClear(w) {
+  const arrive = w.t + flightTime(w, HOMING_TIME) + w.diff.lockTime;
+  if ((walls.get(w) ?? []).some((t) => Math.abs(t - arrive - 0.3) < 0.9)) return false;
+  return !w.hazards.some((h) => (h.width > 90 || h.r > 90) && Math.abs(w.t + h.warn - h.age - arrive - 0.3) < 0.8);
+}
+
+// 추적 공격을 번갈아 실행하는 층. source() 는 발사 지점.
+export function* huntLoop(w, source, types, { every = 1, delay = 1.2 } = {}) {
+  yield delay;
+  for (let i = 0; ; i++) {
+    while (!huntClear(w)) yield 0.25;
+    const type = types[i % types.length];
+    if (type === 'stream') yield* HUNTS.stream(w, source);
+    else HUNTS[type](w, source());
+    yield w.diff.hunt * every;
+  }
+}
+export const hunter = (types, opt) => (w, e) => huntLoop(w, () => muzzle(e), types, opt);
+
 // ── 배경 탄막 층: 보스/먼 곳에서 계속 흘려보내는 읽기 쉬운 모양 ──
 // 반경은 전장 크기에 대한 비율이라 창이 줄어도 같은 모양이 유지된다.
 const unit = (w) => Math.min(w.bounds.halfW, w.bounds.halfH);
@@ -227,8 +424,12 @@ export const ringLayer = ({
   let gap = w.rng.range(0, TAU);
   const dir = w.rng.sign();
   for (let i = 0; ; i++) {
+    // 번갈아 한 번은 플레이어를 둘러싸는 고리
+    const mine = i % 2 === 1;
+    const R = radii[i % radii.length] * unit(w);
     ring(w, muzzle(e), {
-      R: radii[i % radii.length] * unit(w), n: amount(w, n, 8), rot: i * 0.13 * dir,
+      cx: mine ? w.player.x : 0, cy: mine ? w.player.y : 0, R: mine ? Math.max(65, R * 0.55) : R,
+      n: amount(w, mine ? Math.round(n * 0.75) : n, 8), rot: i * 0.13 * dir,
       gapAt: gap, gapW, T, color: colors[i % colors.length], kind, r
     });
     gap += turn * dir;
@@ -247,7 +448,7 @@ export const spiralLayer = ({
   let clock = 0;
   for (let i = 0; ; i++) {
     spokes(w, muzzle(e), {
-      arms: amount(w, arms, minArms), radii: radii.map((k) => k * unit(w)), rot, twist: twist * dir,
+      cx: w.player.x * 0.6, cy: w.player.y * 0.6, arms: amount(w, arms, minArms), radii: radii.map((k) => k * unit(w)), rot, twist: twist * dir,
       T, color: colors[i % colors.length], kind, r
     });
     rot += spin * dir;
@@ -263,8 +464,9 @@ export const flowerLayer = ({
 } = {}) => function* (w, e) {
   yield delay;
   for (let i = 0; ; i++) {
+    const mine = i % 2 === 1;
     flower(w, muzzle(e), {
-      R: R * unit(w), petals: petals[i % petals.length], n: amount(w, n, 12), rot: i * 0.45,
+      cx: mine ? w.player.x : 0, cy: mine ? w.player.y : 0, R: R * unit(w) * (mine ? 0.6 : 1), petals: petals[i % petals.length], n: amount(w, n, 12), rot: i * 0.45,
       T, color: colors[i % colors.length], kind, r
     });
     yield every;

@@ -3,8 +3,19 @@ import { clamp } from '../core/shared.js';
 import { createScript } from './script.js';
 import { calmWindow } from './boss.js';
 import { STAGES } from './stages.js';
+import { trackMotion, huntLoop, farFrom } from './patterns.js';
 
-function* campaign(world, start) {
+// 웨이브 중 추적 공격은 살아 있는 적에게서 나간다.
+function waveSource(world) {
+  const list = world.enemies.filter((e) => !e.dead && !e.isBoss && e.z >= 350 && e.z <= 1100);
+  if (list.length) {
+    const e = world.rng.pick(list);
+    return { x: e.x, y: e.y, z: e.z };
+  }
+  return farFrom(world.rng.range(-250, 250), world.rng.range(-150, 100));
+}
+
+function* campaign(world, start, flow) {
   for (let s = start; s < STAGES.length; s++) {
     const stage = STAGES[s];
     world.stageIndex = s;
@@ -14,7 +25,9 @@ function* campaign(world, start) {
     // 중간 스테이지부터 시작하면 화력을 보충해 준다
     if (s === start) for (let i = 0; i < s * 2; i++) world.spawnItem('power', (i - 1.5) * 40, 100, 500);
     yield 2.5;
+    flow.hunt = createScript(huntLoop(world, () => waveSource(world), stage.hunts, { every: stage.huntEvery, delay: 3 }));
     yield* stage.waves(world);
+    flow.hunt = null;
 
     let t = 0;
     yield (dt) => (t += dt) > 6 || world.enemies.every((e) => e.dead);
@@ -44,6 +57,7 @@ function* campaign(world, start) {
 // 엔진은 첫 update 때 director 를 만든다(그때 world.startStage 가 설정돼 있다).
 export function createDirector(world, { startStage = 0 } = {}) {
   let script = null;
+  const flow = { hunt: null };
   // 게임이 끝나면(패배 포함) 창을 반드시 원상복구한다.
   world.on('state', () => calmWindow(world));
   return {
@@ -51,9 +65,11 @@ export function createDirector(world, { startStage = 0 } = {}) {
       if (world.state && world.state !== 'playing') return;
       if (!script) {
         const start = clamp(Math.floor(world.startStage ?? startStage) || 0, 0, STAGES.length - 1);
-        script = createScript(campaign(world, start));
+        script = createScript(campaign(world, start, flow));
       }
+      trackMotion(world, dt);
       script.update(dt);
+      flow.hunt?.update(dt);
     }
   };
 }

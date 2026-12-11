@@ -204,3 +204,43 @@ for (const difficulty of DIFFS) {
     assert.equal(bosses.size, 3);
   });
 }
+
+// 착탄 마커(src/render/bullets.js)는 착탄 0.7초 전부터 현재 속도를 직선으로 늘려 그린다.
+// 휘거나 유도하는 탄도 그때부터는 직선이어야 마커가 맞는다.
+for (const difficulty of DIFFS) {
+  test(`착탄 마커가 거짓말하지 않는다: ${difficulty}`, { skip: !hasEngine }, async () => {
+    const { createWorld } = await import('../src/core/world.js');
+    const w = createWorld({ difficulty, seed: 3, content });
+    w.god = true;
+    const marks = new Map();
+    let checked = 0;
+    let worst = 0;
+    while (w.state === 'playing' && w.t < 900) {
+      const a = w.t * 1.6;
+      const target = w.enemies.find((e) => !e.invulnerable && e.z > 100);
+      const tx = w.t % 6 < 3 ? target?.x ?? 0 : Math.cos(a) * 180;
+      const ty = w.t % 6 < 3 ? target?.y ?? 80 : Math.sin(a) * 120;
+      w.update(DT, {
+        moveX: Math.max(-1, Math.min(1, (tx - w.player.x) / 40)),
+        moveY: Math.max(-1, Math.min(1, (ty - w.player.y) / 40)),
+        fire: true
+      });
+      for (const b of w.bullets) {
+        const mark = marks.get(b);
+        if (mark && b.prevZ > 0 && b.z <= 0) {
+          const k = b.prevZ / (b.prevZ - b.z);
+          const x = b.x - b.vx * DT * (1 - k);
+          const y = b.y - b.vy * DT * (1 - k);
+          worst = Math.max(worst, Math.hypot(x - mark.x, y - mark.y));
+          checked++;
+          marks.delete(b);
+        } else if (!mark && b.z > 0 && b.vz < 0 && b.z / -b.vz <= 0.7) {
+          const eta = b.z / -b.vz;
+          marks.set(b, { x: b.x + b.vx * eta, y: b.y + b.vy * eta });
+        }
+      }
+    }
+    assert.ok(checked > 1000, `checked ${checked}`);
+    assert.ok(worst < 6, `marker error ${worst.toFixed(1)}px`);
+  });
+}

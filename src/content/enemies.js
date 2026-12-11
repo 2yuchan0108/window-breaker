@@ -64,7 +64,7 @@ function* droneFire(e, w) {
   for (;;) {
     aimed(w, e, { n: amount(w, 3), spacing: 85, T: 2.4, color: '#ff4d8d' });
     yield pace(w, 0.9);
-    ring(w, e, { cx: e.x * 0.5, cy: e.y * 0.5, R: 110, n: amount(w, 8, 5), T: 2.8, color: '#ff8fab', r: 8 });
+    ring(w, e, { cx: w.player.x, cy: w.player.y, R: 70, n: amount(w, 8, 5), T: 2.8, color: '#ff8fab', r: 8 });
     yield pace(w, 0.9);
   }
 }
@@ -76,14 +76,14 @@ function* turretFire(e, w) {
     const p = w.player;
     if (k % 2 === 0) {
       const gapAt = w.rng.range(0, TAU);
-      ring(w, e, { cx: p.x * 0.5, cy: p.y * 0.5, R: 170, n: amount(w, 26), gapAt, T: 2.5, color: '#ffb703' });
+      ring(w, e, { cx: p.x, cy: p.y, R: 120, n: amount(w, 26), gapAt, T: 2.5, color: '#ffb703' });
       yield 0.5;
       aimed(w, e, { n: 1, T: 2.0, color: '#ffffff' });
     } else {
       const dir = w.rng.sign();
       const base = w.rng.range(0, TAU);
       for (let i = 0; i < amount(w, 10); i++) {
-        spokes(w, e, { arms: 3, radii: [90, 180, 270], rot: base + i * 0.22 * dir, T: 2.5, color: '#fb8500', r: 9 });
+        spokes(w, e, { cx: w.player.x, cy: w.player.y, arms: 3, radii: [60, 140, 220], rot: base + i * 0.22 * dir, T: 2.5, color: '#fb8500', r: 9 });
         yield 0.16;
       }
     }

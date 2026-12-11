@@ -3,7 +3,7 @@ import { TAU, lerp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import {
   amount, pace, farFrom, safeX, safeY, aimed, ring, wall, spokes, curve, zone, vBeam, hBeam,
-  ringLayer, spiralLayer
+  ringLayer, hunter
 } from '../patterns.js';
 
 // 1) 조준 산탄 + 틈 있는 동심원
@@ -16,7 +16,7 @@ function* accessDenied(w, e) {
     }
     yield 0.5;
     const gap = w.rng.range(0, TAU);
-    ring(w, e, { R: 130, n: amount(w, 20), gapAt: gap, T: 2.6, color: '#ffd166' });
+    ring(w, e, { cx: w.player.x, cy: w.player.y, R: 85, n: amount(w, 20), gapAt: gap, T: 2.6, color: '#ffd166' });
     yield 0.35;
     ring(w, e, { R: 240, n: amount(w, 30), gapAt: gap + 0.5, T: 2.6, color: '#ffb703' });
     yield pace(w, 1.6);
@@ -42,7 +42,7 @@ function* portScan(w, e) {
     // 벽이 지나간 뒤: 레이저 사이로 회전 고리
     let gap = w.rng.range(0, TAU);
     for (let i = 0; i < 6; i++) {
-      ring(w, e, { R: 90 + (i % 3) * 90, n: amount(w, 24), gapAt: gap, T: 2.8, color: '#bde0fe', r: 9 });
+      ring(w, e, { cx: w.player.x, cy: w.player.y, R: 60 + (i % 3) * 75, n: amount(w, 24), gapAt: gap, T: 2.8, color: '#bde0fe', r: 9 });
       gap += 0.45;
       yield 0.3;
     }
@@ -113,17 +113,17 @@ export default createBoss({
   score: 20000,
   phases: [
     { name: '접근 거부 「ACCESS DENIED」', hp: 750, time: 38, scripts: [
-      accessDenied,
+      accessDenied, hunter(['cage', 'stream']),
       ringLayer({ radii: [0.45, 0.8, 1.15], n: 25, every: 0.48, colors: ['#ff8fab', '#ffc2d1'] })
     ] },
     {
-      name: '포트 스캔 「PORT SCAN」', hint: '벽의 틈을 찾아라', hp: 750, time: 38, scripts: [portScan],
+      name: '포트 스캔 「PORT SCAN」', hint: '벽의 틈을 찾아라', hp: 750, time: 38, scripts: [portScan, hunter(['line', 'cage'])],
       enter(w) { windowCmd(w, 'resize', { width: 1120, height: 760, duration: 1.2 }); }
     },
     {
       name: '완전 봉쇄 「LOCKDOWN」', hint: '붉은 원에서 벗어나라', hp: 850, time: 42,
       scripts: [
-        lockdownSpiral, lockdownSide,
+        lockdownSpiral, lockdownSide, hunter(['pincer', 'cage']),
         ringLayer({ radii: [0.55, 1.15, 0.85], n: 26, every: 0.52, turn: -0.5, colors: ['#ffd166'], delay: 2 })
       ],
       enter(w) { windowCmd(w, 'shake', { power: 14, duration: 1.0 }); }

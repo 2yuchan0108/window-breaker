@@ -4,7 +4,7 @@ import { createBoss, windowCmd } from '../boss.js';
 import {
   amount, pace, farFrom, safeX, safeY, aimed, ring, wall, swirl, retarget, splitShot,
   floorMine, zone, beam,
-  ringLayer, spiralLayer, flowerLayer
+  ringLayer, spiralLayer, flowerLayer, hunter
 } from '../patterns.js';
 
 const press = (w, width, height, duration = 1.0) => {
@@ -21,6 +21,7 @@ function* squeeze(w, e) {
     const outer = Math.min(w.bounds.halfW, w.bounds.halfH) + 40;
     for (let i = 0; i < 5; i++) {
       ring(w, farFrom(), {
+        cx: w.player.x * 0.7, cy: w.player.y * 0.7,
         R: lerp(outer, 70, i / 4), n: amount(w, 38 - i * 6), gapAt: gap, gapW: 1.1,
         T: 2.5, color: '#9d4edd'
       });
@@ -109,7 +110,7 @@ function* singularity(w, e) {
     for (let i = 0; i < beats; i++) {
       for (let k = 0; k < 3; k++) {
         const angle = base + (k / 3) * TAU + i * 0.2 * dir;
-        swirl(w, e, { R: 80 + (i % 3) * 70, angle, turn: 3.2 * dir, T: 2.7, color: k ? '#9d4edd' : '#ff4d8d', r: 9 });
+        swirl(w, e, { cx: w.player.x * 0.6, cy: w.player.y * 0.6, R: 80 + (i % 3) * 70, angle, turn: 3.2 * dir, T: 2.7, color: k ? '#9d4edd' : '#ff4d8d', r: 9 });
       }
       yield 3.6 / beats;
     }
@@ -132,25 +133,25 @@ export default createBoss({
   phases: [
     {
       name: '압축률 50% 「SQUEEZE」', hp: 900, time: 36, scripts: [
-        squeeze,
+        squeeze, hunter(['cage', 'cut']),
         spiralLayer({ arms: 3, radii: [0.25, 0.6, 0.95, 1.3], every: 0.29, colors: ['#c77dff', '#e0aaff'] })
       ],
       enter(w) { press(w, 800, 660, 1.6); }
     },
     { name: '유압 프레스 「HYDRAULIC PRESS」', hint: '압착판 사이로', hp: 900, time: 38, scripts: [
-      hydraulic,
+      hydraulic, hunter(['stream', 'cage']),
       spiralLayer({ arms: 3, radii: [0.18, 0.52, 0.86, 1.2], every: 0.26, spin: 0.17, T: 3.2, colors: ['#e0aaff'], delay: 1.4, minArms: 3 })
     ] },
     {
       name: '단편화 「FRAGMENTATION」', hint: '남아 있는 기뢰를 조심', hp: 900, time: 36, scripts: [
-        fragmentation,
+        fragmentation, hunter(['line', 'pincer']),
         flowerLayer({ petals: [4, 8], n: 38, every: 0.82, colors: ['#9d4edd', '#c77dff'] })
       ],
       enter(w) { press(w, 760, 600); }
     },
     {
       name: '무손실 압축 「SINGULARITY」', hp: 1050, time: 40, scripts: [
-        singularity,
+        singularity, hunter(['cage', 'pincer', 'stream']),
         ringLayer({ radii: [0.4, 0.75, 1.1, 1.45], n: 34, every: 0.55, turn: 0.55, colors: ['#ff4d8d', '#c77dff'], delay: 2 })
       ],
       enter(w) { press(w, 560, 480, 2.0); }

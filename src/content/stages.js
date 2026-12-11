@@ -21,7 +21,9 @@ function* wave(w, list, timeout = 9) {
     // 웨이브 배경 탄막: 먼 곳에서 틈 있는 고리가 천천히 밀려온다
     if (t >= next) {
       next += 0.85 / Math.pow(w.diff.density, 0.45);
+      const mine = k % 2 === 1;
       ring(w, farFrom(), {
+        cx: mine ? w.player.x : 0, cy: mine ? w.player.y : 0,
         R: Math.min(w.bounds.halfW, w.bounds.halfH) * [0.45, 0.8, 1.15][k % 3], n: amount(w, 24 + 4 * w.stageIndex, 8),
         gapAt: k * 0.7, gapW: 1.2, rot: k * 0.11, T: 3.2, color: AMBIENT[w.stageIndex], r: 8
       });
@@ -51,7 +53,7 @@ function* gates(w, count, color) {
 function* tunnelRings(w, count, color) {
   let gap = w.rng.range(0, TAU);
   for (let i = 0; i < count; i++) {
-    ring(w, farFrom(), { R: 100 + (i % 3) * 80, n: amount(w, 18 + (i % 3) * 8), gapAt: gap, T: 2.6, color });
+    ring(w, farFrom(), { cx: w.player.x * 0.8, cy: w.player.y * 0.8, R: 70 + (i % 3) * 70, n: amount(w, 18 + (i % 3) * 8), gapAt: gap, T: 2.6, color });
     gap += 0.6;
     yield pace(w, 0.6);
   }
@@ -68,7 +70,7 @@ function* checker(w, count, color) {
 
 function* blooms(w, count, color) {
   for (let i = 0; i < count; i++) {
-    flower(w, farFrom(), { R: 250, petals: 6, n: amount(w, 40), rot: i * 0.5, color });
+    flower(w, farFrom(), { cx: w.player.x, cy: w.player.y, R: 170, petals: 6, n: amount(w, 40), rot: i * 0.5, color });
     yield pace(w, 1.0);
   }
   yield 2.0;
@@ -155,7 +157,10 @@ function* stage3(w) {
 }
 
 export const STAGES = [
-  { title: 'STAGE 1', name: '부팅 섹터', music: 'stage1', bossMusic: 'boss', boss: 'gatekeeper', waves: stage1 },
-  { title: 'STAGE 2', name: '메모리 협곡', music: 'stage2', bossMusic: 'boss', boss: 'compressor', waves: stage2 },
-  { title: 'STAGE 3', name: '커널 코어', music: 'stage3', bossMusic: 'finalBoss', boss: 'root', waves: stage3 }
+  { title: 'STAGE 1', name: '부팅 섹터', music: 'stage1', bossMusic: 'boss', boss: 'gatekeeper', waves: stage1,
+    hunts: ['cage', 'line', 'stream'], huntEvery: 1.1 },
+  { title: 'STAGE 2', name: '메모리 협곡', music: 'stage2', bossMusic: 'boss', boss: 'compressor', waves: stage2,
+    hunts: ['cage', 'stream', 'pincer', 'line'], huntEvery: 1 },
+  { title: 'STAGE 3', name: '커널 코어', music: 'stage3', bossMusic: 'finalBoss', boss: 'root', waves: stage3,
+    hunts: ['cage', 'pincer', 'cut', 'stream'], huntEvery: 1 }
 ];
