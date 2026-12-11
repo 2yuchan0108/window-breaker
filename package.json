@@ -1,0 +1,15 @@
+{
+  "name": "window-breaker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desktop-window pseudo-3D bullet hell shooter",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "electron": "^39.8.10"
+  }
+}

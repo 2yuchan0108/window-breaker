@@ -1,0 +1,177 @@
+// 조립 지점: 엔진 · 콘텐츠 · 렌더러 · UI · 오디오 · 창 효과
+import { VIEW } from './core/shared.js';
+import { createWorld } from './core/world.js';
+import { createInput } from './core/input.js';
+import * as content from './content/index.js';
+import { createRenderer } from './render/renderer.js';
+import { createUI } from './ui/ui.js';
+import { createAudio } from './audio/audio.js';
+import { createWindowFx } from './window/windowFx.js';
+
+const STEP = 1 / 60;
+const query = new URLSearchParams(location.search);
+const desktop = window.desktop ?? null;
+
+const canvas = document.getElementById('game');
+const renderer = createRenderer(canvas);
+const input = createInput(window);
+const audio = createAudio();
+const windowFx = createWindowFx(desktop);
+
+let world = null;
+let paused = false;
+let difficulty = 'normal';
+let hitstop = 0;
+let acc = 0;
+let last = performance.now();
+let endTimer = null;
+
+const hiKey = 'windowbreaker.hiscores';
+function loadHi() {
+  try {
+    return { easy: 0, normal: 0, hard: 0, ...JSON.parse(localStorage.getItem(hiKey)) };
+  } catch {
+    return { easy: 0, normal: 0, hard: 0 };
+  }
+}
+
+const ui = createUI(document.getElementById('ui'), {
+  onStart: (d) => start(d),
+  onResume: () => setPaused(false),
+  onRestart: () => start(difficulty),
+  onTitle: () => toTitle(),
+  onQuit: () => (desktop ? desktop.quit() : window.close()),
+  onSettings: (s) => applySettings(s),
+  onSound: (name) => { audio.resume(); audio.play(name); }
+});
+
+function applySettings(s) {
+  audio.setVolume(s.sfxVolume, s.musicVolume);
+  windowFx.setEnabled(s.windowFx);
+}
+
+function resize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.resize(w, h, window.devicePixelRatio || 1);
+  world?.setBounds(w / 2 - VIEW.MARGIN, h / 2 - VIEW.MARGIN);
+}
+window.addEventListener('resize', resize);
+
+function start(d, opts = {}) {
+  clearTimeout(endTimer);
+  difficulty = d;
+  audio.resume();
+  windowFx.reset();
+  world = createWorld({ difficulty: d, seed: opts.seed, content });
+  world.startStage = opts.stage ?? 0;
+  world.god = !!opts.god;
+  renderer.attach(world);
+  audio.attach(world);
+  windowFx.attach(world);
+  world.on('hitstop', ({ duration }) => { hitstop = Math.max(hitstop, duration); });
+  world.on('state', ({ state }) => finish(state));
+  paused = false;
+  hitstop = 0;
+  acc = 0;
+  ui.hide();
+  resize();
+}
+
+function finish(state) {
+  const ended = world;
+  const hi = loadHi();
+  const isNewRecord = !ended.god && ended.score > hi[difficulty];
+  if (isNewRecord) {
+    hi[difficulty] = ended.score;
+    localStorage.setItem(hiKey, JSON.stringify(hi));
+  }
+  endTimer = setTimeout(() => {
+    if (world !== ended) return;
+    windowFx.reset();
+    const result = {
+      score: ended.score, difficulty, stats: ended.stats, graze: ended.graze,
+      hiCombo: ended.hiCombo, hiScore: hi[difficulty], isNewRecord
+    };
+    if (state === 'clear') ui.showClear(result);
+    else ui.showGameOver(result);
+  }, 1800);
+}
+
+function setPaused(p) {
+  if (!world || world.state !== 'playing') return;
+  paused = p;
+  input.reset();
+  if (p) ui.showPause();
+  else { ui.hide(); audio.resume(); }
+}
+
+function toTitle() {
+  clearTimeout(endTimer);
+  world = null;
+  paused = false;
+  windowFx.reset();
+  audio.music('title');
+  ui.showTitle({ hiScores: loadHi() });
+}
+
+document.getElementById('btn-min').addEventListener('click', () => { setPaused(true); desktop?.minimize(); });
+document.getElementById('btn-close').addEventListener('click', () => (desktop ? desktop.quit() : window.close()));
+// 위성 창이 뜨면 포커스가 잠깐 옮겨갈 수 있으므로, 실제로 앱이 포커스를 잃었을 때만 일시정지
+window.addEventListener('blur', () => {
+  setTimeout(() => {
+    if (!document.hasFocus() && !query.has('autoplay')) setPaused(true);
+  }, 250);
+});
+window.addEventListener('pointerdown', () => audio.resume());
+
+function botInput(w) {
+  // 테스트용 자동 조종: 가까운 적을 따라가며 사격
+  const p = w.player;
+  const target = w.boss ?? w.enemies.find((e) => !e.dead);
+  const tx = target ? target.x : Math.sin(w.t) * 200;
+  const ty = target ? target.y : 100;
+  return {
+    moveX: Math.max(-1, Math.min(1, (tx - p.x) / 60)),
+    moveY: Math.max(-1, Math.min(1, (ty - p.y) / 60)),
+    fire: true, focus: false,
+    bombPressed: Math.floor(w.t * 60) % 900 === 899,
+    dashPressed: false
+  };
+}
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+
+  if (input.consumePause() && world && !ui.isOpen()) setPaused(true);
+
+  if (!world) {
+    renderer.renderIdle(dt);
+  } else if (!paused) {
+    if (hitstop > 0) {
+      hitstop -= dt;
+    } else {
+      acc += dt;
+      while (acc >= STEP) {
+        const sampled = input.sample();
+        if (ui.getSettings().autoFire) sampled.fire = true;
+        world.update(STEP, query.has('autoplay') ? botInput(world) : sampled);
+        acc -= STEP;
+      }
+    }
+    renderer.render(world, dt);
+  }
+  requestAnimationFrame(frame);
+}
+
+applySettings(ui.getSettings());
+resize();
+if (query.has('autoplay')) {
+  start(query.get('difficulty') ?? 'normal', {
+    stage: Number(query.get('stage') ?? 0), god: query.has('god'), seed: 12345
+  });
+} else {
+  toTitle();
+}
+requestAnimationFrame(frame);
