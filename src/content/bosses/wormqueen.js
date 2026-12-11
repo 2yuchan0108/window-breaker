@@ -1,0 +1,201 @@
+// 스테이지 4 두 번째 보스: 웜 퀸. 긴 몸통을 끌고 다니며, 바탕화면에 자기 복제 창을 늘린다.
+import { VIEW, clamp } from '../../core/shared.js';
+import { createBoss, windowCmd } from '../boss.js';
+import { setup, hover } from '../enemies.js';
+import { spawnWorm } from '../virus.js';
+import { amount, pace, ring, shot, zone, curve, predict, hunter, pressure, huntClear } from '../patterns.js';
+
+const SEGMENTS = 8;
+const SEG_DELAY = 0.17; // 몸통이 머리를 따라오는 시간차
+const BODY_SHARE = 0.4; // 몸통에 준 피해가 본체에 전해지는 비율
+const MAX_EGGS = 4;
+const HATCH = 8;        // 알이 부화하기까지
+const SIDES = ['left', 'right', 'top', 'bottom'];
+const COLOR = '#b5ff3d';
+let serial = 0;
+
+// ── 몸통 마디: 머리가 지나간 자리를 따라간다. ──
+export const wormbody = {
+  hp: 100000, r: 36, score: 0, sprite: 'worm', color: COLOR,
+  init(e, w, o) {
+    e.data = { keep: true, seg: o.seg, index: o.seg + 1, head: false, queen: o.queen };
+    e.r = Math.round(40 - o.seg * 1.8);
+    Object.assign(e, { x: o.queen.x, y: o.queen.y, z: VIEW.Z_FAR });
+  },
+  update(e, dt, w) {
+    const { queen, seg } = e.data;
+    if (queen.dead) {
+      e.dead = true;
+      w.emit('fx', { kind: 'explosion', x: e.x, y: e.y, z: e.z, color: COLOR, size: e.r });
+      return;
+    }
+    const trail = queen.data.trail;
+    if (!trail?.length) return;
+    const p = trail[Math.max(0, trail.length - 1 - Math.round((seg + 1) * SEG_DELAY * 60))];
+    e.x = p.x;
+    e.y = p.y;
+    e.z = clamp(p.z + (seg + 1) * 34, 200, VIEW.Z_FAR);
+  },
+  onDamage(e, amount, w) {
+    e.hp = e.maxHp;
+    // 폭탄은 모든 마디를 한꺼번에 때리므로 전달하지 않는다(본체는 직접 맞는다)
+    if (!(w.player.bombTime > 0)) w.damageEnemy(e.data.queen, amount * BODY_SHARE);
+  }
+};
+
+// ── 알: 게임 속 알 하나 = 바탕화면의 복제 창 하나. 부수면 창도 닫힌다. ──
+export const egg = {
+  hp: 22, r: 40, score: 400, sprite: 'egg', color: '#e8ff9a',
+  dropTable: ['score', 'power'],
+  init(e, w, o) {
+    setup(e, w, o, { hz: 560, enter: 1.0, stay: 999, bob: 8 });
+    Object.assign(e.data, { satId: `worm-clone-${++serial}`, charge: 0, report: 0 });
+    windowCmd(w, 'satellite', {
+      id: e.data.satId, side: SIDES[serial % SIDES.length], offset: w.rng.range(-0.7, 0.7),
+      kind: 'popup', title: 'WORM.CLONE', text: '자기 복제 중... 알을 부숴라'
+    });
+  },
+  update(e, dt, w) {
+    if (w.state !== 'playing' || !hover(e, dt, w)) return;
+    const d = e.data;
+    d.charge += dt / HATCH;
+    d.report -= dt;
+    if (d.report <= 0) {
+      d.report = 0.12;
+      windowCmd(w, 'satelliteState', { id: d.satId, hp: clamp(e.hp / e.maxHp, 0, 1), charge: clamp(d.charge, 0, 1) });
+    }
+    if (d.charge < 1) return;
+    // 부화: 작은 웜이 튀어나온다
+    e.dead = true;
+    windowCmd(w, 'closeSatellite', { id: d.satId, shatter: false });
+    spawnWorm(w, { length: 3, fy: d.fy, dir: d.fx < 0 ? -1 : 1 });
+    w.emit('sfx', { name: 'glitch' });
+  },
+  onDeath(e, w) {
+    windowCmd(w, 'closeSatellite', { id: e.data.satId, shatter: true });
+    w.emit('sfx', { name: 'shatter' });
+  }
+};
+
+const bodyOf = (w) => w.enemies.filter((o) => o.type === 'wormbody' && !o.dead);
+
+// 머리가 크게 8자를 그리며 기어 다닌다. 돌진 중(d.rush)에는 건드리지 않는다.
+function* slither(w, e) {
+  let t = 0;
+  for (;;) {
+    t += 1 / 60;
+    if (!e.data.rush) {
+      const { halfW, halfH } = w.bounds;
+      e.data.override = {
+        x: Math.sin(t * 1.1) * halfW * 0.7,
+        y: -halfH * 0.15 + Math.sin(t * 2.2) * halfH * 0.4,
+        z: 700 + Math.cos(t * 1.1) * 120
+      };
+    }
+    yield 0;
+  }
+}
+
+// 마디가 머리부터 꼬리까지 차례로 뿌린다.
+function* ripple(w) {
+  yield 2.0;
+  for (;;) {
+    const body = bodyOf(w);
+    for (let i = 0; i < body.length; i += 2) {
+      const aim = predict(w, 0.7, 1, i % 4 ? 'linear' : 'now');
+      shot(w, body[i], aim.x, aim.y, 2.0, { color: COLOR, r: 13 });
+      yield 0.2;
+    }
+    yield pace(w, 2.4);
+  }
+}
+
+// 몸통 돌진: 지나갈 길이 차례로 표시되고 머리가 덮친다.
+function* rush(w, e) {
+  yield 3.5;
+  for (;;) {
+    while (!huntClear(w, 'strike')) yield 0.25;
+    const { halfW } = w.bounds;
+    const from = w.player.x > 0 ? -1 : 1;
+    const to = predict(w, 1.2, 1, 'linear');
+    const start = { x: from * halfW * 0.8, y: to.y * 0.3 };
+    e.data.rush = true;
+    e.data.override = { ...start, z: 800 };
+    w.emit('sfx', { name: 'warn' });
+    for (let i = 1; i <= 3; i++) {
+      const u = i / 3;
+      zone(w, start.x + (to.x - start.x) * u, start.y + (to.y - start.y) * u, 70, { warn: 1.15 + i * 0.12, active: 0.25, color: COLOR });
+    }
+    yield 1.0;
+    e.data.override = { x: to.x, y: to.y, z: 200 };
+    yield 0.6;
+    w.emit('shake', { power: 14, duration: 0.4 });
+    windowCmd(w, 'shake', { power: 14, duration: 0.4 });
+    ring(w, { x: to.x, y: to.y, z: 600 }, { cx: to.x, cy: to.y, R: 210, n: amount(w, 10), T: 2.0, color: '#e8ff9a' });
+    yield 0.4;
+    e.data.rush = false;
+    yield pace(w, 4.5);
+  }
+}
+
+function* replicate(w) {
+  yield 1.5;
+  const spots = [[-0.75, -0.4], [0.75, -0.4], [-0.6, 0.45], [0.6, 0.45]];
+  for (let k = 0; ; k++) {
+    const eggs = w.enemies.filter((o) => o.type === 'egg' && !o.dead);
+    const [fx, fy] = spots[k % spots.length];
+    if (eggs.length < MAX_EGGS) w.spawnEnemy('egg', { x: 0, y: 0, z: VIEW.Z_FAR, fx, fy });
+    yield pace(w, 3.6);
+  }
+}
+
+// 마지막 페이즈: 휘어 들어오는 송곳니
+function* fangs(w, e) {
+  yield 2.5;
+  for (;;) {
+    const p = w.player;
+    for (const s of [-1, 1]) curve(w, e, p.x + s * 20, p.y, { ax: s * 260, T: 2.3, color: '#ffffff', r: 13 });
+    yield pace(w, 2.2);
+  }
+}
+
+const base = createBoss({
+  name: 'WORM QUEEN',
+  title: '끝없이 복제되는 여왕',
+  sprite: 'boss_worm',
+  color: COLOR,
+  r: 80,
+  score: 40000,
+  phases: [
+    {
+      name: '자기 복제 「REPLICATE」', hint: '알을 부수면 복제 창이 닫힌다', hp: 600, time: 40,
+      scripts: [slither, replicate, ripple, hunter(['cage', 'snipe'], { every: 1.6, delay: 3 })]
+    },
+    {
+      name: '몸통 돌진 「CRAWL」', hint: '표시된 길에서 벗어나라', hp: 650, time: 40,
+      scripts: [slither, rush, ripple, pressure({ cycle: 2.6, color: COLOR })]
+    },
+    {
+      name: '대증식 「OUTBREAK」', hp: 700, time: 45,
+      scripts: [slither, replicate, rush, fangs, hunter(['line', 'cage', 'pincer'], { every: 1.8, delay: 2 })],
+      enter(w) { windowCmd(w, 'wander', { radius: 60, speed: 0.9, duration: 45 }); }
+    }
+  ]
+});
+
+export const wormqueen = {
+  ...base,
+  init(e, w, o) {
+    base.init(e, w, o);
+    e.data.trail = [];
+    e.data.rush = false;
+    for (let i = 0; i < SEGMENTS; i++) w.spawnEnemy('wormbody', { x: 0, y: 0, z: VIEW.Z_FAR, seg: i, queen: e });
+  },
+  update(e, dt, w) {
+    base.update(e, dt, w);
+    const d = e.data;
+    if (d.state !== 'fight') d.rush = false;
+    d.trail.push({ x: e.x, y: e.y, z: e.z });
+    if (d.trail.length > 120) d.trail.shift();
+  }
+};
