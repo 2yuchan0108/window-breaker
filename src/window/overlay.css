@@ -1,0 +1,122 @@
+/* 게임 속 창형 객체. OS 대화상자처럼 보이지 않는 네온 패널.
+   패널 좌표 = 창형 객체 좌표이므로 테두리는 레이아웃에 영향을 주지 않는 ::after 로 그린다. */
+:root { --pad: 36px; } /* overlay.js, electron/overlays.cjs 의 PAD 와 같은 값 */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  font-family: Consolas, 'Malgun Gothic', monospace;
+  color: #e8f6ff;
+}
+
+#panel {
+  --accent: #ffe14d;
+  position: absolute;
+  left: var(--pad);
+  top: var(--pad);
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 4px),
+    linear-gradient(160deg, #17102c, #070914 70%);
+  animation: pop .22s ease-out;
+}
+#panel:empty { display: none; }
+#panel::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--accent); pointer-events: none; }
+#panel.idiot { --accent: #ffe14d; }
+#panel.bomb { --accent: #ffb02e; }
+#panel.bomb.armed, #panel.bomb.charge { --accent: #ff4d5e; }
+#panel.ransom { --accent: #b36bff; }
+#panel.ransom.failed { --accent: #ff4d5e; }
+#panel.ransom.paid { --accent: #4dffb0; }
+
+/* 제목 줄: 높이 36px, 가운데가 y=18 (closeButton 과 일치) */
+header {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--accent);
+  color: #0a0714;
+  white-space: nowrap;
+}
+header i { width: 8px; height: 8px; background: #0a0714; transform: rotate(45deg); flex: none; }
+header b { font-size: 13px; letter-spacing: 1px; }
+header small { font-size: 9px; opacity: .7; letter-spacing: 1px; }
+
+/* X 버튼: 중심 = (w - 22, 18). left/top 은 overlay.js 가 정한다. */
+.close {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #ff3d6e;
+  box-shadow: 0 0 0 2px #0a0714;
+}
+.close::before, .close::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 14px;
+  width: 18px;
+  height: 4px;
+  background: #fff;
+  transform: rotate(45deg);
+}
+.close::after { transform: rotate(-45deg); }
+
+.body { position: absolute; left: 0; top: 36px; right: 0; bottom: 0; text-align: center; }
+svg { display: block; margin: 0 auto; }
+
+/* idiot */
+.idiot svg { height: 82px; margin-top: 4px; animation: sway 1.6s ease-in-out infinite; }
+.shout { font-size: 18px; font-weight: bold; color: var(--accent); line-height: 22px; }
+.hits { margin-top: 3px; font-size: 12px; display: flex; justify-content: center; align-items: center; gap: 5px; }
+.pip { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #ff3d6e; }
+.pip.on { background: #ff3d6e; }
+
+/* 논리 폭탄 */
+.bomb svg { height: 92px; margin-top: 6px; }
+.word { font-size: 26px; font-weight: bold; letter-spacing: 3px; color: var(--accent); line-height: 30px; }
+.note { font-size: 12px; line-height: 18px; }
+.bomb.armed svg { animation: shiver .5s ease-in-out infinite; }
+.bomb.charge svg { animation: shiver .25s linear infinite; }
+.bar { position: absolute; left: 14px; right: 14px; bottom: 10px; height: 6px; background: rgba(255,255,255,.14); }
+.bar span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform .1s linear; }
+
+/* 랜섬웨어 */
+.clock { margin-top: 6px; font-size: 46px; font-weight: bold; line-height: 50px; color: #fff; text-shadow: 0 0 10px var(--accent); }
+.clock.low { color: #ff6b78; }
+.score { font-size: 13px; line-height: 20px; }
+.gauge { margin: 4px 18px 0; height: 14px; border: 1px solid var(--accent); padding: 2px; }
+.gauge span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform .15s ease-out; }
+.status { margin-top: 6px; font-size: 12px; line-height: 18px; color: var(--accent); }
+
+/* 조준점 */
+.reticle { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; z-index: 3; }
+
+/* 폭발 */
+#fx { position: absolute; inset: 0; overflow: hidden; }
+.blast {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(closest-side, rgba(255,250,210,.95), rgba(255,150,60,.75) 42%, transparent);
+  animation: blast .6s ease-out forwards;
+}
+.shard { position: absolute; width: 14px; height: 14px; clip-path: polygon(50% 0, 100% 100%, 0 70%); }
+#panel.gone { animation: leave .2s ease-in forwards; }
+
+@keyframes pop { from { transform: scale(.7); opacity: 0; } }
+@keyframes leave { to { transform: scale(1.15); opacity: 0; } }
+@keyframes sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) translateY(2px); } }
+@keyframes shiver { 25% { transform: translateX(-3px) rotate(-4deg); } 75% { transform: translateX(3px) rotate(4deg); } }
+@keyframes blast { from { opacity: 1; transform: scale(.2); } to { opacity: 0; transform: scale(1.15); } }
