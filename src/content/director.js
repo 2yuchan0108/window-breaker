@@ -5,6 +5,8 @@ import { calmWindow } from './boss.js';
 import { STAGES } from './stages.js';
 import { stage4 } from './stage4.js';
 import { updateOverlays, clearOverlays } from './overlays.js';
+import { restoreEffects, updateTempo } from './effects.js';
+import { saveCheckpoint } from './checkpoint.js';
 import { trackMotion, huntLoop, pressureLoop, farFrom } from './patterns.js';
 
 // 웨이브 중 추적 공격은 살아 있는 적에게서 나간다.
@@ -25,8 +27,9 @@ function* campaign(world, start, flow) {
     calmWindow(world);
     world.emit('music', { track: stage.music });
     world.emit('banner', { title: stage.title, subtitle: stage.name, duration: 2.5, style: 'stage' });
-    // 중간 스테이지부터 시작하면 화력을 보충해 준다
-    if (s === start) for (let i = 0; i < s * 2; i++) world.spawnItem('power', (i - 1.5) * 40, 100, 500);
+    saveCheckpoint(world, { stage: s, zone: null, bossIndex: 0, zonesCleared: [], label: `스테이지 ${s + 1} 「${stage.name}」` });
+    // 중간 스테이지부터 시작하면 화력을 보충해 준다(이어하기는 저장한 파워를 쓴다)
+    if (s === start && !world.checkpoint) for (let i = 0; i < s * 2; i++) world.spawnItem('power', (i - 1.5) * 40, 100, 500);
     yield 2.5;
     flow.hunt = createScript(huntLoop(world, () => waveSource(world), stage.hunts, { every: stage.huntEvery, delay: 3 }));
     flow.press = createScript(pressureLoop(world, () => waveSource(world), { cycle: 1.6 - s * 0.1, delay: 3 }));
@@ -54,7 +57,7 @@ function* campaign(world, start, flow) {
   world.stageIndex = STAGES.length;
   calmWindow(world);
   // 4 스테이지부터 시작하면 화력을 보충해 준다
-  if (start === STAGES.length) for (let i = 0; i < 4; i++) world.spawnItem('power', (i - 1.5) * 40, 100, 500);
+  if (start === STAGES.length && !world.checkpoint) for (let i = 0; i < 4; i++) world.spawnItem('power', (i - 1.5) * 40, 100, 500);
   yield* stage4(world, flow, () => waveSource(world));
   calmWindow(world);
   world.win();
@@ -66,6 +69,7 @@ export function createDirector(world, { startStage = 0 } = {}) {
   const flow = { hunt: null, press: null, zone: null };
   // 게임이 끝나면(패배 포함) 창을 반드시 원상복구한다.
   world.on('state', () => {
+    restoreEffects(world);
     clearOverlays(world);
     calmWindow(world);
   });
@@ -83,6 +87,7 @@ export function createDirector(world, { startStage = 0 } = {}) {
       flow.hunt?.update(dt);
       flow.press?.update(dt);
       flow.zone?.update(dt);
+      if (!world.state || world.state === 'playing') updateTempo(world);
     }
   };
 }

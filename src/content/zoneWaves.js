@@ -1,0 +1,196 @@
+// 스테이지 4 의 웨이브: 터미널, 구역 1 「바이러스」, 구역 2 「네트워크」. 구역마다 보스 앞에 하나씩.
+// 논리 폭탄이 떠 있는 동안에는 대상 몹이 함께 나온다: 그 몹은 피해서 나머지만 골라 쏜다.
+import { VIEW } from '../core/shared.js';
+import { wave, row, gates, tunnelRings, checker, scanLines, blooms } from './stages.js';
+import { spawnIdiot, spawnBomb } from './overlays.js';
+import { spawnWorm } from './virus.js';
+import { spawnPackets, firewalls } from './network.js';
+
+const virusRow = (n, fy) =>
+  Array.from({ length: n }, (_, i) => ['virus', n === 1 ? 0 : -0.7 + (1.4 * i) / (n - 1), fy, {}, i ? 0.3 : 0]);
+const trojans = (...spots) => spots.map(([fx, fy], i) => ['trojan', fx, fy, {}, i ? 0.8 : 0]);
+
+// 편성 + 웜. 웜은 편성과 함께 들어온다.
+function* mixed(w, list, worms = [], timeout = 10) {
+  for (const o of worms) spawnWorm(w, o);
+  yield* wave(w, list, timeout);
+}
+
+// 편성 + 패킷 행렬
+function* traffic(w, list, packets = [], timeout = 10) {
+  for (const o of packets) spawnPackets(w, o);
+  yield* wave(w, list, timeout);
+}
+
+// 터미널 초반: 몹이 조금씩
+export function* terminalWaves(w) {
+  yield* mixed(w, [...virusRow(2, -0.3), ...row('drone', 2, 0.3)], [], 7);
+  yield* mixed(w, [['turret', 0, -0.35], ...virusRow(2, 0.3)], [{ length: 4, fy: 0 }], 9);
+  w.spawnItem('power', 0, 40, 900);
+  yield* mixed(w, [...virusRow(3, 0.2), ['charger', -0.6, -0.4], ['charger', 0.6, -0.4, { wait: 1.6 }]], [], 8);
+}
+
+// 구간 안의 소제목 배너. 잠깐 숨을 돌릴 틈이 된다.
+function* theme(w, title, subtitle) {
+  w.emit('banner', { title, subtitle, duration: 2, style: 'spell' });
+  w.emit('sfx', { name: 'glitch' });
+  yield 1.2;
+}
+
+// 보급품은 지금 플레이어가 있는 곳으로 보낸다(긴 구간에서 놓치지 않게).
+function supply(w, ...kinds) {
+  kinds.forEach((kind, i) => w.spawnItem(kind, w.player.x + (i - (kinds.length - 1) / 2) * 50, w.player.y, 700));
+}
+
+// 웜 행렬: 좌우에서 번갈아 줄지어 지나간다.
+function* wormParade(w, rows, gap = 2.2) {
+  for (let i = 0; i < rows.length; i++) {
+    spawnWorm(w, { fy: rows[i], dir: i % 2 ? -1 : 1 });
+    yield gap;
+  }
+}
+
+// 패킷 홍수: 높이를 바꿔 가며 양쪽에서
+function* packetStorm(w, rows, gap = 1.4) {
+  for (let i = 0; i < rows.length; i++) {
+    spawnPackets(w, { fy: rows[i], dir: i % 2 ? -1 : 1 });
+    yield gap;
+  }
+}
+
+// 트로이 매복: 네 귀퉁이에서 한꺼번에 위장한 채 다가온다.
+const ambush = (spread, rise) => [[-spread, -rise], [spread, rise], [spread, -rise], [-spread, rise]]
+  .map(([fx, fy], i) => ['trojan', fx, fy, {}, i ? 0.5 : 0]);
+
+export const VIRUS_WAVES = [
+  // 랜섬웨어 전: 감염 입구 → 큐브 오류 지대 → 웜 행렬
+  function* (w) {
+    yield* theme(w, '감염 입구', '바이러스가 몰려온다');
+    yield* mixed(w, [...virusRow(3, -0.3), ...row('drone', 3, 0.35, 0.4)], [], 8);
+    yield* mixed(w, [...trojans([-0.5, -0.2], [0.5, 0.2]), ['turret', 0, -0.35], ['charger', 0, 0.4, { wait: 1.8 }]], [], 10);
+    spawnIdiot(w);
+    yield* mixed(w, [['mine', -0.5, -0.3], ['mine', 0.5, -0.3], ['mine', 0, 0.4, {}, 1.2]],
+      [{ fy: -0.35, dir: 1 }, { fy: 0.35, dir: -1 }], 10);
+
+    yield* theme(w, '큐브 오류 지대', '깨진 벽의 틈을 찾아라');
+    for (const e of virusRow(2, -0.5)) w.spawnEnemy(e[0], { x: 0, y: 0, z: VIEW.Z_FAR, fx: e[1], fy: e[2] });
+    yield* gates(w, 5, '#7dff5a');
+    supply(w, 'life', 'power');
+    yield* tunnelRings(w, 4, '#7dff5a');
+
+    yield* theme(w, '웜 행렬', '머리를 노려라');
+    spawnIdiot(w);
+    yield* wormParade(w, [-0.4, 0.3, -0.1]);
+    yield* mixed(w, [['sniper', -0.8, -0.6], ['sniper', 0.8, 0.5, {}, 1]], [{ fy: 0.45, dir: -1 }], 9);
+    yield* mixed(w, [['splitter', 0, -0.1], ...virusRow(3, -0.45), ['trojan', 0, 0.3, {}, 1.5], ['sniper', 0.8, -0.6]], [], 11);
+  },
+  // 웜 퀸 전: 논리 폭탄 → 트로이 매복 → 역류 → 감염된 둥지
+  function* (w) {
+    yield* theme(w, '지뢰밭 프로세스', 'Danger 창의 몹은 쏘지 마라');
+    spawnBomb(w, 'virus');
+    // 바이러스는 두고 드론과 포탑만 골라 쏜다
+    yield* mixed(w, [...virusRow(2, -0.1), ['turret', -0.6, -0.35], ...row('drone', 3, 0.4, 0.4), ['sniper', 0.8, -0.6, {}, 1]], [], 10);
+    yield* mixed(w, [['shield', 0, 0], ...trojans([-0.6, 0.3], [0.6, -0.2]), ...row('charger', 3, -0.5, 0.8, { wait: 1.2 })], [], 10);
+
+    yield* theme(w, '트로이 매복', '아이템처럼 보여도 믿지 마라');
+    supply(w, 'power', 'bomb'); // 진짜 보급품 사이로 위장한 목마가 섞여 온다
+    yield* mixed(w, [...ambush(0.75, 0.5), ['drone', 0, -0.5, {}, 1]], [], 9);
+    yield* mixed(w, [...ambush(0.45, 0.3), ['sniper', 0, -0.75], ...row('charger', 2, 0.1, 0.9, { wait: 1.3 })], [], 9);
+    supply(w, 'life');
+    spawnIdiot(w);
+
+    yield* theme(w, '역류 구간', '웜이 거꾸로 올라온다');
+    yield* wormParade(w, [0.4, -0.35], 2.5);
+    yield* tunnelRings(w, 5, '#ffd84d');
+
+    yield* theme(w, '감염된 둥지', '웜 사이로 골라 쏴라');
+    spawnBomb(w, 'worm');
+    yield* mixed(w, [['splitter', -0.4, -0.2], ['sniper', -0.8, -0.6], ['sniper', 0.8, -0.6, {}, 1], ...virusRow(2, 0.45)],
+      [{ fy: 0.1, dir: -1 }], 11);
+    yield* gates(w, 3, '#9bf6a0');
+    yield* mixed(w, [['turret', -0.55, -0.2], ['turret', 0.55, -0.2], ...virusRow(3, 0.35)], [{ fy: -0.4, dir: 1 }], 11);
+  },
+  // 제로데이 전: 연쇄 폭탄 → 팝업 폭주 → 큐브 붕괴 → 시스템 붕괴
+  function* (w) {
+    yield* theme(w, '연쇄 폭탄', '대상이 계속 바뀐다');
+    spawnIdiot(w);
+    spawnBomb(w, 'trojan');
+    yield* mixed(w, [...trojans([-0.35, 0], [0.35, 0.1]), ['shield', 0, -0.3], ['sniper', -0.8, -0.6], ...virusRow(3, 0.45), ['trojan', 0, 0.4, {}, 3]], [], 10);
+    spawnBomb(w, 'virus');
+    yield* mixed(w, [...virusRow(3, 0.1), ['turret', -0.65, -0.35], ['splitter', 0.5, -0.2], ...row('mine', 3, 0.55, 0.4)],
+      [{ fy: -0.4, dir: -1 }], 11);
+    supply(w, 'life', 'power');
+
+    yield* theme(w, '팝업 폭주', 'X 를 눌러 시야를 되찾아라');
+    for (let i = 0; i < 3; i++) spawnIdiot(w);
+    yield* mixed(w, [['shield', -0.4, 0], ['shield', 0.4, 0, {}, 1], ...row('drone', 4, -0.5, 0.5)], [], 10);
+    yield* mixed(w, [['turret', 0, -0.35], ['splitter', -0.5, 0.3], ...row('mine', 3, 0.5, 0.6)], [], 9);
+
+    yield* theme(w, '큐브 붕괴', '칸을 옮겨 다녀라');
+    supply(w, 'bomb');
+    yield* checker(w, 4, '#9bf6a0');
+    yield* scanLines(w, 4);
+    yield* blooms(w, 2, '#7dff5a');
+
+    yield* theme(w, '시스템 붕괴', '마지막 감염 파동');
+    supply(w, 'life');
+    spawnBomb(w, 'worm');
+    yield* mixed(w, [['shield', -0.45, 0], ['turret', 0.55, -0.3], ['sniper', 0, -0.75, {}, 1], ['trojan', 0, 0.3, {}, 1],
+      ...row('charger', 3, 0.6, 0.7, { wait: 1.6 })], [{ fy: 0, dir: 1 }, { fy: -0.5, dir: -1 }], 13);
+  }
+];
+
+// ── 네트워크 ──
+export const NETWORK_WAVES = [
+  // 멀티태스크 전: 접속 → 스팸 → 방화벽
+  function* (w) {
+    yield* theme(w, '접속 시도', '패킷이 쏟아진다');
+    yield* traffic(w, row('drone', 3, -0.35), [{ fy: 0.1, dir: 1 }], 8);
+    yield* traffic(w, [['turret', 0, -0.3]], [{ fy: -0.5, dir: -1 }, { fy: 0.45, dir: 1 }], 10);
+
+    yield* theme(w, '스팸 폭격', '본체를 부숴야 광고가 닫힌다');
+    yield* traffic(w, [['spam', -0.5, -0.4], ['charger', 0.5, 0.2, { wait: 1.5 }], ['charger', -0.2, 0.4, { wait: 2.4 }]], [], 11);
+    yield* traffic(w, [['spam', 0.55, -0.35], ...row('drone', 3, 0.35, 0.4), ['sniper', -0.8, -0.6]], [], 11);
+    supply(w, 'life', 'power');
+
+    yield* theme(w, '방화벽', '구멍을 막은 벽돌을 부숴라 (안 되면 대시)');
+    yield* firewalls(w, 3);
+    yield* traffic(w, [['splitter', 0, -0.1], ['spam', 0, -0.6]], [{ fy: 0.4, dir: -1 }], 11);
+    yield* traffic(w, [['shield', 0, 0], ['sniper', 0.8, -0.6, {}, 1]], [{ fy: -0.4, dir: 1 }, { fy: 0.4, dir: -1 }], 9);
+  },
+  // 유튜브 전: 지연(웜) → 패킷 홍수 → 광고 숲
+  function* (w) {
+    yield* theme(w, '지연 구간', '웜이 있는 동안 모든 것이 느려진다');
+    yield* mixed(w, [['spam', -0.6, -0.45], ...row('drone', 3, 0.35, 0.4)], [{ fy: -0.1, dir: 1 }], 8);
+    yield* traffic(w, [['turret', -0.55, -0.2], ['turret', 0.55, -0.2]], [{ fy: 0.3, dir: 1 }], 9);
+
+    yield* theme(w, '패킷 홍수', '줄 사이를 지나가라');
+    supply(w, 'life', 'bomb');
+    yield* packetStorm(w, [-0.55, 0.15, -0.2, 0.55, -0.4, 0.35]);
+    yield* firewalls(w, 2);
+    yield* scanLines(w, 3);
+
+    yield* theme(w, '광고 숲', '가린 화면 너머를 읽어라');
+    supply(w, 'power');
+    yield* traffic(w, [['spam', -0.55, -0.3], ['spam', 0.55, -0.3, {}, 1], ...row('mine', 3, 0.45, 0.5)], [], 11);
+    yield* mixed(w, [['sniper', -0.8, -0.6], ['splitter', 0.4, 0], ...row('charger', 3, -0.2, 0.8, { wait: 1.4 })], [{ fy: 0.4, dir: -1 }], 9);
+    yield* traffic(w, [['shield', -0.4, 0], ['turret', 0.5, -0.3], ['spam', 0, -0.6]], [{ fy: 0.2, dir: 1 }], 11);
+  },
+  // 디도스 전: 트래픽 폭증 → 이중 방화벽 → 마비
+  function* (w) {
+    yield* theme(w, '트래픽 폭증', '요청이 몰려온다');
+    yield* traffic(w, [['spam', 0, -0.55], ['turret', -0.65, -0.2], ['turret', 0.65, -0.2]], [{ fy: 0.35, dir: 1 }], 11);
+    yield* packetStorm(w, [-0.5, 0.45, 0, -0.3], 1.2);
+    yield* traffic(w, [['shield', -0.45, 0], ['shield', 0.45, 0, {}, 1], ['sniper', 0, -0.75, {}, 1]], [{ fy: 0.5, dir: -1 }], 11);
+    supply(w, 'life', 'power');
+
+    yield* theme(w, '방화벽 연속 구간', '벽돌을 부수거나 대시로 뚫어라');
+    yield* firewalls(w, 3);
+
+    yield* theme(w, '회선 마비', '느려진 사이에 골라 쏴라');
+    supply(w, 'life', 'bomb');
+    yield* mixed(w, [['spam', -0.5, -0.4], ['spam', 0.5, -0.4], ...row('drone', 4, 0.4, 0.4)], [{ fy: 0, dir: 1 }], 9);
+    yield* traffic(w, [['shield', 0, -0.1], ['turret', -0.65, -0.3], ['spam', 0.65, -0.4], ['splitter', 0.4, 0.2], ...row('charger', 3, 0.5, 0.7, { wait: 1.6 })],
+      [{ fy: -0.55, dir: -1 }, { fy: 0.2, dir: 1 }], 13);
+  }
+];
