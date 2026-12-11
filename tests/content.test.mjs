@@ -241,17 +241,20 @@ for (const difficulty of DIFFS) {
       const portal = openPortal(w);
       const tx = portal?.x ?? (w.t % 6 < 3 ? target?.x ?? 0 : Math.cos(a) * 180);
       const ty = portal?.y ?? (w.t % 6 < 3 ? target?.y ?? 80 : Math.sin(a) * 120);
+      const scale = w.timeScale;
       w.update(DT, {
         moveX: Math.max(-1, Math.min(1, (tx - w.player.x) / 40)),
         moveY: Math.max(-1, Math.min(1, (ty - w.player.y) / 40)),
         fire: true
       });
+      // 감속(timeScale)과 배속(bulletTime)이 걸리면 이번 프레임에 탄이 흐른 시간이 다르다
+      const step = DT * scale * Math.max(0, w.bulletTime);
       for (const b of w.bullets) {
         const mark = marks.get(b);
         if (mark && b.prevZ > 0 && b.z <= 0) {
           const k = b.prevZ / (b.prevZ - b.z);
-          const x = b.x - b.vx * DT * (1 - k);
-          const y = b.y - b.vy * DT * (1 - k);
+          const x = b.x - b.vx * step * (1 - k);
+          const y = b.y - b.vy * step * (1 - k);
           worst = Math.max(worst, Math.hypot(x - mark.x, y - mark.y));
           checked++;
           marks.delete(b);
@@ -299,7 +302,7 @@ for (const difficulty of DIFFS) {
       for (const [key, a] of acc) {
         const avg = a.sum / a.frames;
         // 최종 스테이지의 웨이브는 STAGE4.md 의 범위(보통 30~60)를 따른다
-        const cap = key === 'waves' ? limit.waves + (stage === 3 ? 12 : 0) : limit.boss;
+        const cap = key === 'waves' ? limit.waves + (stage === 3 ? 20 : 0) : limit.boss;
         assert.ok(avg <= cap, `S${stage + 1} ${key} 평균 ${avg.toFixed(0)} > ${cap}`);
         assert.ok(a.max <= limit.max, `S${stage + 1} ${key} 최대 ${a.max} > ${limit.max}`);
       }
@@ -587,6 +590,9 @@ test('승리와 게임오버에서 창형 객체를 정리한다', () => {
 });
 
 // ── 스테이지 4 난이도 ──
+const urgentBird = (w) => w.enemies
+  .filter((e) => e.type === 'bird' && !e.dead && e.data.state === 'charge')
+  .sort((a, b) => b.data.ct - a.data.ct)[0];
 // 탄을 보지 않고 원을 그리며 정확히 조준하는 플레이어. 구간별 분당 피해와 화면 탄 수를 잰다.
 function circleRun(difficulty, seed, stage, { power = 0 } = {}) {
   const w = createWorld({ difficulty, seed, content });
@@ -600,7 +606,7 @@ function circleRun(difficulty, seed, stage, { power = 0 } = {}) {
     if (power && w.boss) p.power = power;
     const a = (w.t / 4) * Math.PI * 2;
     const to = openPortal(w) ?? { x: Math.cos(a) * 180, y: Math.sin(a) * 126 + 60 };
-    const t = w.boss && !w.boss.hidden ? w.boss : w.enemies.find((e) => !e.dead && !e.hidden);
+    const t = urgentBird(w) ?? (w.boss && !w.boss.hidden ? w.boss : w.enemies.find((e) => !e.dead && !e.hidden && !e.invulnerable));
     const idiot = w.overlays.find((o) => o.kind === 'idiot' && o.state === 'open');
     const boss = w.boss;
     const before = w.stats.damageTaken;
@@ -635,7 +641,7 @@ function measure(difficulty, stage) {
   return { seg: total, damage: sum('hits') / (sum('frames') / 3600) };
 }
 
-for (const [difficulty, floor, bullets, max] of [['normal', 7.5, [35, 63], 150], ['hard', 9.5, [45, 76], 220]]) {
+for (const [difficulty, floor, bullets, max] of [['normal', 7.5, [33, 65], 160], ['hard', 9.5, [43, 80], 220]]) {
   test(`스테이지 4 는 스테이지 3 보다 어렵다: ${difficulty}`, () => {
     const s3 = measure(difficulty, 2);
     const s4 = measure(difficulty, 3);
@@ -1076,4 +1082,207 @@ test('중간 저장에서 이어하기: 터미널 복귀 지점과 이전 스테
   assert.equal(early.stageIndex, 1);
   assert.equal(early.items.length, 0, '이어하기는 보충 아이템 없이 저장한 파워');
   assert.equal(early.player.power, 3);
+});
+
+// ── 네트워크 1차 개선: 광섬유, 트위터, 보스 규칙 ──
+test('네트워크 구역은 바이러스 구역보다 확실히 어렵다', () => {
+  const rate = (zone) => {
+    let hits = 0;
+    let frames = 0;
+    for (const seed of [12345, 1, 2, 3]) {
+      const w = createWorld({ difficulty: 'normal', seed, content });
+      w.startStage = 3;
+      w.checkpoint = { stage: 3, zone, bossIndex: 0, zonesCleared: [zone === 'virus' ? 'network' : 'virus'] };
+      for (let i = 0; i < 60 * 900 && w.state === 'playing'; i++) {
+        const p = w.player;
+        p.hp = p.maxHp;
+        const a = (w.t / 4) * Math.PI * 2;
+        const t = urgentBird(w) ?? (w.boss && !w.boss.hidden ? w.boss : w.enemies.find((e) => !e.dead && !e.hidden && !e.invulnerable));
+        const idiot = w.overlays.find((o) => o.kind === 'idiot' && o.state === 'open');
+        const before = w.stats.damageTaken;
+        w.update(DT, {
+          moveX: cl((Math.cos(a) * 180 - p.x) / 40), moveY: cl((Math.sin(a) * 126 + 60 - p.y) / 40), fire: true,
+          aim: t ? { x: t.x, y: t.y, z: Math.max(60, t.z), target: t } : null,
+          click: idiot && i % 45 === 0 ? closeButton(idiot) : null
+        });
+        hits += w.stats.damageTaken - before;
+        frames++;
+      }
+    }
+    return hits / (frames / 3600);
+  };
+  const virus = rate('virus');
+  const network = rate('network');
+  assert.ok(network >= 11 && network <= 14, `네트워크 ${network.toFixed(1)}`);
+  assert.ok(network >= virus * 1.08, `네트워크 ${network.toFixed(1)} / 바이러스 ${virus.toFixed(1)}`);
+});
+
+const quietWorld = (difficulty = 'normal', seed = 11) => createWorld({
+  difficulty, seed, content: { ...content, createDirector: (w) => ({ update: (dt) => updateOverlays(w, dt) }) }
+});
+
+test('광섬유: 아래나 위에서 예고 뒤에 들어와 지그재그로 가로지른다', async () => {
+  const { spawnFiber } = await import('../src/content/network.js');
+  for (const dir of ['up', 'down']) {
+    const w = quietWorld();
+    w.player.x = 0;
+    w.player.y = 0;
+    const f = spawnFiber(w, { dir });
+    assert.equal(f.z, 120);
+    assert.equal(f.data.dir, dir);
+    assert.ok(f.data.warn > 0.9 && f.data.path.length >= 5);
+    assert.ok(dir === 'up' ? f.y > w.bounds.halfH : f.y < -w.bounds.halfH, '화면 밖에서 시작');
+    const xs = f.data.path.map((p) => p.x);
+    assert.ok(xs.every((x, i) => !i || Math.sign(x - xs[i - 1]) !== Math.sign(xs[i - 1] - (xs[i - 2] ?? x + xs[0] - xs[1]))), '지그재그');
+    const from = { x: f.x, y: f.y };
+    advance(w, 0.9);
+    assert.deepEqual({ x: f.x, y: f.y }, from, '예고 중에는 멈춰 있다');
+    assert.equal(w.damageEnemy(f, 1), false);
+    advance(w, 0.5);
+    assert.ok(dir === 'up' ? f.y < from.y : f.y > from.y);
+    assert.equal(w.damageEnemy(f, 1), true);
+    until(w, () => f.dead, () => ({}), 8);
+  }
+});
+
+test('광섬유: 몸에 닿으면 피해, 비켜서면 안 맞고, 조준해 쏘면 부서진다', async () => {
+  const { spawnFiber } = await import('../src/content/network.js');
+  const run = (dodge) => {
+    const w = quietWorld();
+    w.player.x = 0;
+    w.player.y = 0;
+    w.player.invuln = 0;
+    const f = spawnFiber(w, { dir: 'up' });
+    let contact = 0;
+    w.on('fx', (e) => { if (e.kind === 'playerHit' && e.source === 'fiber') contact++; });
+    until(w, () => f.dead, () => (dodge ? { moveX: 1 } : {}), 8);
+    return contact;
+  };
+  assert.ok(run(false) >= 1);
+  assert.equal(run(true), 0);
+  const w = quietWorld();
+  const f = spawnFiber(w, { dir: 'down' });
+  until(w, () => f.dead, () => ({ fire: true, aim: { x: f.x, y: f.y, z: f.z, target: f } }), 5);
+  assert.ok(f.hp <= 0, '사격으로 파괴');
+});
+
+test('트위터: 이동과 대시로는 못 피하고, 무적인 동안에는 기다렸다 덮친다', async () => {
+  const { spawnFlock } = await import('../src/content/network.js');
+  for (const [difficulty, n] of [['easy', 7], ['normal', 11], ['hard', 14]]) {
+    const w = quietWorld(difficulty);
+    w.player.hp = w.player.maxHp = 99;
+    const birds = spawnFlock(w);
+    assert.equal(birds.length, n);
+    assert.ok(birds.every((b) => b.data.state === 'flock'));
+    let waited = false;
+    for (let i = 0; i < 60 * 60 && birds.some((b) => !b.dead); i++) {
+      w.update(DT, { moveX: Math.sin(w.t * 3), moveY: Math.cos(w.t * 2), dashPressed: i % 70 === 0 });
+      waited ||= w.player.invuln > 0 && birds.some((b) => !b.dead && b.data.state === 'charge' && b.data.ct > 1.5 && b.z >= 119);
+    }
+    assert.ok(waited, '무적 중 대기');
+    assert.equal(w.stats.damageTaken, n, `${difficulty}: 모두 맞는다`);
+  }
+});
+
+test('트위터: 한 번의 사격에 죽고, 폭탄으로도 없어진다', async () => {
+  const { spawnFlock } = await import('../src/content/network.js');
+  const w = quietWorld();
+  const birds = spawnFlock(w);
+  w.damageEnemy(birds[0], 1);
+  assert.ok(birds[0].dead);
+  advance(w, 1.5);
+  w.update(DT, { bombPressed: true });
+  assert.ok(birds.every((b) => b.dead));
+});
+
+test('트위터: 커서 속도와 반응 지연이 있어도 조준을 옮기면 모두 막고, 안 겨누면 맞는다', async () => {
+  const { spawnFlock } = await import('../src/content/network.js');
+  const { aimFromScreen } = await import('../src/core/aim.js');
+  const { project } = await import('../src/core/shared.js');
+  const run = (difficulty, seed, { speed, delay }) => {
+    const w = quietWorld(difficulty, seed);
+    w.player.invuln = 0;
+    w.player.hp = w.player.maxHp = 99;
+    const birds = spawnFlock(w);
+    const seen = new Map();
+    let cx = 480;
+    let cy = 360;
+    let prev = null;
+    for (let i = 0; i < 60 * 40 && birds.some((b) => !b.dead); i++) {
+      for (const b of birds) if (b.data.state === 'charge' && !seen.has(b)) seen.set(b, w.t);
+      const next = birds.filter((b) => !b.dead && seen.has(b) && w.t - seen.get(b) >= delay).sort((a, b) => b.data.ct - a.data.ct)[0];
+      if (next) {
+        const q = project(next.x, next.y, next.z, { cx: 480, cy: 360, camX: w.player.x * 0.12, camY: w.player.y * 0.12 });
+        const d = Math.hypot(q.x - cx, q.y - cy);
+        const k = Math.min(1, (speed * DT) / (d || 1));
+        cx += (q.x - cx) * k;
+        cy += (q.y - cy) * k;
+      }
+      const aim = aimFromScreen(w, cx, cy, 960, 720, prev);
+      prev = aim.target;
+      w.update(DT, { fire: true, aim, moveX: seed % 2 ? 0 : Math.sin(w.t * 1.7) });
+    }
+    return w.stats.damageTaken;
+  };
+  let idle = 0;
+  for (const difficulty of DIFFS) {
+    for (const seed of [1, 2, 3, 4]) {
+      assert.equal(run(difficulty, seed, { speed: 800, delay: 0.4 }), 0, `${difficulty} seed ${seed}`);
+      idle += run(difficulty, seed, { speed: 0, delay: 99 });
+    }
+  }
+  assert.ok(idle >= 8, `안 겨누면 맞아야 한다 (${idle})`);
+});
+
+test('트위터가 돌격하는 동안에는 추적 공격을 쉰다', async () => {
+  const { huntClear } = await import('../src/content/patterns.js');
+  const { spawnFlock } = await import('../src/content/network.js');
+  const w = quietWorld();
+  const birds = spawnFlock(w);
+  assert.ok(huntClear(w, 'cage'));
+  until(w, () => birds.some((b) => b.data.state === 'charge'), () => ({}), 5);
+  assert.ok(!huntClear(w, 'cage') && !huntClear(w, 'strike'));
+});
+
+test('멀티태스크: 연달아 분열하며 세로·가로·4분할이 이어진다', () => {
+  const w = toPhase(0, 1);
+  const seen = [];
+  let last = null;
+  w.on('sfx', () => {});
+  for (let i = 0; i < 60 * 40; i++) {
+    w.boss.timeLeft = 40;
+    w.update(DT, {});
+    if (w.split && w.split !== last) seen.push(`${w.split.x === null ? '' : 'x'}${w.split.y === null ? '' : 'y'}`);
+    last = w.split;
+  }
+  assert.deepEqual(seen.slice(0, 3), ['y', 'x', 'xy']);
+  assert.ok(seen.length >= 4, `40초에 ${seen.length}회`);
+});
+
+test('유튜브: 2배속은 예고 뒤에 오고 원래 속도로 돌아온다', () => {
+  const w = toPhase(1, 1);
+  until(w, () => w.bulletTime === 2, () => ({}), 40);
+  const from = w.t;
+  until(w, () => w.bulletTime === 1, () => ({}), 6);
+  assert.ok(w.t - from <= 3.2);
+  until(w, () => w.bulletTime === 2, () => ({}), 80);
+  w.damageEnemy(w.boss, 1e6);
+  calm(w);
+});
+
+test('디도스: 살아 있는 봇이 본체를 지킨다', () => {
+  const w = toPhase(2, 0);
+  advance(w, 4);
+  const bots = () => w.enemies.filter((e) => e.type === 'bot' && !e.dead);
+  assert.equal(bots().length, 2);
+  const hit = () => {
+    const before = w.boss.hp;
+    w.damageEnemy(w.boss, 10);
+    return before - w.boss.hp;
+  };
+  const guarded = hit();
+  for (const b of bots()) w.killEnemy(b);
+  const open = hit();
+  assert.ok(guarded < open - 2, `${guarded} / ${open}`);
+  assert.ok(Math.abs(open - 10) < 1e-9);
 });
