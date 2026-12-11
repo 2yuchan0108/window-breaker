@@ -18,18 +18,18 @@ let serial = 0;
 export const wormbody = {
   hp: 100000, r: 36, score: 0, sprite: 'worm', color: COLOR,
   init(e, w, o) {
-    e.data = { keep: true, seg: o.seg, index: o.seg + 1, head: false, queen: o.queen };
+    e.data = { keep: true, seg: o.seg, head: o.head }; // head = 웜 퀸 본체
     e.r = Math.round(40 - o.seg * 1.8);
-    Object.assign(e, { x: o.queen.x, y: o.queen.y, z: VIEW.Z_FAR });
+    Object.assign(e, { x: o.head.x, y: o.head.y, z: VIEW.Z_FAR });
   },
   update(e, dt, w) {
-    const { queen, seg } = e.data;
-    if (queen.dead) {
+    const { head, seg } = e.data;
+    if (head.dead) {
       e.dead = true;
       w.emit('fx', { kind: 'explosion', x: e.x, y: e.y, z: e.z, color: COLOR, size: e.r });
       return;
     }
-    const trail = queen.data.trail;
+    const trail = head.data.trail;
     if (!trail?.length) return;
     const p = trail[Math.max(0, trail.length - 1 - Math.round((seg + 1) * SEG_DELAY * 60))];
     e.x = p.x;
@@ -39,7 +39,7 @@ export const wormbody = {
   onDamage(e, amount, w) {
     e.hp = e.maxHp;
     // 폭탄은 모든 마디를 한꺼번에 때리므로 전달하지 않는다(본체는 직접 맞는다)
-    if (!(w.player.bombTime > 0)) w.damageEnemy(e.data.queen, amount * BODY_SHARE);
+    if (!(w.player.bombTime > 0)) w.damageEnemy(e.data.head, amount * BODY_SHARE);
   }
 };
 
@@ -189,7 +189,7 @@ export const wormqueen = {
     base.init(e, w, o);
     e.data.trail = [];
     e.data.rush = false;
-    for (let i = 0; i < SEGMENTS; i++) w.spawnEnemy('wormbody', { x: 0, y: 0, z: VIEW.Z_FAR, seg: i, queen: e });
+    for (let i = 0; i < SEGMENTS; i++) w.spawnEnemy('wormbody', { x: 0, y: 0, z: VIEW.Z_FAR, seg: i, head: e });
   },
   update(e, dt, w) {
     base.update(e, dt, w);

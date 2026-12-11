@@ -49,7 +49,7 @@ const worm = {
     setup(e, w, o);
     const seg = o.seg ?? 0;
     Object.assign(e.data, {
-      seg, index: seg, head: seg === 0, leader: o.leader ?? null, dir: o.dir ?? 1, phase: o.phase ?? 0,
+      seg, leader: o.leader ?? null, dir: o.dir ?? 1, phase: o.phase ?? 0,
       t: -seg * SEG_DELAY, shoot: w.rng.range(0.2, 1.0)
     });
     Object.assign(e, wormAt(e.data, w, 0));
@@ -60,8 +60,7 @@ const worm = {
     Object.assign(e, wormAt(d, w, Math.max(0, d.t)));
     if (d.t > WORM_STAY && e.z > VIEW.Z_FAR) { e.dead = true; return; }
     // 앞 마디가 사라지면 그다음 마디가 머리가 되어 쏜다
-    d.head = !d.leader || d.leader.dead;
-    if (!d.head || w.state !== 'playing' || d.t < 1.6 || d.t > WORM_STAY) return;
+    if ((d.leader && !d.leader.dead) || w.state !== 'playing' || d.t < 1.6 || d.t > WORM_STAY) return;
     d.shoot -= dt;
     if (d.shoot > 0) return;
     d.shoot = pace(w, 1.9);

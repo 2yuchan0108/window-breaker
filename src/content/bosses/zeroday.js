@@ -1,5 +1,5 @@
 // 스테이지 4 구역 1 최종 보스: 제로데이. 사라졌다 나타나고, 가짜 분신을 만들고, 창을 낚아챈다.
-// e.data.hidden = 지금 모습을 감춘 상태 (그동안은 무적, 렌더러는 흔적만 그린다).
+// e.hidden = 지금 모습을 감춘 상태 (그동안은 무적, 렌더러는 흔적만 그린다).
 import { VIEW, TAU } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import { spawnIdiot, spawnBomb, BOMB_TIME } from '../overlays.js';
@@ -12,7 +12,7 @@ const DECOY_LIFE = 6.5;
 
 // 가짜 분신: 쏘지 않고 가끔 깜빡인다. 속아서 부수면 터지며 반격한다.
 export const decoy = {
-  hp: 30, r: 100, score: 100, sprite: 'boss_zeroday', color: COLOR,
+  hp: 30, r: 70, score: 100, sprite: 'boss_zeroday', color: COLOR,
   dropTable: {},
   init(e, w, o) {
     e.hp = e.maxHp = Math.round(e.maxHp * w.diff.enemyHp);
@@ -37,7 +37,7 @@ export const decoy = {
 };
 
 function blink(w, e, on) {
-  e.data.hidden = on;
+  e.hidden = on;
   e.invulnerable = on;
   w.emit('sfx', { name: 'glitch' });
   w.emit('fx', { kind: 'spark', x: e.x, y: e.y, z: e.z, color: COLOR });
@@ -183,6 +183,6 @@ export const zeroday = {
   ...base,
   update(e, dt, w) {
     base.update(e, dt, w);
-    if (e.data.state !== 'fight') e.data.hidden = false;
+    if (e.data.state !== 'fight') e.hidden = false;
   }
 };
