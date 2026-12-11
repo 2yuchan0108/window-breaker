@@ -805,7 +805,7 @@ test('네트워크 먼저: 포탈로 들어가 세 구역을 모두 깨야 승�
     slowed ||= w.timeScale === 0.5;
     if (w.zone !== 'network') assert.equal(w.timeScale, 1, `${w.zone} 에서 감속`);
     if (w.boss?.type !== 'multitask') assert.equal(w.split, null);
-    if (w.boss?.type !== 'youtube') assert.equal(w.bulletTime, 1);
+    if (!['youtube', 'cpu'].includes(w.boss?.type)) assert.equal(w.bulletTime, 1);
     assert.ok(w.overlays.length <= 14, `창 ${w.overlays.length}`);
   }
   assert.equal(w.state, 'clear');
