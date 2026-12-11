@@ -1,0 +1,241 @@
+// 렌더러 조립: 배경 → 장판 → 깊이순 객체 → 착탄 마커/조준 → 기체 → 파티클 → 연출 → HUD
+import { VIEW, TAU, clamp, project } from '../core/shared.js';
+import { createBackground } from './background.js';
+import { drawEnemy } from './enemies.js';
+import { drawBullet, drawShot, drawImpactMarkers } from './bullets.js';
+import { createPlayerView } from './player.js';
+import { drawHazardWarn, drawHazardFire } from './hazards.js';
+import { drawItem } from './items.js';
+import { createParticles } from './particles.js';
+import { createOverlay } from './overlay.js';
+import { createHud } from './hud.js';
+import { loadSettings } from '../ui/settings.js';
+
+const BUCKETS = 72;
+const SLIM_AT = 900; // 이보다 탄이 많으면 광원 생략
+const Z_MIN = VIEW.Z_BEHIND;
+const Z_SPAN = VIEW.Z_FAR * 1.1 - Z_MIN;
+
+// 깊이 버킷: 2000발도 정렬/할당 없이 먼 것부터 그린다
+function createLayers() {
+  const make = () => Array.from({ length: BUCKETS }, () => []);
+  const layers = { enemy: make(), shot: make(), item: make(), bullet: make() };
+  const index = (z) => clamp(Math.floor(((z - Z_MIN) / Z_SPAN) * BUCKETS), 0, BUCKETS - 1) | 0;
+  const split = index(0); // 이 버킷 이하는 플레이어보다 앞(카메라 쪽)
+
+  function fill(name, list) {
+    const buckets = layers[name];
+    for (const b of buckets) b.length = 0;
+    if (!list) return;
+    for (const o of list) {
+      if (!o || o.dead) continue;
+      buckets[index(o.z || 0)].push(o);
+    }
+  }
+  return { layers, fill, split };
+}
+
+export function createRenderer(canvas) {
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const background = createBackground();
+  const playerView = createPlayerView();
+  const particles = createParticles();
+  const overlay = createOverlay();
+  const hud = createHud();
+  const depth = createLayers();
+  const base = { dpr: 1, ox: 0, oy: 0 };
+  const view = { cx: VIEW.W / 2, cy: VIEW.H / 2, camX: 0, camY: 0 };
+
+  let W = VIEW.W;
+  let H = VIEW.H;
+  let current = null;
+  let unsubscribe = [];
+  let time = 0;
+  let idleTime = 0;
+
+  function applyBase() {
+    ctx.setTransform(base.dpr, 0, 0, base.dpr, base.ox * base.dpr, base.oy * base.dpr);
+  }
+
+  function resize(cssW, cssH, dpr = 1) {
+    W = Math.max(1, cssW);
+    H = Math.max(1, cssH);
+    base.dpr = Math.min(2, dpr || 1);
+    const pw = Math.round(W * base.dpr);
+    const ph = Math.round(H * base.dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    canvas.style.width = `${W}px`;
+    canvas.style.height = `${H}px`;
+    view.cx = W / 2;
+    view.cy = H / 2;
+    // 일시정지 중에 창 크기가 바뀌어도 빈 화면이 되지 않게 다시 그린다
+    if (current) render(current, 0);
+  }
+
+  function attach(world) {
+    for (const off of unsubscribe) off?.();
+    current = world;
+    time = 0;
+    particles.clear();
+    overlay.reset();
+    playerView.reset();
+    hud.reset();
+    background.setStage(world.startStage ?? 0);
+    const mine = (fn) => (data) => { if (current === world) fn(data ?? {}); };
+    unsubscribe = [
+      world.on?.('fx', mine((d) => particles.emit(d))),
+      world.on?.('shake', mine((d) => overlay.shake(d))),
+      world.on?.('flash', mine((d) => overlay.flash(d))),
+      world.on?.('banner', mine((d) => overlay.banner(d)))
+    ].filter((f) => typeof f === 'function');
+  }
+
+  function drawDepth(world, from, to, t) {
+    const { enemy, shot, item, bullet } = depth.layers;
+    const player = world.player;
+    const slim = (world.bullets?.length ?? 0) > SLIM_AT;
+    for (let i = from; i >= to; i--) {
+      for (const e of enemy[i]) drawEnemy(ctx, e, view, player, t);
+      for (const s of shot[i]) drawShot(ctx, s, view);
+      for (const it of item[i]) drawItem(ctx, it, view, t);
+      for (const b of bullet[i]) drawBullet(ctx, b, view, base, t, W, H, slim);
+    }
+  }
+
+  function render(world, dt = 0) {
+    if (!world) return;
+    time += dt;
+    const t = time;
+    const p = world.player ?? { x: 0, y: 0 };
+    view.camX = (p.x ?? 0) * VIEW.CAM_FOLLOW;
+    view.camY = (p.y ?? 0) * VIEW.CAM_FOLLOW;
+
+    background.setStage(world.stageIndex ?? 0);
+    background.update(dt, (p.overdriveTime ?? 0) > 0 ? 1.8 : world.boss ? 0.75 : 1);
+    particles.update(dt);
+    overlay.update(dt, world);
+    playerView.update(dt, p);
+    hud.update(dt, world);
+
+    const shake = overlay.shakeOffset(loadSettings().screenShake && dt > 0);
+    base.ox = shake.x;
+    base.oy = shake.y;
+    applyBase();
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+
+    background.draw(ctx, view, W, H);
+    drawBounds(world);
+
+    const hazards = world.hazards ?? [];
+    for (const h of hazards) if (!h.dead) drawHazardWarn(ctx, h, view, t);
+
+    depth.fill('enemy', world.enemies);
+    depth.fill('shot', world.shots);
+    depth.fill('item', world.items);
+    depth.fill('bullet', world.bullets);
+
+    playerView.drawAim(ctx, world, view, t, dt);
+    drawDepth(world, BUCKETS - 1, depth.split + 1, t);
+    playerView.drawLock(ctx, world, view);
+    for (const h of hazards) if (!h.dead) drawHazardFire(ctx, h, view, t);
+    drawImpactMarkers(ctx, world, view, t);
+    playerView.draw(ctx, world, view, t);
+    drawDepth(world, depth.split, 0, t);
+    particles.draw(ctx, view);
+    playerView.drawHitbox(ctx, world, view, t);
+
+    base.ox = 0;
+    base.oy = 0;
+    applyBase();
+    overlay.drawScreen(ctx, world, W, H);
+    overlay.drawCracks(ctx, W, H);
+    hud.draw(ctx, world, view, W, H, dt, t);
+    overlay.drawBanners(ctx, W, H);
+  }
+
+  // 이동 가능 영역 모서리 표시
+  function drawBounds(world) {
+    const b = world.bounds;
+    if (!b) return;
+    const a = project(-b.halfW - 14, -b.halfH - 14, 0, view);
+    const c = project(b.halfW + 14, b.halfH + 14, 0, view);
+    const len = 22;
+    ctx.strokeStyle = 'rgba(160,220,255,0.28)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [x, dx] of [[a.x, 1], [c.x, -1]]) {
+      for (const [y, dy] of [[a.y, 1], [c.y, -1]]) {
+        ctx.moveTo(x + dx * len, y);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x, y + dy * len);
+      }
+    }
+    ctx.stroke();
+  }
+
+  // 타이틀 화면: 터널 위를 떠다니는 깨진 창 틀
+  const panes = Array.from({ length: 11 }, (_, i) => ({
+    x: Math.cos(i * 2.4) * (380 + (i % 3) * 150),
+    y: Math.sin(i * 2.4) * (250 + (i % 4) * 70),
+    z: (i / 11) * VIEW.Z_FAR,
+    rot: (i % 5 - 2) * 0.12
+  }));
+
+  function renderIdle(dt = 0) {
+    if (current) {
+      current = null;
+      background.setStage(0);
+    }
+    idleTime += dt;
+    view.camX = Math.sin(idleTime * 0.23) * 50;
+    view.camY = Math.cos(idleTime * 0.31) * 30;
+    base.ox = 0;
+    base.oy = 0;
+    applyBase();
+    background.update(dt, 0.45);
+    background.draw(ctx, view, W, H);
+    for (const pane of panes) {
+      pane.z -= dt * 120;
+      if (pane.z < -150) pane.z += VIEW.Z_FAR;
+    }
+    for (const pane of [...panes].sort((a, b) => b.z - a.z)) drawPane(pane);
+  }
+
+  function drawPane(pane) {
+    const q = project(pane.x, pane.y, pane.z, view);
+    const w = 190 * q.s;
+    const h = 130 * q.s;
+    const alpha = clamp(1 - pane.z / VIEW.Z_FAR, 0, 1) * clamp((pane.z + 150) / 250, 0, 1);
+    ctx.save();
+    ctx.translate(q.x, q.y);
+    ctx.rotate(pane.rot + Math.sin(idleTime * 0.4 + pane.rot * 9) * 0.05);
+    ctx.globalAlpha = alpha * 0.7;
+    ctx.fillStyle = 'rgba(10,30,56,0.55)';
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.fillStyle = 'rgba(80,190,230,0.3)';
+    ctx.fillRect(-w / 2, -h / 2, w, h * 0.14);
+    ctx.strokeStyle = '#4fd6ee';
+    ctx.lineWidth = Math.max(0.8, 1.6 * q.s);
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.fillStyle = '#d8f8ff';
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc(w / 2 - (8 + i * 11) * q.s, -h / 2 + h * 0.07, 3 * q.s, 0, TAU);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(215,245,255,0.55)';
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.1, h * 0.05);
+    for (const [x, y] of [[-0.3, -0.1], [-0.5, -0.05], [-0.1, 0.05], [0.12, 0.28], [0.05, 0.5], [-0.1, 0.05], [0.2, -0.06], [0.5, -0.24]]) {
+      ctx.lineTo(w * x, h * y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  return { resize, attach, render, renderIdle };
+}
