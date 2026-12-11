@@ -5,6 +5,8 @@ import { TAU, clamp, project, closeButton } from '../core/shared.js';
 import { rgba, polyPath, pathPoints, fitText, FONT_UI, FONT_MONO } from './util.js';
 import { drawGlow } from './sprites.js';
 import { drawIcon } from './enemies.js';
+import { pieceShift } from './split.js';
+import { drawAd, drawVideo } from './media.js';
 
 const HEAD = 36;
 const BOOM = 0.6;
@@ -81,7 +83,7 @@ export function createWindowLayer() {
 
   function idiot(ctx, o, t, cursor) {
     const { w } = o;
-    frame(ctx, o, '#ffe14d', 'IDIOT.EXE');
+    frame(ctx, o, '#ffe14d', 'IDIOT');
     const c = closeButton(o);
     closeMark(ctx, o, !!cursor && Math.hypot(cursor.x - c.x, cursor.y - c.y) < c.r);
     smiley(ctx, w / 2, 81, 39, Math.sin(t * 3.9) * 0.1);
@@ -251,10 +253,13 @@ export function createWindowLayer() {
     ctx.fillText(text, x, y + 44);
   }
 
-  function dodgeWarning(ctx, world, view, t) {
+  function dodgeWarning(ctx, world, view, W, H, t) {
     const p = world.player;
     if (!p || p.alive === false) return;
     const q = project(p.x, p.y, 0, view);
+    const moved = pieceShift(world.split, q.x, q.y, W, H);
+    q.x += moved.dx;
+    q.y += moved.dy;
     const k = (t * 1.6) % 1;
     ctx.strokeStyle = rgba('#ff4d5e', 0.85);
     ctx.lineWidth = 2;
@@ -305,11 +310,16 @@ export function createWindowLayer() {
     const inCanvas = !!world.overlaysInCanvas;
     const cursor = inCanvas ? cursorOf(world, view, W, H) : null;
 
+    const paint = { idiot: (o) => idiot(ctx, o, t, cursor), bomb: (o) => bomb(ctx, o, t), ad: (o) => drawAd(ctx, o, frame), video: (o) => drawVideo(ctx, o, frame, t) };
+
     for (const o of list) {
       if (o.kind === 'bomb' && (o.state === 'armed' || o.state === 'charge')) incoming = true;
-      if (!inCanvas || (o.kind !== 'idiot' && o.kind !== 'bomb')) continue;
-      const cx = W / 2 + o.x;
-      const cy = H / 2 + o.y;
+      if (!inCanvas || !paint[o.kind]) continue;
+      // 창이 갈라져 있으면 그 조각과 함께 밀린다 (클릭 좌표는 갈라지기 전 좌표다)
+      const anchor = o.kind === 'idiot' ? closeButton(o) : o;
+      const moved = pieceShift(world.split, W / 2 + anchor.x, H / 2 + anchor.y, W, H);
+      const cx = W / 2 + o.x + moved.dx;
+      const cy = H / 2 + o.y + moved.dy;
       const x = cx - o.w / 2;
       const y = cy - o.h / 2;
       const visible = x < W && x + o.w > 0 && y < H && y + o.h > 0;
@@ -326,16 +336,18 @@ export function createWindowLayer() {
           ctx.translate(o.w / 2, o.h / 2);
           ctx.scale(0.7 + grow * 0.3, 0.7 + grow * 0.3);
           ctx.translate(-o.w / 2, -o.h / 2);
-          if (o.kind === 'idiot') idiot(ctx, o, t, cursor);
-          else bomb(ctx, o, t);
+          paint[o.kind](o);
         }
         ctx.restore();
         covered ||= !!cursor && Math.abs(cursor.x - o.x) < o.w / 2 && Math.abs(cursor.y - o.y) < o.h / 2;
       }
       if (o.kind === 'bomb' && (cx < 0 || cx > W || cy < 0 || cy > H)) pointer(ctx, o, cx, cy, W, H, t);
     }
-    if (incoming) dodgeWarning(ctx, world, view, t);
-    if (covered) reticle(ctx, W / 2 + cursor.x, H / 2 + cursor.y);
+    if (incoming) dodgeWarning(ctx, world, view, W, H, t);
+    if (covered) {
+      const moved = pieceShift(world.split, W / 2 + cursor.x, H / 2 + cursor.y, W, H);
+      reticle(ctx, W / 2 + cursor.x + moved.dx, H / 2 + cursor.y + moved.dy);
+    }
   }
 
   return { draw };
