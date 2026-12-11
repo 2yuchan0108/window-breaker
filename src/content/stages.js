@@ -5,7 +5,7 @@ import {
 } from './patterns.js';
 
 // 적 편성. list 항목 = [type, fx, fy, 추가옵션, 앞 항목 뒤 지연]
-function* wave(w, list, timeout = 9) {
+export function* wave(w, list, timeout = 9) {
   const spawned = [];
   for (const [type, fx, fy, opt = {}, delay = 0] of list) {
     if (delay) yield delay;

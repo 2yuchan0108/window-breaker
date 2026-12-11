@@ -1,6 +1,7 @@
 // 보스 공통 틀: 등장 → 페이즈(스펠) 반복 → 격파 연출.
 import { VIEW, clamp, lerp } from '../core/shared.js';
 import { createScript } from './script.js';
+import { clearOverlays } from './overlays.js';
 
 const INTRO = 3.0;
 const BREAK = 2.2;
@@ -14,11 +15,12 @@ export function calmWindow(w, duration = 0.8) {
   windowCmd(w, 'reset', { duration });
 }
 
-// 남은 탄·장판·부하를 치운다.
-function sweep(w, toScore) {
+// 남은 탄·장판·부하·방해 창을 치운다. data.keep 인 부속(보스 몸통)은 남긴다.
+export function sweep(w, toScore) {
   w.clearBullets({ toScore });
   for (const h of w.hazards) h.dead = true;
-  for (const o of w.enemies) if (!o.isBoss) o.dead = true;
+  for (const o of w.enemies) if (!o.isBoss && !o.data?.keep) o.dead = true;
+  clearOverlays(w, ['idiot', 'bomb']);
 }
 
 function startPhase(e, w, spec, index) {
@@ -64,7 +66,21 @@ function endPhase(e, w, spec, broken) {
   }
 }
 
-function drift(e, dt, w) {
+// 격파 직전의 연쇄 폭발. 매 프레임 호출한다.
+export function dyingFx(e, w, dt, color) {
+  const d = e.data;
+  e.x += Math.sin(d.t * 60) * 120 * dt;
+  d.boom -= dt;
+  if (d.boom > 0) return;
+  d.boom = 0.18;
+  w.emit('fx', {
+    kind: 'explosion', size: w.rng.range(30, 70), color,
+    x: e.x + w.rng.range(-e.r, e.r), y: e.y + w.rng.range(-e.r, e.r), z: e.z
+  });
+  w.emit('sfx', { name: 'explode' });
+}
+
+export function drift(e, dt, w) {
   const d = e.data;
   const { halfW, halfH } = w.bounds;
   const to = d.override ?? {
@@ -120,16 +136,7 @@ export function createBoss(spec) {
         drift(e, dt, w);
         if (d.pt >= BREAK) startPhase(e, w, spec, e.phase + 1);
       } else {
-        e.x += Math.sin(d.t * 60) * 120 * dt;
-        d.boom -= dt;
-        if (d.boom <= 0) {
-          d.boom = 0.18;
-          w.emit('fx', {
-            kind: 'explosion', size: w.rng.range(30, 70), color: spec.color,
-            x: e.x + w.rng.range(-e.r, e.r), y: e.y + w.rng.range(-e.r, e.r), z: e.z
-          });
-          w.emit('sfx', { name: 'explode' });
-        }
+        dyingFx(e, w, dt, spec.color);
         if (d.pt >= DYING) w.killEnemy(e);
       }
     },

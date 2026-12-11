@@ -11,7 +11,7 @@ const ease = (u) => 1 - (1 - u) * (1 - u) * (1 - u);
 const homeX = (e, w) => e.data.fx * w.bounds.halfW * 0.85;
 const homeY = (e, w) => e.data.fy * w.bounds.halfH * 0.85;
 
-function setup(e, w, o, { hz = 600, enter = 1.4, stay = 12, bob = 24 } = {}) {
+export function setup(e, w, o, { hz = 600, enter = 1.4, stay = 12, bob = 24 } = {}) {
   // 뒤 스테이지일수록 플레이어 화력이 올라가므로 조금 더 단단하게
   const hp = Math.max(1, Math.round(e.maxHp * w.diff.enemyHp * (1 + 0.25 * w.stageIndex)));
   e.hp = e.maxHp = hp;
@@ -31,7 +31,7 @@ function setup(e, w, o, { hz = 600, enter = 1.4, stay = 12, bob = 24 } = {}) {
 }
 
 // 공통 이동: 등장 → 제자리에서 흔들며 행동 → 퇴장. 행동 중이면 true.
-function hover(e, dt, w, behaviour) {
+export function hover(e, dt, w, behaviour) {
   const d = e.data;
   d.t += dt;
   if (d.t < d.enter) {
