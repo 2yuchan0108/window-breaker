@@ -6,7 +6,7 @@ import { createSong, TRACKS } from './music.js';
 const LOOKAHEAD = 0.15;
 const TICK_MS = 25;
 const MAX_VOICES = 110;
-const DUCK = { bomb: 0.45, bigExplode: 0.6, playerHit: 0.45, bossIntro: 0.35, bossDie: 0.3 };
+const DUCK = { bomb: 0.45, bigExplode: 0.6, playerHit: 0.45, bossIntro: 0.35, bossDie: 0.3, powerdown: 0.2, reboot: 0.4 };
 
 const clamp01 = (v, def) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : def);
 

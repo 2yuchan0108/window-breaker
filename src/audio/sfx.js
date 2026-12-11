@@ -243,6 +243,63 @@ export const SFX = {
       s.tone(o, t, { type: 'sine', f0: 200, f1: 45, dur: 0.6, gain: 0.2 });
     }
   },
+  overheat: {
+    gap: 0.8,
+    play(s, o, t) {
+      // 달아오른 금속이 걸리고 김이 빠진다
+      s.tone(o, t, { type: 'square', f0: 1180, f1: 880, dur: 0.12, gain: 0.13, filter: { f0: 3500 } });
+      s.tone(o, t + 0.13, { type: 'square', f0: 880, f1: 520, dur: 0.14, gain: 0.12, filter: { f0: 2800 } });
+      s.noise(o, t + 0.08, { dur: 0.9, gain: 0.26, attack: 0.05, type: 'highpass', f0: 5200, f1: 1800 });
+      s.tone(o, t, { type: 'sine', f0: 130, f1: 60, dur: 0.25, gain: 0.24 });
+    }
+  },
+  fan: {
+    gap: 0.6,
+    play(s, o, t) {
+      // 모터가 돌기 시작하며 바람이 분다
+      s.noise(o, t, { dur: 1.1, gain: 0.3, attack: 0.55, type: 'bandpass', f0: 220, f1: 1500, q: 1.2 });
+      s.tone(o, t, { type: 'sawtooth', f0: 55, f1: 175, dur: 1.0, gain: 0.09, attack: 0.4, filter: { f0: 700 }, vibrato: { rate: 23, depth: 60 } });
+    }
+  },
+  zap: {
+    gap: 0.09,
+    play(s, o, t) {
+      for (let i = 0; i < 5; i++) {
+        const at = t + i * 0.022 + Math.random() * 0.012;
+        s.noise(o, at, { dur: 0.018, gain: 0.24, type: 'highpass', f0: 2500 + Math.random() * 3500 });
+      }
+      s.tone(o, t, { type: 'sawtooth', f0: 1700, f1: 140, dur: 0.16, gain: 0.12, filter: { f0: 5000, f1: 900 }, vibrato: { rate: 70, depth: 300 } });
+    }
+  },
+  usb: {
+    gap: 0.18,
+    play(s, o, t) {
+      // 덜컥, 걸렸다가 올라가는 두 음
+      s.noise(o, t, { dur: 0.03, gain: 0.32, type: 'bandpass', f0: 1800, q: 2 });
+      s.tone(o, t, { type: 'square', f0: 220, f1: 120, dur: 0.05, gain: 0.14 });
+      notes(s, o, t + 0.07, [[69, 0, 0.07], [76, 0.08, 0.12]], { type: 'triangle', gain: 0.14 });
+    }
+  },
+  powerdown: {
+    gap: 1,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.05, gain: 0.35, type: 'lowpass', f0: 1800 });
+      for (const [f, d] of [[440, 0], [221, 8]]) {
+        s.tone(o, t + 0.03, { type: 'sawtooth', f0: f, f1: 26, dur: 1.2, gain: 0.15, detune: d, filter: { f0: 3000, f1: 90 } });
+      }
+      s.tone(o, t + 0.03, { type: 'sine', f0: 120, f1: 24, dur: 1.3, gain: 0.35 });
+    }
+  },
+  reboot: {
+    gap: 1,
+    play(s, o, t) {
+      // 전원이 차오른 뒤 직접 만든 짧은 시동음
+      s.tone(o, t, { type: 'sine', f0: 40, f1: 320, dur: 0.6, gain: 0.22, attack: 0.35 });
+      s.noise(o, t, { dur: 0.6, gain: 0.12, attack: 0.5, type: 'bandpass', f0: 300, f1: 4000, q: 2 });
+      notes(s, o, t + 0.55, [[84, 0, 0.09]], { type: 'square', gain: 0.1, filter: { f0: 4000 } });
+      notes(s, o, t + 0.72, [[62, 0, 0.8], [69, 0.09, 0.75], [76, 0.18, 0.75], [81, 0.3, 0.9]], { type: 'triangle', gain: 0.12 });
+    }
+  },
   shatter: {
     gap: 0.1,
     play(s, o, t) {
