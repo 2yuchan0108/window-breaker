@@ -9,7 +9,7 @@ const { parseCommand } = require('./commands.cjs');
 const { createMotion, pixelStep, BASE_W, BASE_H } = require('./windowMotion.cjs');
 const { createSatellites } = require('./satellites.cjs');
 const { createOverlays } = require('./overlays.cjs');
-const { shapeRects, shapeBands } = require('./windowShape.cjs');
+const { stageBounds, pieceRects, holeRects } = require('./windowShape.cjs');
 const { createGapGuard } = require('./gapGuard.cjs');
 
 const ROOT = path.join(__dirname, '..');
@@ -48,7 +48,8 @@ let timer = null;
 let lastTick = 0;
 let applied = null; // 마지막으로 setBounds 한 값
 let dragging = false;
-let split = null; // 창 분할 {x, y, gap}
+let split = null; // 창 분열 중이면 {stageW, stageH, pieces}
+let beforeSplit = null; // 분열 직전의 창 bounds
 let shapeKey = '[]'; // 마지막으로 setShape 한 모양
 
 const alive = () => win && !win.isDestroyed();
@@ -65,10 +66,12 @@ const homeDisplay = () =>
   screen.getDisplayNearestPoint({ x: Math.round(motion.home.x), y: Math.round(motion.home.y) });
 
 const mainBounds = () => (dragging || !applied ? win.getBounds() : applied);
+// 위성/창형 객체의 기준. 분열 중에도 원래 게임 화면 자리를 쓴다.
+const gameBounds = () => (split ? beforeSplit : mainBounds());
 
 const satellites = createSatellites({
   getMain: () => win,
-  getMainBounds: mainBounds,
+  getMainBounds: gameBounds,
   getZoom: () => zoom,
   onWindow: (w, id) => SMOKE && logConsole(w.webContents, `sat:${id}`),
   wake
@@ -76,7 +79,7 @@ const satellites = createSatellites({
 
 const overlays = createOverlays({
   getMain: () => win,
-  getMainBounds: mainBounds,
+  getMainBounds: gameBounds,
   getZoom: () => zoom,
   onWindow: (w, id) => SMOKE && logConsole(w.webContents, `ovl:${id}`),
   wake
@@ -84,27 +87,66 @@ const overlays = createOverlays({
 
 const gapGuard = createGapGuard({ getMain: () => win });
 
-// 분할 중이면 현재 창 크기에 맞춰 가운데 띠를 도려낸다. force 는 화면 배율이 바뀌었을 때.
-function applyShape(force = false) {
+// 분열 중이면 조각 자리만 남기고, 나머지는 틈 가림 창이 덮는다. force 는 화면 배율이 바뀌었을 때.
+function applyShape(bounds = mainBounds(), force = false) {
   if (!alive()) return;
-  const { x, y, width, height } = mainBounds();
-  gapGuard.cover(shapeBands(width, height, zoom, split).map((b) => ({ ...b, x: x + b.x, y: y + b.y })));
-  const rects = shapeRects(width, height, zoom, split);
+  const { width, height } = bounds;
+  const rects = split ? pieceRects(width, height, zoom, split) : [];
+  // 빈 목록은 "네모난 창"이라는 뜻이므로, 분열 중 조각이 하나도 없으면 직전 모양을 둔다
+  if (split && !rects.length) return;
+  gapGuard.cover(bounds, rects.length ? holeRects(width, height, rects) : []);
   const key = JSON.stringify(rects);
   if (key === shapeKey && !(force && split)) return;
   shapeKey = key;
   win.setShape(rects);
 }
 
+// 분열 중에는 창을 stage 크기로 고정한다. 그동안 온 resize/move/wander/shake 는
+// motion 에만 쌓이고, 분열이 끝나면 그 상태(= 원래 크기/위치)로 돌아간다.
+function targetBounds(t) {
+  const display = homeDisplay();
+  return split
+    ? stageBounds(split, beforeSplit, display.workArea, zoom, display.scaleFactor)
+    : motion.bounds(t, display.workArea, zoom, display.scaleFactor);
+}
+
 function applyBounds(t) {
   if (!alive() || dragging || win.isMinimized()) return;
-  const display = homeDisplay();
-  const b = motion.bounds(t, display.workArea, zoom, display.scaleFactor);
+  const b = targetBounds(t);
   if (applied && b.x === applied.x && b.y === applied.y &&
       b.width === applied.width && b.height === applied.height) return;
   applied = b;
   win.setBounds(b);
   applyShape();
+}
+
+function setSplit(layout) {
+  if (layout && !split) {
+    if (win.isMinimized()) return;
+    dragging = false;
+    beforeSplit = { ...mainBounds() };
+    split = layout;
+    // 커진 네모가 번쩍이지 않게 모양을 먼저 정하고 키운다
+    applyShape(targetBounds(now()));
+    applyBounds(now());
+  } else if (layout) {
+    split = layout;
+    applyBounds(now()); // stage 크기가 같으면 아무것도 하지 않는다
+    applyShape();
+  } else if (split) {
+    split = null;
+    applyBounds(now()); // 먼저 줄이고 나서 모양을 푼다
+    applyShape();
+    wake();
+  }
+}
+
+// 화면 구성이 바뀌었다. 분열 중의 stage 위치는 원래 자리로 삼지 않는다.
+function screenChanged(b) {
+  if (!split) return rehome(b);
+  applied = null;
+  applyBounds(now());
+  applyShape(mainBounds(), true);
 }
 
 function tick() {
@@ -117,7 +159,6 @@ function tick() {
   const following = satellites.tick(dt);
   // 돌진 연출은 일시정지와 상관없이 실제 시간으로 (일시정지 때는 overlay 를 모두 닫는다)
   const charging = overlays.tick(Math.max(0, dt));
-  if (split) applyShape(); // 창을 끄는 동안에도 틈 가림 창이 따라오게
   if (!animating && !following && !charging) stopLoop();
 }
 
@@ -134,7 +175,7 @@ function stopLoop() {
 
 // 루프가 쉬는 동안 OS 단축키 등으로 창이 옮겨졌으면 그 위치를 기준으로 삼는다
 function adoptExternalMove() {
-  if (timer || dragging || !applied || win.isMinimized()) return;
+  if (split || timer || dragging || !applied || win.isMinimized()) return;
   const b = win.getBounds();
   const dx = b.x + b.width / 2 - (applied.x + applied.width / 2);
   const dy = b.y + b.height / 2 - (applied.y + applied.height / 2);
@@ -169,10 +210,7 @@ function handleCommand(raw) {
     // 일시정지 중의 빈 목록은 연출 없이 바로 닫는다
     case 'overlays': overlays.sync(cmd.list, cmd.cursor, pausedAt !== null); return;
     case 'closeAllOverlays': overlays.destroyAll(); return;
-    case 'split':
-      split = cmd.x === null && cmd.y === null ? null : cmd;
-      applyShape();
-      return;
+    case 'split': setSplit(cmd.layout); return;
     default:
       adoptExternalMove();
       motion.apply(cmd, now());
@@ -271,9 +309,13 @@ function createMainWindow() {
   });
 
   win.once('ready-to-show', () => win.show());
-  win.on('will-move', () => { dragging = true; });
+  win.on('will-move', (event) => {
+    if (split) event.preventDefault(); // 조각 창은 끌 수 없다
+    else dragging = true;
+  });
   win.on('move', () => { if (dragging) wake(); }); // 위성 창이 따라오게
   win.on('moved', () => {
+    if (split) return;
     dragging = false;
     rehome(win.getBounds());
     wake();
@@ -307,12 +349,8 @@ ipcMain.on('wb:minimize', (event) => { if (fromMain(event)) win.minimize(); });
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null); // 확대/새로고침 단축키가 게임 키와 부딪히지 않게
   createMainWindow();
-  screen.on('display-metrics-changed', () => {
-    if (!alive()) return;
-    rehome(mainBounds());
-    applyShape(true);
-  });
-  screen.on('display-removed', () => { if (alive()) rehome(win.getBounds()); });
+  screen.on('display-metrics-changed', () => { if (alive()) screenChanged(mainBounds()); });
+  screen.on('display-removed', () => { if (alive()) screenChanged(win.getBounds()); });
 });
 
 app.on('window-all-closed', () => app.quit());

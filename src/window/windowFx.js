@@ -32,6 +32,13 @@ const mayCover = (o, c) =>
   covers(o, c) || o.kind === 'ad' ||
   ((o.kind === 'ransom' || o.kind === 'video') && (Math.abs(c.x) > 380 || c.y < -280));
 
+// 조각의 테두리가 잘리지 않게 바깥쪽 정수로
+function pieceOf({ dst }) {
+  const x = Math.floor(dst.x);
+  const y = Math.floor(dst.y);
+  return { x, y, w: Math.ceil(dst.x + dst.w) - x, h: Math.ceil(dst.y + dst.h) - y };
+}
+
 export function createWindowFx(desktop) {
   let enabled = true;
   let off = null;
@@ -43,16 +50,16 @@ export function createWindowFx(desktop) {
 
   const send = (cmd) => desktop?.windowCommand(cmd);
 
-  /** 매 프레임 호출. split = {x, y, gap} (선이 없는 축은 null) 또는 null */
-  function setSplit(split) {
+  /** 매 프레임 호출. layout = src/core/splitLayout.js 의 배치 또는 null */
+  function setSplit(layout) {
     if (!desktop) return;
-    const next = enabled && split
-      ? { x: split.x ?? null, y: split.y ?? null, gap: split.gap }
+    const next = enabled && layout?.pieces?.length
+      ? { stageW: layout.stageW, stageH: layout.stageH, pieces: layout.pieces.map(pieceOf) }
       : null;
     const key = next && JSON.stringify(next);
     if (key === cut) return;
     cut = key;
-    send({ action: 'split', ...(next ?? { x: null, y: null }) });
+    send({ action: 'split', ...next });
   }
 
   /** 매 프레임 호출. list = world.overlays, cursor = 게임 창 중심 기준 조준점 또는 null */
@@ -98,7 +105,7 @@ export function createWindowFx(desktop) {
     shown = NOTHING;
     send({ action: 'closeAllOverlays' });
     cut = null;
-    send({ action: 'split', x: null, y: null });
+    send({ action: 'split' });
     send({ action: 'reset', duration: 0.45 });
   }
 

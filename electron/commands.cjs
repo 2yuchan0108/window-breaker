@@ -63,6 +63,22 @@ function parseOverlay(o) {
   return out;
 }
 
+/** 창 분열 배치. 쓸 수 없는 값이면 null (= 원래 창) */
+function parseLayout({ stageW, stageH, pieces }) {
+  const w = num(stageW, 320, 4000, null);
+  const h = num(stageH, 240, 3000, null);
+  if (w === null || h === null || !Array.isArray(pieces)) return null;
+  const out = [];
+  for (const p of pieces.slice(0, 4)) {
+    if (!p || ![p.x, p.y, p.w, p.h].every(Number.isFinite)) continue;
+    const x = num(p.x, 0, w, 0);
+    const y = num(p.y, 0, h, 0);
+    const piece = { x, y, w: num(p.x + p.w, 0, w, 0) - x, h: num(p.y + p.h, 0, h, 0) - y };
+    if (piece.w >= 1 && piece.h >= 1) out.push(piece);
+  }
+  return out.length ? { stageW: w, stageH: h, pieces: out } : null;
+}
+
 /** 잘못된 명령이면 null, 아니면 정규화한 복사본을 돌려준다. */
 function parseCommand(cmd) {
   if (!cmd || typeof cmd !== 'object') return null;
@@ -118,11 +134,7 @@ function parseCommand(cmd) {
       const id = satId(cmd.id);
       return id ? { action, id, shatter: !!cmd.shatter } : null;
     }
-    case 'split': {
-      // 선이 없는 축은 null
-      const line = (v) => (Number.isFinite(v) ? num(v, -600, 600, 0) : null);
-      return { action, x: line(cmd.x), y: line(cmd.y), gap: num(cmd.gap, 0, 160, 56) };
-    }
+    case 'split': return { action, layout: parseLayout(cmd) };
     case 'pause':
       return { action, paused: !!cmd.paused };
     case 'closeAllSatellites':
