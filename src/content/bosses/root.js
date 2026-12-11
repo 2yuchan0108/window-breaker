@@ -146,7 +146,7 @@ function* panicSpiral(w, e) {
       yield 0.26;
     }
     dir = -dir;
-    yield 2.4;
+    yield 3.2;
   }
 }
 

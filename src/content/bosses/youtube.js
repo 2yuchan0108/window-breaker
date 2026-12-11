@@ -134,15 +134,16 @@ function* subscribe(w, e) {
   if (!o) return;
   const channel = CHANNELS[e.data.next++ % CHANNELS.length];
   w.emit('banner', { title: `즐겨찾기 추가 중: ${channel.name}`, subtitle: '지금 집중 사격하면 취소된다', duration: ADD_TIME, style: 'spell' });
-  const from = e.hp;
+  const from = e.data.raw ?? 0;
+  const hit = () => (e.data.raw ?? 0) - from;
   const need = CANCEL_DAMAGE * w.diff.enemyHp;
   let t = 0;
   yield (dt) => {
     t += dt;
     setVideo(w, 'adding', Math.min(1, t / ADD_TIME));
-    return t >= ADD_TIME || from - e.hp >= need;
+    return t >= ADD_TIME || hit() >= need;
   };
-  if (from - e.hp >= need) {
+  if (hit() >= need) {
     w.emit('banner', { title: '추가 취소', subtitle: channel.name, duration: 1.4, style: 'spell' });
     w.emit('sfx', { name: 'shatter' });
   } else {

@@ -8,6 +8,11 @@ const INTRO = 3.0;
 const BREAK = 2.2;
 const DYING = 2.6;
 const HOME_Z = 700;
+// 화력이 아무리 높아도 페이즈의 공격을 보여 줄 수 있게, 초당 피해에 상한을 둔다.
+// 상한 = 최대 체력 / PHASE_MIN. 넘는 피해는 OVERFLOW 만큼만 들어간다. 화력이 낮으면 영향이 없다.
+export const PHASE_MIN = 25;
+const OVERFLOW = 0.05;
+const BURST = 1.5; // 잠깐 쉬었다 쏘면 이 시간(초)치까지는 한 번에 들어간다
 
 export const windowCmd = (w, action, extra = {}) => w.emit('window', { action, ...extra });
 
@@ -35,6 +40,8 @@ function startPhase(e, w, spec, index) {
   e.hp = e.maxHp = e.phaseHp = e.phaseMaxHp = hp;
   e.timeLeft = phase.time;
   e.invulnerable = false;
+  d.lastHp = hp;
+  d.budget = (hp / PHASE_MIN) * BURST;
   w.emit('banner', { title: phase.name, subtitle: phase.hint ?? '', duration: 2.2, style: 'spell' });
   w.emit('sfx', { name: 'bossPhase' });
   phase.enter?.(w, e);
@@ -127,6 +134,8 @@ export function createBoss(spec) {
       } else if (d.state === 'fight') {
         drift(e, dt, w);
         e.timeLeft = Math.max(0, e.timeLeft - dt);
+        const rate = e.phaseMaxHp / PHASE_MIN;
+        d.budget = Math.min(rate * BURST, d.budget + rate * dt);
         e.phaseHp = Math.max(0, e.hp);
         if (e.hp <= 0) endPhase(e, w, spec, true);
         else if (e.timeLeft <= 0) endPhase(e, w, spec, false);
@@ -143,7 +152,18 @@ export function createBoss(spec) {
       }
     },
     onDamage(e, amount, w) {
-      if (e.data.state !== 'fight') { e.hp = Math.max(1, e.hp); return; }
+      const d = e.data;
+      if (d.state !== 'fight') { e.hp = Math.max(1, e.hp); return; }
+      // 방어막 등이 먼저 되돌려 준 뒤의 실제 감소량을 기준으로 한다
+      const taken = d.lastHp - e.hp;
+      d.raw = (d.raw ?? 0) + Math.max(0, taken); // 상한 적용 전의 누적 타격량 (취소 판정용)
+      if (taken > d.budget) {
+        e.hp += (taken - d.budget) * (1 - OVERFLOW);
+        d.budget = 0;
+      } else if (taken > 0) {
+        d.budget -= taken;
+      }
+      d.lastHp = e.hp;
       e.phaseHp = Math.max(0, e.hp);
       if (e.hp <= 0) endPhase(e, w, spec, true);
     },
