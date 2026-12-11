@@ -33,7 +33,7 @@ export const TUNE = {
   bombTime: 1.0,
   bombInvuln: 2.2,
   bombDamage: 20,       // 첫 타
-  bombTickDamage: 8,    // 이후 0.2초마다 5회
+  bombTickDamage: 8,    // 이후 폭탄이 끝날 때까지 0.2초마다
   maxBombs: 6,
 
   maxBullets: 2500,
@@ -158,6 +158,8 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
   }
 
   function addScore(base) {
+    // 결과가 확정된 뒤에는 점수가 변하지 않는다 (main.js 는 state 이벤트 시점의 점수를 저장한다).
+    if (world.state !== 'playing') return;
     const comboMul = 1 + Math.min(world.combo, 100) * 0.02;
     const odMul = player.overdriveTime > 0 ? 1.5 : 1;
     world.score += Math.round(base * comboMul * odMul);
@@ -229,7 +231,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
 
   function removeBullet(b, toScore) {
     b.dead = true;
-    if (toScore) world.score += 10;
+    if (toScore && world.state === 'playing') world.score += 10;
     if (clearFxLeft > 0) {
       clearFxLeft--;
       fx('clearBullet', b.x, b.y, b.z, { color: b.color });
@@ -360,9 +362,9 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
 
   function win() {
     if (world.state !== 'playing') return;
+    clearBullets({ toScore: true });
     world.state = 'clear';
     player.firing = false;
-    clearBullets({ toScore: true });
     for (const h of world.hazards) h.dead = true;
     sfx('clear');
     emit('state', { state: 'clear' });

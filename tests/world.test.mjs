@@ -248,6 +248,19 @@ test('win 은 state 이벤트를 한 번만 보낸다', () => {
   assert.equal(events.filter((e) => e.type === 'state').length, 1);
 });
 
+test('결과가 확정된 뒤에는 점수가 변하지 않는다', () => {
+  const { world } = setup();
+  world.spawnBullet({ z: 800 });
+  let atEnd = null;
+  world.on('state', () => { atEnd = world.score; });
+  world.win();
+  assert.equal(atEnd, 10);
+  world.spawnItem('score', world.player.x, world.player.y, 0);
+  world.killEnemy(world.spawnEnemy('dummy', { z: 900 }));
+  run(world, 0.5);
+  assert.equal(world.score, atEnd);
+});
+
 test('탄은 2500발에서 멈추고, 그 상태의 update 가 충분히 가볍다', () => {
   const { world } = setup();
   world.god = true;
