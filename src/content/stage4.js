@@ -14,7 +14,8 @@ export const ZONES = {
   },
   network: {
     title: '구역 2', label: '네트워크', music: 'network', color: '#48dbfb', shot: '#9be7ff',
-    bosses: ['multitask', 'youtube', 'ddos'], waves: NETWORK_WAVES, warning: '거대한 연결 감지'
+    bosses: ['multitask', 'youtube', 'ddos'], waves: NETWORK_WAVES, warning: '거대한 연결 감지',
+    fierce: 0.6 // 추적 층 간격 배율(네트워크는 더 사납다)
   }
 };
 const OPEN_ZONES = Object.keys(ZONES);
@@ -127,8 +128,9 @@ function* bossFight(w, zone, index) {
 function* runZone(w, flow, source, id, { from = 0, skipFirst = false }, cleared) {
   const zone = ZONES[id];
   const layers = () => {
-    flow.hunt = createScript(huntLoop(w, source, ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.75), delay: 1.5 }));
-    flow.zone = createScript(huntLoop(w, source, ZONERS, { every: heated(w, 1.3), delay: 2.5 }));
+    const k = zone.fierce ?? 1;
+    flow.hunt = createScript(huntLoop(w, source, ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.75 * k), delay: 1.5 }));
+    flow.zone = createScript(huntLoop(w, source, ZONERS, { every: heated(w, 1.3 * k), delay: 2.5 }));
     flow.press = createScript(pressureLoop(w, source, { cycle: 0.9, delay: 1, color: zone.shot }));
   };
   const quiet = () => { flow.hunt = flow.press = flow.zone = null; };

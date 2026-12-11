@@ -4,7 +4,7 @@ import { VIEW } from '../core/shared.js';
 import { wave, row, gates, tunnelRings, checker, scanLines, blooms } from './stages.js';
 import { spawnIdiot, spawnBomb } from './overlays.js';
 import { spawnWorm } from './virus.js';
-import { spawnPackets, firewalls } from './network.js';
+import { spawnPackets, firewalls, spawnFiber, flock } from './network.js';
 
 const virusRow = (n, fy) =>
   Array.from({ length: n }, (_, i) => ['virus', n === 1 ? 0 : -0.7 + (1.4 * i) / (n - 1), fy, {}, i ? 0.3 : 0]);
@@ -54,6 +54,14 @@ function* wormParade(w, rows, gap = 2.2) {
 function* packetStorm(w, rows, gap = 1.4) {
   for (let i = 0; i < rows.length; i++) {
     spawnPackets(w, { fy: rows[i], dir: i % 2 ? -1 : 1 });
+    yield gap;
+  }
+}
+
+// 광섬유 다발: 위아래에서 번갈아 지그재그
+function* fiberStorm(w, count, gap = 1.2) {
+  for (let i = 0; i < count; i++) {
+    spawnFiber(w, { dir: i % 2 ? 'down' : 'up', offset: i % 3 === 2 ? w.rng.range(-160, 160) : 0 });
     yield gap;
   }
 }
@@ -146,7 +154,9 @@ export const NETWORK_WAVES = [
   function* (w) {
     yield* theme(w, '접속 시도', '패킷이 쏟아진다');
     yield* traffic(w, row('drone', 3, -0.35), [{ fy: 0.1, dir: 1 }], 8);
-    yield* traffic(w, [['turret', 0, -0.3]], [{ fy: -0.5, dir: -1 }, { fy: 0.45, dir: 1 }], 10);
+    yield* theme(w, '광섬유 구간', '아래위에서 지그재그로 들어온다');
+    yield* fiberStorm(w, 4);
+    yield* traffic(w, [['turret', 0, -0.3]], [{ fy: -0.5, dir: -1 }], 9);
 
     yield* theme(w, '스팸 폭격', '본체를 부숴야 광고가 닫힌다');
     yield* traffic(w, [['spam', -0.5, -0.4], ['charger', 0.5, 0.2, { wait: 1.5 }], ['charger', -0.2, 0.4, { wait: 2.4 }]], [], 11);
@@ -156,7 +166,8 @@ export const NETWORK_WAVES = [
     yield* theme(w, '방화벽', '구멍을 막은 벽돌을 부숴라 (안 되면 대시)');
     yield* firewalls(w, 3);
     yield* traffic(w, [['splitter', 0, -0.1], ['spam', 0, -0.6]], [{ fy: 0.4, dir: -1 }], 11);
-    yield* traffic(w, [['shield', 0, 0], ['sniper', 0.8, -0.6, {}, 1]], [{ fy: -0.4, dir: 1 }, { fy: 0.4, dir: -1 }], 9);
+    yield* theme(w, '트위터 습격', '돌격하는 새는 쏘아야만 막을 수 있다');
+    yield* flock(w, { share: 0.65 });
   },
   // 유튜브 전: 지연(웜) → 패킷 홍수 → 광고 숲
   function* (w) {
@@ -164,16 +175,19 @@ export const NETWORK_WAVES = [
     yield* mixed(w, [['spam', -0.6, -0.45], ...row('drone', 3, 0.35, 0.4)], [{ fy: -0.1, dir: 1 }], 8);
     yield* traffic(w, [['turret', -0.55, -0.2], ['turret', 0.55, -0.2]], [{ fy: 0.3, dir: 1 }], 9);
 
+    yield* flock(w);
+
     yield* theme(w, '패킷 홍수', '줄 사이를 지나가라');
     supply(w, 'life', 'bomb');
     yield* packetStorm(w, [-0.55, 0.15, -0.2, 0.55, -0.4, 0.35]);
     yield* firewalls(w, 2);
-    yield* scanLines(w, 3);
+    yield* fiberStorm(w, 6, 1.0);
+    yield* tunnelRings(w, 3, '#48dbfb');
 
     yield* theme(w, '광고 숲', '가린 화면 너머를 읽어라');
     supply(w, 'power');
     yield* traffic(w, [['spam', -0.55, -0.3], ['spam', 0.55, -0.3, {}, 1], ...row('mine', 3, 0.45, 0.5)], [], 11);
-    yield* mixed(w, [['sniper', -0.8, -0.6], ['splitter', 0.4, 0], ...row('charger', 3, -0.2, 0.8, { wait: 1.4 })], [{ fy: 0.4, dir: -1 }], 9);
+    yield* flock(w, { share: 0.8 });
     yield* traffic(w, [['shield', -0.4, 0], ['turret', 0.5, -0.3], ['spam', 0, -0.6]], [{ fy: 0.2, dir: 1 }], 11);
   },
   // 디도스 전: 트래픽 폭증 → 이중 방화벽 → 마비
@@ -181,15 +195,18 @@ export const NETWORK_WAVES = [
     yield* theme(w, '트래픽 폭증', '요청이 몰려온다');
     yield* traffic(w, [['spam', 0, -0.55], ['turret', -0.65, -0.2], ['turret', 0.65, -0.2]], [{ fy: 0.35, dir: 1 }], 11);
     yield* packetStorm(w, [-0.5, 0.45, 0, -0.3], 1.2);
-    yield* traffic(w, [['shield', -0.45, 0], ['shield', 0.45, 0, {}, 1], ['sniper', 0, -0.75, {}, 1]], [{ fy: 0.5, dir: -1 }], 11);
+    yield* fiberStorm(w, 8, 0.9);
     supply(w, 'life', 'power');
 
     yield* theme(w, '방화벽 연속 구간', '벽돌을 부수거나 대시로 뚫어라');
     yield* firewalls(w, 3);
 
+    yield* theme(w, '대규모 습격', '새 떼가 온다');
+    yield* flock(w);
+
     yield* theme(w, '회선 마비', '느려진 사이에 골라 쏴라');
     supply(w, 'life', 'bomb');
-    yield* mixed(w, [['spam', -0.5, -0.4], ['spam', 0.5, -0.4], ...row('drone', 4, 0.4, 0.4)], [{ fy: 0, dir: 1 }], 9);
+    yield* mixed(w, [['spam', -0.5, -0.4], ...row('drone', 3, 0.4, 0.4)], [{ fy: 0, dir: 1 }], 8);
     yield* traffic(w, [['shield', 0, -0.1], ['turret', -0.65, -0.3], ['spam', 0.65, -0.4], ['splitter', 0.4, 0.2], ...row('charger', 3, 0.5, 0.7, { wait: 1.6 })],
       [{ fy: -0.55, dir: -1 }, { fy: 0.2, dir: 1 }], 13);
   }
