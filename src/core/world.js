@@ -92,6 +92,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     invuln: 1.2, hitInvuln: 0,
     dashTime: 0, dashCooldown: 0, bombTime: 0,
     dashLock: 0, bombLock: 0, // 남은 시간 동안 대시/폭탄 사용 불가
+    heat: 0, overheat: 0,     // 과열 구역에서의 총 온도(0~1)와 사격 불가 시간
     focus: false, hitR: TUNE.hitR, grazeR: TUNE.grazeR,
     firing: false, alive: true
   };
@@ -127,6 +128,10 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     click: null,  // 이번 프레임의 클릭 위치 (게임 창 중심 기준)
     timeScale: 1,   // 전체 감속 (0.1~1)
     bulletTime: 1,  // 적 탄만의 시간: 0 = 정지, 음수 = 되감기, 1 초과 = 배속
+    heatEnabled: false, // 계속 쏘면 과열
+    wind: null,     // {x, y} 플레이어를 미는 바람 (단위/초)
+    tilt: 0,        // 화면 기울기(라디안) — 그리기와 조작 변환용
+    darkness: 0,    // 0~1, 커서 주변만 보이는 어둠
     split: null,    // 창 분할 {x, y, gap} (게임 창 중심 기준 화면 좌표, 선이 없는 축은 null)
     checkpoint: null, // 이어하기로 시작할 때의 중간 저장 (콘텐츠가 읽는다)
     splitWindow,
@@ -493,7 +498,8 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
 
     if (input.bombPressed) useBomb();
 
-    p.firing = !!input.fire && world.state === 'playing';
+    updateHeat(dt, !!input.fire);
+    p.firing = !!input.fire && p.overheat <= 0 && world.state === 'playing';
     fireTimer -= dt;
     if (p.firing && fireTimer <= 0) {
       const interval = p.overdriveTime > 0 ? TUNE.odFireInterval : TUNE.fireInterval;
@@ -501,6 +507,31 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
       fireVolley();
     } else if (!p.firing) {
       fireTimer = Math.max(fireTimer, 0);
+    }
+  }
+
+  const HEAT_FULL = 4;   // 연속 사격으로 가득 차는 시간
+  const HEAT_COOL = 2;   // 쉬면 식는 시간
+  const HEAT_JAM = 1.6;  // 과열되면 쏠 수 없는 시간
+
+  function updateHeat(dt, wantsFire) {
+    const p = player;
+    if (!world.heatEnabled) {
+      p.heat = 0;
+      p.overheat = 0;
+      return;
+    }
+    if (p.overheat > 0) {
+      p.overheat = Math.max(0, p.overheat - dt);
+      p.heat = p.overheat / HEAT_JAM;
+    } else if (wantsFire && p.overdriveTime <= 0) {
+      p.heat = Math.min(1, p.heat + dt / HEAT_FULL);
+      if (p.heat >= 1) {
+        p.overheat = HEAT_JAM;
+        sfx('overheat');
+      }
+    } else {
+      p.heat = Math.max(0, p.heat - dt / HEAT_COOL);
     }
   }
 
@@ -923,6 +954,10 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     }
 
     updatePlayer(dt, input);
+    if (world.wind && player.alive) {
+      player.x = clamp(player.x + world.wind.x * dt, -bounds.halfW, bounds.halfW);
+      player.y = clamp(player.y + world.wind.y * dt, -bounds.halfH, bounds.halfH);
+    }
     confineToPiece();
     if (world.state === 'playing') director.update(dt);
     updateEnemies(dt);

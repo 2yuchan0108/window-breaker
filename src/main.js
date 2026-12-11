@@ -83,6 +83,23 @@ function endSplit() {
   windowFx.setSplit?.(null);
 }
 
+// 화면이 기울어져 있어도 조작과 조준은 보이는 화면 기준이 되도록 되돌린다
+function rotate(x, y, angle) {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return { x: x * c - y * s, y: x * s + y * c };
+}
+function untilt(sampled, tilt) {
+  if (!tilt) return;
+  const move = rotate(sampled.moveX, sampled.moveY, -tilt);
+  sampled.moveX = move.x;
+  sampled.moveY = move.y;
+  if (sampled.pointer) {
+    const at = rotate(sampled.pointer.x - logical.w / 2, sampled.pointer.y - logical.h / 2, -tilt);
+    sampled.pointer = { x: at.x + logical.w / 2, y: at.y + logical.h / 2 };
+  }
+}
+
 function clearViews() {
   windowFx.syncOverlays?.([]);
   endSplit();
@@ -304,6 +321,7 @@ function frame(now) {
       while (acc >= STEP) {
         const sampled = input.sample();
         if (ui.getSettings().autoFire) sampled.fire = true;
+        untilt(sampled, world.tilt);
         if (sampled.pointer) {
           sampled.aim = aimFromScreen(world, sampled.pointer.x, sampled.pointer.y, logical.w, logical.h, world.aim?.target);
           if (sampled.clicked) {

@@ -397,3 +397,28 @@ test('창 분열 배치: 조각들은 서로 떨어지고, 조각 위의 점은 
     }
   }
 });
+
+test('과열: 계속 쏘면 멈췄다가 식으면 다시 쏜다. 끊어 쏘면 과열되지 않는다', () => {
+  const { world } = setup();
+  world.heatEnabled = true;
+  run(world, 4.2, { fire: true });
+  assert.ok(world.player.overheat > 0);
+  assert.equal(world.player.firing, false);
+  run(world, 1.8, { fire: true });
+  assert.equal(world.player.firing, true);
+  world.player.heat = 0;
+  for (let i = 0; i < 6; i++) { run(world, 2, { fire: true }); run(world, 1.2, {}); }
+  assert.equal(world.player.overheat, 0);
+  world.heatEnabled = false;
+  run(world, 6, { fire: true });
+  assert.equal(world.player.firing, true);
+});
+
+test('바람은 플레이어를 민다', () => {
+  const { world } = setup();
+  world.setBounds(444, 324);
+  const x = world.player.x;
+  world.wind = { x: 100, y: 0 };
+  run(world, 1, {});
+  assert.ok(world.player.x - x > 80);
+});

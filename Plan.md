@@ -28,7 +28,7 @@
 | 3. 커널 코어 | 전 종류 + 방패병 | ROOT | 창 이동, 위성 창, 가짜 팝업 |
 | 4. 터미널 | 포탈 → 바이러스 구역 | 랜섬웨어, 웜 퀸, 제로데이 | You are an idiot 창, 논리 폭탄 창, 타이머 창 |
 
-스테이지 4 상세 설계: [docs/STAGE4.md](docs/STAGE4.md) · 네트워크 구역과 중간 저장: [docs/NETWORK.md](docs/NETWORK.md)
+스테이지 4 상세 설계: [docs/STAGE4.md](docs/STAGE4.md) · 네트워크 구역과 중간 저장: [docs/NETWORK.md](docs/NETWORK.md) · 하드웨어 구역: [docs/HARDWARE.md](docs/HARDWARE.md)
 
 ## 4. 조작
 | 키 | 동작 |
