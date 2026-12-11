@@ -1,0 +1,290 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorld, TUNE } from '../src/core/world.js';
+import { createInput } from '../src/core/input.js';
+import { VIEW } from '../src/core/shared.js';
+
+const DT = 1 / 60;
+const IDLE = { moveX: 0, moveY: 0, fire: false, focus: false, bombPressed: false, dashPressed: false };
+
+function mockContent(extra = {}) {
+  const log = { directorUpdates: 0, startStage: null, deaths: 0 };
+  return {
+    log,
+    DIFFICULTIES: { normal: { name: '보통', playerHp: 3, bombs: 2 } },
+    ENEMY_TYPES: {
+      dummy: { hp: 5, r: 30, score: 100, sprite: 'drone', color: '#fff', update() {}, onDeath() { log.deaths++; } },
+      boss: { hp: 10, r: 80, score: 5000, sprite: 'boss_root', color: '#f00', isBoss: true, update() {} },
+      ...extra
+    },
+    createDirector(world) {
+      let first = true;
+      return {
+        update() {
+          if (first) log.startStage = world.startStage;
+          first = false;
+          log.directorUpdates++;
+        }
+      };
+    }
+  };
+}
+
+function setup(extra) {
+  const content = mockContent(extra);
+  const world = createWorld({ difficulty: 'normal', seed: 1, content });
+  const events = [];
+  for (const type of ['sfx', 'fx', 'state', 'hitstop', 'shake']) {
+    world.on(type, (data) => events.push({ type, ...data }));
+  }
+  world.player.invuln = 0;
+  return { world, content, events };
+}
+
+function run(world, seconds, input = {}) {
+  const steps = Math.round(seconds / DT);
+  for (let i = 0; i < steps; i++) world.update(DT, { ...IDLE, ...input });
+}
+
+const bulletAtPlayer = (world, dx = 0, o = {}) => world.spawnBullet({
+  x: world.player.x + dx, y: world.player.y, z: 60, vz: -600, r: 10, ...o
+});
+
+test('director 는 startStage 를 설정한 뒤 첫 update 에서 읽는다', () => {
+  const { world, content } = setup();
+  world.startStage = 2;
+  run(world, DT);
+  assert.equal(content.log.startStage, 2);
+});
+
+test('이동은 가속하고, 정밀 이동은 느리며, 경계를 넘지 않는다', () => {
+  const { world } = setup();
+  run(world, DT, { moveX: 1 });
+  assert.ok(world.player.vx > 0 && world.player.vx < TUNE.speed);
+  run(world, 0.4, { moveX: 1, focus: true });
+  assert.ok(Math.abs(world.player.vx - TUNE.focusSpeed) < 2);
+  run(world, 3, { moveX: 1 });
+  assert.equal(world.player.x, world.bounds.halfW);
+  world.setBounds(100, 100);
+  assert.equal(world.player.x, 100);
+  assert.ok(world.player.y <= 100);
+});
+
+test('대시는 짧은 무적과 쿨다운을 준다', () => {
+  const { world } = setup();
+  run(world, DT, { moveX: 1, dashPressed: true });
+  assert.ok(world.player.invuln > 0);
+  assert.ok(world.player.dashCooldown > 0);
+  run(world, TUNE.dashTime, { moveX: 1 });
+  assert.ok(world.player.x > 150);
+  const x = world.player.x;
+  run(world, DT, { dashPressed: true });
+  assert.ok(world.player.x - x < 20, '쿨다운 중에는 대시하지 않는다');
+});
+
+test('평면을 통과하는 탄은 피해를 주고 파워를 낮추며 무적을 준다', () => {
+  const { world } = setup();
+  world.player.power = 3;
+  bulletAtPlayer(world);
+  run(world, 0.2);
+  assert.equal(world.player.hp, 2);
+  assert.equal(world.player.power, 2);
+  assert.ok(world.player.invuln > 1);
+  assert.equal(world.bullets.length, 0);
+  bulletAtPlayer(world);
+  run(world, 0.2);
+  assert.equal(world.player.hp, 2);
+});
+
+test('스치기는 한 번만 세고, 게이지가 차면 오버드라이브가 켜졌다 꺼진다', () => {
+  const { world, events } = setup();
+  bulletAtPlayer(world, 30);
+  run(world, 0.2);
+  assert.equal(world.graze, 1);
+  assert.equal(world.player.hp, 3);
+  world.player.overdrive = 0.99;
+  bulletAtPlayer(world, 30);
+  run(world, 0.2);
+  assert.ok(world.player.overdriveTime > 0);
+  assert.ok(events.some((e) => e.type === 'sfx' && e.name === 'overdrive'));
+  run(world, TUNE.odDuration);
+  assert.equal(world.player.overdriveTime, 0);
+  assert.equal(world.player.overdrive, 0);
+});
+
+test('평면에 머무는 탄(vz=0)은 거리로 판정한다', () => {
+  const { world } = setup();
+  bulletAtPlayer(world, 0, { z: 0, vz: 0 });
+  run(world, DT);
+  assert.equal(world.player.hp, 2);
+});
+
+test('god 이면 피해를 받지 않는다', () => {
+  const { world } = setup();
+  world.god = true;
+  bulletAtPlayer(world);
+  run(world, 0.2);
+  assert.equal(world.player.hp, 3);
+});
+
+test('사망하면 gameover 이벤트를 정확히 한 번 보낸다', () => {
+  const { world, events, content } = setup();
+  for (let i = 0; i < 6; i++) {
+    world.player.invuln = 0;
+    world.damagePlayer(1);
+  }
+  assert.equal(world.state, 'gameover');
+  assert.equal(world.player.alive, false);
+  const before = content.log.directorUpdates;
+  run(world, 1, { fire: true, bombPressed: true });
+  assert.equal(content.log.directorUpdates, before);
+  assert.equal(world.shots.length, 0);
+  assert.equal(events.filter((e) => e.type === 'state').length, 1);
+});
+
+test('정면 사격은 살짝 빗나간 먼 적도 맞히고 처치한다', () => {
+  const { world, content } = setup();
+  const e = world.spawnEnemy('dummy', { x: 60, y: world.player.y, z: 1200 });
+  run(world, 1.5, { fire: true });
+  assert.ok(e.dead);
+  assert.equal(content.log.deaths, 1);
+  assert.equal(world.stats.kills, 1);
+  assert.ok(world.score >= 100);
+  assert.equal(world.combo, 1);
+  assert.ok(world.stats.hits > 0 && world.stats.hits <= world.stats.shotsFired);
+});
+
+test('멀리 벗어난 적은 맞지 않는다', () => {
+  const { world } = setup();
+  const e = world.spawnEnemy('dummy', { x: 300, y: world.player.y, z: 800 });
+  run(world, 1, { fire: true });
+  assert.equal(e.hp, 5);
+});
+
+test('파워가 오를수록 샷이 늘고 4단계부터 유도탄이 나온다', () => {
+  const counts = [];
+  for (let power = 1; power <= 5; power++) {
+    const { world } = setup();
+    world.player.power = power;
+    run(world, 0.5, { fire: true });
+    counts.push(world.stats.shotsFired);
+    assert.equal(world.shots.some((s) => s.kind === 'homing'), power >= 4);
+  }
+  for (let i = 1; i < counts.length; i++) assert.ok(counts[i] > counts[i - 1]);
+});
+
+test('폭탄은 탄을 지우고 피해를 주며 무적을 준다', () => {
+  const { world } = setup();
+  const e = world.spawnEnemy('dummy', { x: 400, z: 900 });
+  for (let i = 0; i < 50; i++) world.spawnBullet({ x: i, z: 800 });
+  run(world, DT, { bombPressed: true });
+  assert.equal(world.bullets.length, 0);
+  assert.ok(e.dead);
+  assert.equal(world.player.bombs, 1);
+  assert.equal(world.stats.bombsUsed, 1);
+  assert.ok(world.player.invuln > 1.5);
+});
+
+test('보스는 hp 가 0 이어도 콘텐츠가 killEnemy 할 때까지 남는다', () => {
+  const { world } = setup();
+  const boss = world.spawnEnemy('boss', { z: 600 });
+  assert.equal(world.boss, boss);
+  world.damageEnemy(boss, 100);
+  run(world, DT);
+  assert.equal(world.boss, boss);
+  assert.equal(boss.dead, false);
+  world.killEnemy(boss);
+  assert.equal(world.boss, null);
+  run(world, DT);
+  assert.equal(world.enemies.length, 0);
+});
+
+test('돌진해 겹친 적은 접촉 피해를 준다', () => {
+  const { world } = setup();
+  world.spawnEnemy('dummy', { x: world.player.x, y: world.player.y, z: 100, vz: -600 });
+  run(world, 0.3);
+  assert.equal(world.player.hp, 2);
+});
+
+test('장판은 예고 후에만 피해를 주고 시간이 지나면 사라진다', () => {
+  const { world } = setup();
+  const p = world.player;
+  const h = world.spawnHazard({ shape: 'line', x1: -500, y1: p.y, x2: 500, y2: p.y, width: 20, warn: 0.5, active: 0.2 });
+  run(world, 0.4);
+  assert.equal(p.hp, 3);
+  assert.equal(h.firing, false);
+  run(world, 0.2);
+  assert.equal(p.hp, 2);
+  run(world, 0.2);
+  assert.equal(world.hazards.length, 0);
+});
+
+test('아이템은 다가와 자석처럼 끌려오고 효과를 준다', () => {
+  const { world } = setup();
+  world.player.hp = 1;
+  const p = world.player;
+  world.spawnItem('power', p.x + 90, p.y, 300);
+  world.spawnItem('life', p.x - 90, p.y, 300);
+  world.spawnItem('bomb', p.x, p.y + 90, 300);
+  run(world, 1.5);
+  assert.equal(p.power, 2);
+  assert.equal(p.hp, 2);
+  assert.equal(p.bombs, 3);
+  assert.equal(world.items.length, 0);
+});
+
+test('dropTable 로 드랍을 지정할 수 있다', () => {
+  const { world } = setup();
+  const e = world.spawnEnemy('dummy', { z: 900, dropTable: ['bomb', 'power'] });
+  world.killEnemy(e);
+  assert.deepEqual(world.items.map((i) => i.kind), ['bomb', 'power']);
+});
+
+test('win 은 state 이벤트를 한 번만 보낸다', () => {
+  const { world, events } = setup();
+  world.win();
+  world.win();
+  assert.equal(world.state, 'clear');
+  assert.equal(events.filter((e) => e.type === 'state').length, 1);
+});
+
+test('탄은 2500발에서 멈추고, 그 상태의 update 가 충분히 가볍다', () => {
+  const { world } = setup();
+  world.god = true;
+  for (let i = 0; i < 3000; i++) {
+    world.spawnBullet({ x: (i % 100) * 8 - 400, y: (i % 25) * 20 - 250, z: VIEW.Z_FAR, vz: -100 });
+  }
+  assert.equal(world.bullets.length, TUNE.maxBullets);
+  world.player.power = 5;
+  for (let i = 0; i < 20; i++) world.spawnEnemy('dummy', { x: i * 40 - 400, z: 1000, hp: 1e9 });
+  const start = performance.now();
+  run(world, 2, { fire: true });
+  const perStep = (performance.now() - start) / 120;
+  assert.ok(perStep < 8, `step ${perStep.toFixed(2)}ms`);
+});
+
+test('input: 키 상태와 한 번만 소비되는 눌림', () => {
+  const handlers = {};
+  const target = { addEventListener: (type, fn) => { handlers[type] = fn; } };
+  const input = createInput(target);
+  const key = (type, code, extra) => handlers[type]({ code, ...extra });
+
+  key('keydown', 'KeyD');
+  key('keydown', 'ArrowUp');
+  key('keydown', 'KeyJ');
+  key('keydown', 'KeyK');
+  key('keydown', 'Escape');
+  let s = input.sample();
+  assert.deepEqual(s, { moveX: 1, moveY: -1, fire: true, focus: false, bombPressed: true, dashPressed: false });
+  s = input.sample();
+  assert.equal(s.bombPressed, false);
+  assert.equal(input.consumePause(), true);
+  assert.equal(input.consumePause(), false);
+
+  key('keyup', 'KeyD');
+  assert.equal(input.sample().moveX, 0);
+  key('keydown', 'KeyL', { repeat: true });
+  assert.equal(input.sample().dashPressed, false);
+  handlers.blur();
+  assert.equal(input.sample().fire, false);
+});
