@@ -8,6 +8,7 @@ const { app, BrowserWindow, Menu, ipcMain, screen } = require('electron');
 const { parseCommand } = require('./commands.cjs');
 const { createMotion, pixelStep, BASE_W, BASE_H } = require('./windowMotion.cjs');
 const { createSatellites } = require('./satellites.cjs');
+const { createOverlays } = require('./overlays.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const SMOKE = process.env.SMOKE === '1';
@@ -69,6 +70,14 @@ const satellites = createSatellites({
   wake
 });
 
+const overlays = createOverlays({
+  getMain: () => win,
+  getMainBounds: mainBounds,
+  getZoom: () => zoom,
+  onWindow: (w, id) => SMOKE && logConsole(w.webContents, `ovl:${id}`),
+  wake
+});
+
 function applyBounds(t) {
   if (!alive() || dragging || win.isMinimized()) return;
   const display = homeDisplay();
@@ -87,7 +96,9 @@ function tick() {
   const animating = pausedAt === null && motion.active(t);
   if (pausedAt === null) applyBounds(t);
   const following = satellites.tick(dt);
-  if (!animating && !following) stopLoop();
+  // 돌진 연출은 일시정지와 상관없이 실제 시간으로 (일시정지 때는 overlay 를 모두 닫는다)
+  const charging = overlays.tick(Math.max(0, dt));
+  if (!animating && !following && !charging) stopLoop();
 }
 
 function wake() {
@@ -115,6 +126,7 @@ function setZoom(z) {
   zoom = z;
   win.webContents.setZoomFactor(zoom);
   satellites.zoomChanged();
+  overlays.zoomChanged();
 }
 
 function rehome(b) {
@@ -133,6 +145,9 @@ function handleCommand(raw) {
     case 'satelliteState': satellites.setState(cmd); return;
     case 'closeSatellite': satellites.close(cmd.id, cmd.shatter); return;
     case 'closeAllSatellites': satellites.closeAll(); return;
+    // 일시정지 중의 빈 목록은 연출 없이 바로 닫는다
+    case 'overlays': overlays.sync(cmd.list, cmd.cursor, pausedAt !== null); return;
+    case 'closeAllOverlays': overlays.destroyAll(); return;
     default:
       adoptExternalMove();
       motion.apply(cmd, now());
@@ -181,8 +196,12 @@ function runSmoke() {
         const safe = e.id.replace(/[^\w.-]/g, '_');
         await capture(e.win, path.join(dir, `sat-${t}-${safe}.png`));
       }
+      for (const e of overlays.entries()) {
+        const safe = e.data.id.replace(/[^\w.-]/g, '_');
+        await capture(e.win, path.join(dir, `ovl-${t}-${safe}.png`));
+      }
       const b = win.getBounds();
-      console.log(`[smoke] t=${t} bounds=${b.x},${b.y},${b.width}x${b.height} zoom=${zoom} satellites=${satellites.entries().length}`);
+      console.log(`[smoke] t=${t} bounds=${b.x},${b.y},${b.width}x${b.height} zoom=${zoom} satellites=${satellites.entries().length} overlays=${overlays.entries().length}`);
     }
     app.quit();
   });
@@ -236,7 +255,10 @@ function createMainWindow() {
   });
   win.on('blur', () => contents.send('wb:blur'));
   win.on('restore', () => { applied = null; applyBounds(now()); wake(); });
-  win.on('close', () => satellites.destroyAll());
+  win.on('close', () => {
+    satellites.destroyAll();
+    overlays.destroyAll();
+  });
   win.on('closed', () => {
     stopLoop();
     win = null;

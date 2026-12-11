@@ -4,6 +4,14 @@
 const LIMITS = { minW: 560, minH: 480, maxW: 1200, maxH: 800 };
 const SIDES = ['left', 'right', 'top', 'bottom'];
 const KINDS = ['eye', 'popup', 'terminal'];
+const MAX_OVERLAYS = 8;
+const OVERLAY_STATES = {
+  idiot: ['open', 'exploding'],
+  bomb: ['warn', 'armed', 'charge'],
+  ransom: ['locked', 'failed', 'paid']
+};
+const OVERLAY_SIZE = { idiot: [220, 170], bomb: [200, 210], ransom: [320, 190] };
+const TARGETS = ['virus', 'worm', 'trojan'];
 
 const num = (v, min, max, def) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
@@ -16,6 +24,36 @@ const satId = (v) => {
   const s = text(String(v), 64);
   return s.length ? s : null;
 };
+
+/** 창형 객체 하나. 알 수 없는 종류나 id 가 없으면 null */
+function parseOverlay(o) {
+  if (!o || typeof o !== 'object' || !Object.hasOwn(OVERLAY_STATES, o.kind)) return null;
+  const id = satId(o.id);
+  if (!id) return null;
+  const { kind } = o;
+  const [w, h] = OVERLAY_SIZE[kind];
+  const out = {
+    id,
+    kind,
+    x: num(o.x, -4000, 4000, 0),
+    y: num(o.y, -4000, 4000, 0),
+    w: num(o.w, 120, 480, w),
+    h: num(o.h, 100, 360, h),
+    state: OVERLAY_STATES[kind].includes(o.state) ? o.state : OVERLAY_STATES[kind][0]
+  };
+  if (kind === 'idiot') {
+    out.hitsLeft = Math.round(num(o.hitsLeft, 0, 9, 3));
+  } else {
+    out.timeLeft = num(o.timeLeft, 0, 999, 0);
+    out.timeMax = num(o.timeMax, 0, 999, 0);
+    if (kind === 'bomb') out.targetType = TARGETS.includes(o.targetType) ? o.targetType : TARGETS[0];
+    else {
+      out.points = Math.round(num(o.points, 0, 1e7, 0));
+      out.goal = Math.round(num(o.goal, 0, 1e7, 0));
+    }
+  }
+  return out;
+}
 
 /** 잘못된 명령이면 null, 아니면 정규화한 복사본을 돌려준다. */
 function parseCommand(cmd) {
@@ -75,10 +113,27 @@ function parseCommand(cmd) {
     case 'pause':
       return { action, paused: !!cmd.paused };
     case 'closeAllSatellites':
+    case 'closeAllOverlays':
       return { action };
+    case 'overlays': {
+      if (!Array.isArray(cmd.list)) return null;
+      const list = [];
+      const seen = new Set();
+      for (const raw of cmd.list.slice(0, MAX_OVERLAYS * 2)) {
+        const o = parseOverlay(raw);
+        if (!o || seen.has(o.id) || list.length >= MAX_OVERLAYS) continue;
+        seen.add(o.id);
+        list.push(o);
+      }
+      const c = cmd.cursor;
+      const cursor = c && Number.isFinite(c.x) && Number.isFinite(c.y)
+        ? { x: num(c.x, -4000, 4000, 0), y: num(c.y, -4000, 4000, 0) }
+        : null;
+      return { action, list, cursor };
+    }
     default:
       return null;
   }
 }
 
-module.exports = { parseCommand, LIMITS };
+module.exports = { parseCommand, LIMITS, MAX_OVERLAYS };
