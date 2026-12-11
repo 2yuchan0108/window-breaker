@@ -133,7 +133,7 @@ function* recommend(w) {
 }
 
 const base = createBoss({
-  name: 'YOUTUBE',
+  name: 'Youtube',
   title: '멈출 수 없는 자동 재생 (패러디)',
   sprite: 'boss_youtube',
   color: COLOR,

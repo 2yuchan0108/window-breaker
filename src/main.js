@@ -108,6 +108,8 @@ function start(d, opts = {}) {
     world.restore(checkpoint);
   }
   world.on('checkpoint', (data) => {
+    // 시작하자마자의 저장은 무시한다: 새 게임을 눌렀다고 이전 중간 저장이 지워지면 안 된다
+    if (world.stats.timeSec < 1) return;
     runCheckpoint = {
       ...data, difficulty, originStage: startStage,
       score: world.score, power: world.player.power, bombs: world.player.bombs
@@ -116,6 +118,7 @@ function start(d, opts = {}) {
   });
   world.god = !!opts.god;
   world.startBoss = opts.boss; // 테스트용: 스테이지 4 구역의 N번째 보스부터
+  world.startZone = opts.zone; // 테스트용: 'virus' | 'network'
   renderer.attach(world);
   audio.attach(world);
   windowFx.attach(world);
@@ -288,7 +291,8 @@ resize();
 if (query.has('autoplay')) {
   start(query.get('difficulty') ?? 'normal', {
     stage: Number(query.get('stage') ?? 0), god: query.has('god'), seed: 12345,
-    boss: query.has('boss') ? Number(query.get('boss')) : undefined
+    boss: query.has('boss') ? Number(query.get('boss')) : undefined,
+    zone: query.get('zone') ?? undefined
   });
   // 테스트용: 앞의 N초를 즉시 시뮬레이션해 보스 장면을 바로 확인
   for (let i = 0; i < Number(query.get('skip') ?? 0) / STEP && world.state === 'playing'; i++) {

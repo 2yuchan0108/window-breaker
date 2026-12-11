@@ -82,7 +82,7 @@ export function drawVideo(ctx, o, frame, t) {
   const { w } = o;
   const state = VIDEO_ACCENT[o.state] ? o.state : 'play';
   const accent = VIDEO_ACCENT[state];
-  frame(ctx, o, accent, 'YOUTOOB');
+  frame(ctx, o, accent, 'Youtube');
   scene(ctx, w, state === 'rewind' ? -t * 2 : state === 'play' ? t : 0, state === 'play' || state === 'rewind' ? 1 : 0.45);
   const x = w / 2;
   const y = 81;

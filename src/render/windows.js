@@ -332,8 +332,13 @@ export function createWindowLayer() {
       // 창이 갈라져 있으면 그 조각과 함께 밀린다 (클릭 좌표는 갈라지기 전 좌표다)
       const anchor = o.kind === 'idiot' ? closeButton(o) : o;
       const moved = pieceShift(world.split, W / 2 + anchor.x, H / 2 + anchor.y, W, H);
-      const cx = W / 2 + o.x + moved.dx;
-      const cy = H / 2 + o.y + moved.dy;
+      let cx = W / 2 + o.x + moved.dx;
+      let cy = H / 2 + o.y + moved.dy;
+      // 광고창은 바탕화면에 흩뿌려지는 것이라, 화면 안에 그릴 때는 안쪽으로 당겨 가리는 효과를 살린다
+      if (o.kind === 'ad') {
+        cx = clamp(cx, o.w / 2, W - o.w / 2);
+        cy = clamp(cy, 28 + o.h / 2, H - o.h / 2);
+      }
       const x = cx - o.w / 2;
       const y = cy - o.h / 2;
       const visible = x < W && x + o.w > 0 && y < H && y + o.h > 0;

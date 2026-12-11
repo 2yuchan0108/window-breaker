@@ -67,7 +67,7 @@
     <g fill="none" stroke="#7df9ff" stroke-width="2"><circle r="11"/><path d="M-17 0H-7M7 0H17M0 -17V-7M0 7V17"/></g>
     <circle r="2" fill="#fff"/>`;
 
-  const TITLES = { idiot: 'IDIOT', bomb: '논리 폭탄', ransom: 'RANSOMWARE', ad: 'SPAM 광고', video: 'YOUTOOB' };
+  const TITLES = { idiot: 'IDIOT', bomb: '논리 폭탄', ransom: 'RANSOMWARE', ad: 'SPAM 광고', video: 'Youtube' };
 
   // 게임 속 농담 광고. 실제 상표·링크·결제 문구는 쓰지 않는다. [큰 글, 작은 글, 가짜 버튼, 색, 그림]
   const ADS = [
