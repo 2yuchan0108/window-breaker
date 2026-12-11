@@ -294,7 +294,8 @@ for (const difficulty of DIFFS) {
       }
       for (const [key, a] of acc) {
         const avg = a.sum / a.frames;
-        const cap = key === 'waves' ? limit.waves : limit.boss;
+        // 최종 스테이지의 웨이브는 STAGE4.md 의 범위(보통 30~60)를 따른다
+        const cap = key === 'waves' ? limit.waves + (stage === 3 ? 12 : 0) : limit.boss;
         assert.ok(avg <= cap, `S${stage + 1} ${key} 평균 ${avg.toFixed(0)} > ${cap}`);
         assert.ok(a.max <= limit.max, `S${stage + 1} ${key} 최대 ${a.max} > ${limit.max}`);
       }
@@ -699,4 +700,45 @@ test('바이러스 구역에는 기존 몹도 섞여 나오고, 논리 폭탄의
   for (const type of [...legacy, 'virus', 'worm', 'trojan']) assert.ok(types.has(type), type);
   assert.ok(bombs.size >= 4);
   assert.ok([...bombs.values()].every(Boolean), '대상 몹 없이 뜬 폭탄');
+});
+
+test('바이러스 구역의 보스 앞 웨이브는 구간마다 60~80초이고, 중간에 보급이 온다', () => {
+  const w = createWorld({ difficulty: 'normal', seed: 12345, content });
+  w.startStage = 3;
+  const sections = [];
+  const themes = new Set();
+  let current = null;
+  const open = () => ({ sec: 0, life: 0, bomb: 0, power: 0 });
+  const spawnItem = w.spawnItem;
+  w.spawnItem = (kind, ...at) => {
+    if (current && kind in current) current[kind]++;
+    return spawnItem(kind, ...at);
+  };
+  w.on('music', ({ track }) => {
+    if (track === 'virus') current = open();
+    if (track === 'none' && current) { sections.push(current); current = null; }
+  });
+  w.on('banner', (b) => { if (current && b.style === 'spell') themes.add(b.title); });
+  for (let i = 0; i < 60 * 900 && w.state === 'playing'; i++) {
+    const p = w.player;
+    p.hp = p.maxHp;
+    const a = (w.t / 4) * Math.PI * 2;
+    const to = openPortal(w) ?? { x: Math.cos(a) * 180, y: Math.sin(a) * 126 + 60 };
+    const t = w.boss && !w.boss.hidden ? w.boss : w.enemies.find((e) => !e.dead && !e.hidden);
+    const idiot = w.overlays.find((o) => o.kind === 'idiot' && o.state === 'open');
+    w.update(DT, {
+      moveX: cl((to.x - p.x) / 40), moveY: cl((to.y - p.y) / 40), fire: true,
+      aim: t ? { x: t.x, y: t.y, z: Math.max(60, t.z), target: t } : null,
+      click: idiot && i % 45 === 0 ? closeButton(idiot) : null
+    });
+    if (current && !w.boss) current.sec += DT;
+  }
+  assert.equal(w.state, 'clear');
+  assert.equal(sections.length, 3);
+  const lengths = sections.map((s) => Math.round(s.sec));
+  for (const [i, s] of sections.entries()) {
+    assert.ok(s.sec >= 58 && s.sec <= 82, `구간 ${i + 1} 길이 (${lengths})`);
+    assert.ok(s.life >= 1 && s.power >= 1, `구간 ${i + 1} 보급`);
+  }
+  assert.ok(themes.size >= 9, `구간 연출 ${themes.size}`);
 });
