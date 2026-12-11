@@ -4,13 +4,15 @@
 const LIMITS = { minW: 560, minH: 480, maxW: 1200, maxH: 800 };
 const SIDES = ['left', 'right', 'top', 'bottom'];
 const KINDS = ['eye', 'popup', 'terminal'];
-const MAX_OVERLAYS = 8;
+const MAX_OVERLAYS = 14;
 const OVERLAY_STATES = {
   idiot: ['open', 'exploding'],
   bomb: ['warn', 'armed', 'charge'],
-  ransom: ['locked', 'failed', 'paid']
+  ransom: ['locked', 'failed', 'paid'],
+  ad: ['open'],
+  video: ['play', 'buffering', 'rewind', 'adding']
 };
-const OVERLAY_SIZE = { idiot: [220, 170], bomb: [200, 210], ransom: [320, 190] };
+const OVERLAY_SIZE = { idiot: [220, 170], bomb: [200, 210], ransom: [320, 190], ad: [230, 150], video: [320, 220] };
 const TARGETS = ['virus', 'worm', 'trojan'];
 
 const num = (v, min, max, def) =>
@@ -43,6 +45,12 @@ function parseOverlay(o) {
   };
   if (kind === 'idiot') {
     out.hitsLeft = Math.round(num(o.hitsLeft, 0, 9, 3));
+  } else if (kind === 'ad') {
+    out.variant = Math.round(num(o.variant, 0, 5, 0));
+  } else if (kind === 'video') {
+    out.progress = num(o.progress, 0, 1, 0);
+    out.favorites = (Array.isArray(o.favorites) ? o.favorites.slice(0, 6) : [])
+      .map((name) => text(name, 20)).filter(Boolean);
   } else {
     out.timeLeft = num(o.timeLeft, 0, 999, 0);
     out.timeMax = num(o.timeMax, 0, 999, 0);
@@ -109,6 +117,11 @@ function parseCommand(cmd) {
     case 'closeSatellite': {
       const id = satId(cmd.id);
       return id ? { action, id, shatter: !!cmd.shatter } : null;
+    }
+    case 'split': {
+      // 선이 없는 축은 null
+      const line = (v) => (Number.isFinite(v) ? num(v, -600, 600, 0) : null);
+      return { action, x: line(cmd.x), y: line(cmd.y), gap: num(cmd.gap, 0, 160, 56) };
     }
     case 'pause':
       return { action, paused: !!cmd.paused };

@@ -9,6 +9,8 @@ const { parseCommand } = require('./commands.cjs');
 const { createMotion, pixelStep, BASE_W, BASE_H } = require('./windowMotion.cjs');
 const { createSatellites } = require('./satellites.cjs');
 const { createOverlays } = require('./overlays.cjs');
+const { shapeRects, shapeBands } = require('./windowShape.cjs');
+const { createGapGuard } = require('./gapGuard.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const SMOKE = process.env.SMOKE === '1';
@@ -46,6 +48,8 @@ let timer = null;
 let lastTick = 0;
 let applied = null; // 마지막으로 setBounds 한 값
 let dragging = false;
+let split = null; // 창 분할 {x, y, gap}
+let shapeKey = '[]'; // 마지막으로 setShape 한 모양
 
 const alive = () => win && !win.isDestroyed();
 
@@ -78,6 +82,20 @@ const overlays = createOverlays({
   wake
 });
 
+const gapGuard = createGapGuard({ getMain: () => win });
+
+// 분할 중이면 현재 창 크기에 맞춰 가운데 띠를 도려낸다. force 는 화면 배율이 바뀌었을 때.
+function applyShape(force = false) {
+  if (!alive()) return;
+  const { x, y, width, height } = mainBounds();
+  gapGuard.cover(shapeBands(width, height, zoom, split).map((b) => ({ ...b, x: x + b.x, y: y + b.y })));
+  const rects = shapeRects(width, height, zoom, split);
+  const key = JSON.stringify(rects);
+  if (key === shapeKey && !(force && split)) return;
+  shapeKey = key;
+  win.setShape(rects);
+}
+
 function applyBounds(t) {
   if (!alive() || dragging || win.isMinimized()) return;
   const display = homeDisplay();
@@ -86,6 +104,7 @@ function applyBounds(t) {
       b.width === applied.width && b.height === applied.height) return;
   applied = b;
   win.setBounds(b);
+  applyShape();
 }
 
 function tick() {
@@ -98,6 +117,7 @@ function tick() {
   const following = satellites.tick(dt);
   // 돌진 연출은 일시정지와 상관없이 실제 시간으로 (일시정지 때는 overlay 를 모두 닫는다)
   const charging = overlays.tick(Math.max(0, dt));
+  if (split) applyShape(); // 창을 끄는 동안에도 틈 가림 창이 따라오게
   if (!animating && !following && !charging) stopLoop();
 }
 
@@ -127,6 +147,7 @@ function setZoom(z) {
   win.webContents.setZoomFactor(zoom);
   satellites.zoomChanged();
   overlays.zoomChanged();
+  applyShape();
 }
 
 function rehome(b) {
@@ -148,6 +169,10 @@ function handleCommand(raw) {
     // 일시정지 중의 빈 목록은 연출 없이 바로 닫는다
     case 'overlays': overlays.sync(cmd.list, cmd.cursor, pausedAt !== null); return;
     case 'closeAllOverlays': overlays.destroyAll(); return;
+    case 'split':
+      split = cmd.x === null && cmd.y === null ? null : cmd;
+      applyShape();
+      return;
     default:
       adoptExternalMove();
       motion.apply(cmd, now());
@@ -258,6 +283,7 @@ function createMainWindow() {
   win.on('close', () => {
     satellites.destroyAll();
     overlays.destroyAll();
+    gapGuard.destroy();
   });
   win.on('closed', () => {
     stopLoop();
@@ -281,7 +307,11 @@ ipcMain.on('wb:minimize', (event) => { if (fromMain(event)) win.minimize(); });
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null); // 확대/새로고침 단축키가 게임 키와 부딪히지 않게
   createMainWindow();
-  screen.on('display-metrics-changed', () => { if (alive()) rehome(mainBounds()); });
+  screen.on('display-metrics-changed', () => {
+    if (!alive()) return;
+    rehome(mainBounds());
+    applyShape(true);
+  });
   screen.on('display-removed', () => { if (alive()) rehome(win.getBounds()); });
 });
 

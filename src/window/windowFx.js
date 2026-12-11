@@ -1,14 +1,18 @@
 // world 의 'window' 이벤트를 데스크톱 창 명령으로 전달한다. desktop 이 없으면 아무것도 하지 않는다.
 
 const STATE_STEP = 0.02;
-const MAX_OVERLAYS = 8;
+const MAX_OVERLAYS = 14;
 const NOTHING = '[[],null]';
 
 // 화면에 보이는 단위로만 값을 잘라, 바뀐 것이 없으면 IPC 를 보내지 않게 한다
 function snapshot(o) {
   const s = { id: String(o.id), kind: o.kind, x: Math.round(o.x), y: Math.round(o.y), w: o.w, h: o.h, state: o.state };
   if (o.kind === 'idiot') s.hitsLeft = o.hitsLeft;
-  else {
+  else if (o.kind === 'ad') s.variant = o.variant;
+  else if (o.kind === 'video') {
+    s.progress = Math.round((o.progress ?? 0) * 100) / 100;
+    s.favorites = Array.isArray(o.favorites) ? o.favorites.slice(0, 6).map(String) : [];
+  } else {
     s.timeLeft = Math.ceil((o.timeLeft ?? 0) * 10) / 10;
     s.timeMax = o.timeMax ?? 0;
     if (o.kind === 'bomb') s.targetType = o.targetType;
@@ -22,6 +26,12 @@ function snapshot(o) {
 
 const covers = (o, c) => Math.abs(c.x - o.x) < o.w / 2 + 24 && Math.abs(c.y - o.y) < o.h / 2 + 24;
 
+// 실제 창 위치가 x,y 와 다를 수 있는 종류는 조준점을 보내 main 이 판단하게 한다:
+// 광고창은 화면에 고정되고, 랜섬웨어/영상 창은 게임 창 옆으로 옮겨질 수 있다.
+const mayCover = (o, c) =>
+  covers(o, c) || o.kind === 'ad' ||
+  ((o.kind === 'ransom' || o.kind === 'video') && (Math.abs(c.x) > 380 || c.y < -280));
+
 export function createWindowFx(desktop) {
   let enabled = true;
   let off = null;
@@ -29,14 +39,28 @@ export function createWindowFx(desktop) {
 
   let shown = NOTHING; // 마지막으로 보낸 overlay 상태
 
+  let cut = null; // 마지막으로 보낸 창 분할 (JSON)
+
   const send = (cmd) => desktop?.windowCommand(cmd);
+
+  /** 매 프레임 호출. split = {x, y, gap} (선이 없는 축은 null) 또는 null */
+  function setSplit(split) {
+    if (!desktop) return;
+    const next = enabled && split
+      ? { x: split.x ?? null, y: split.y ?? null, gap: split.gap }
+      : null;
+    const key = next && JSON.stringify(next);
+    if (key === cut) return;
+    cut = key;
+    send({ action: 'split', ...(next ?? { x: null, y: null }) });
+  }
 
   /** 매 프레임 호출. list = world.overlays, cursor = 게임 창 중심 기준 조준점 또는 null */
   function syncOverlays(list, cursor) {
     if (!desktop) return;
     const items = enabled && Array.isArray(list) ? list.slice(0, MAX_OVERLAYS).map(snapshot) : [];
-    // 조준점은 창에 가려질 때만 필요하다. 랜섬웨어 창은 옆으로 옮겨질 수 있어 가장자리 조준도 보낸다.
-    const aim = cursor && items.some((o) => covers(o, cursor) || (o.kind === 'ransom' && (Math.abs(cursor.x) > 380 || cursor.y < -280)))
+    // 조준점은 창에 가려질 수 있을 때만 필요하다
+    const aim = cursor && items.some((o) => mayCover(o, cursor))
       ? { x: Math.round(cursor.x), y: Math.round(cursor.y) }
       : null;
     const key = JSON.stringify([items, aim]);
@@ -73,6 +97,8 @@ export function createWindowFx(desktop) {
     send({ action: 'closeAllSatellites' });
     shown = NOTHING;
     send({ action: 'closeAllOverlays' });
+    cut = null;
+    send({ action: 'split', x: null, y: null });
     send({ action: 'reset', duration: 0.45 });
   }
 
@@ -83,6 +109,7 @@ export function createWindowFx(desktop) {
     },
     reset,
     syncOverlays,
+    setSplit,
     pause(paused) {
       send({ action: 'pause', paused: !!paused });
     },
