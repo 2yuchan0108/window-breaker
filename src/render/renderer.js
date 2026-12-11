@@ -11,6 +11,7 @@ import { createOverlay } from './overlay.js';
 import { createHud } from './hud.js';
 import { createPortalView } from './portals.js';
 import { createTransition } from './transition.js';
+import { createWindowLayer } from './windows.js';
 import { loadSettings } from '../ui/settings.js';
 
 const BUCKETS = 72;
@@ -46,6 +47,7 @@ export function createRenderer(canvas) {
   const hud = createHud();
   const portals = createPortalView();
   const transition = createTransition();
+  const windows = createWindowLayer();
   const depth = createLayers();
   const base = { dpr: 1, ox: 0, oy: 0 };
   const view = { cx: VIEW.W / 2, cy: VIEW.H / 2, camX: 0, camY: 0 };
@@ -170,6 +172,7 @@ export function createRenderer(canvas) {
     overlay.drawScreen(ctx, world, W, H);
     overlay.drawCracks(ctx, W, H);
     hud.draw(ctx, world, view, W, H, dt, t);
+    windows.draw(ctx, world, view, W, H, t); // 창은 HUD 까지 가린다
     overlay.drawBanners(ctx, W, H);
   }
 

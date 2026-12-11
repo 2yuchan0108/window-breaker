@@ -1,7 +1,8 @@
 // HUD: 점수/콤보/그레이즈, 체력, 폭탄, 파워, 오버드라이브, 보스 바. 560×480 ~ 1200×800 대응.
 import { TAU, clamp, lerp, project } from '../core/shared.js';
 import { rgba, pathPoints, polyPath, fitText, FONT_UI, FONT_MONO } from './util.js';
-import { THEMES } from './background.js';
+import { THEMES, themeIndex } from './background.js';
+import { padlock } from './spritekit.js';
 
 const TOP = 36; // 타이틀 바(28px) 아래
 
@@ -22,6 +23,13 @@ function label(ctx, text, x, y, color = '#8fb4c8', align = 'left') {
   ctx.fillText(text, x, y);
 }
 
+const ransomOf = (world) => world.overlays?.find((o) => o.kind === 'ransom') ?? null;
+
+const clock = (sec) => {
+  const s = Math.max(0, Math.ceil(sec || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
 export function createHud() {
   let shownScore = 0;
   let lastCombo = 0;
@@ -33,12 +41,17 @@ export function createHud() {
   let bossTrail = 1;
   let bossPhase = 0;
   let bossIn = 0;
+  let points = null; // 랜섬웨어 포인트 변화 표시
+  let gain = 0;
+  let gainLife = 0;
   const fade = { bl: 1, br: 1, tl: 1, tr: 1 };
 
   function reset() {
     shownScore = lastCombo = comboPop = hpHit = bossIn = 0;
     lastHp = null;
     boss = null;
+    points = null;
+    gain = gainLife = 0;
     for (const k of Object.keys(fade)) fade[k] = 1;
   }
 
@@ -71,6 +84,14 @@ export function createHud() {
     } else {
       boss = null;
     }
+
+    const ransom = ransomOf(world);
+    gainLife = Math.max(0, gainLife - dt);
+    if (ransom && points !== null && ransom.points > points) {
+      gain = (gainLife > 0 ? gain : 0) + (ransom.points - points);
+      gainLife = 0.9;
+    }
+    points = ransom ? ransom.points : null;
   }
 
   // 기체가 HUD 뒤에 있으면 그 패널을 옅게
@@ -98,7 +119,8 @@ export function createHud() {
     label(ctx, `STAGE ${stage + 1}`, W - 22, TOP + 14, '#8fb4c8', 'right');
     ctx.textAlign = 'right';
     ctx.fillStyle = '#e8f6ff';
-    fitText(ctx, THEMES[stage]?.name ?? '', W - 22, TOP + 28, w - 20, 13, 700);
+    const name = world.stageName || THEMES[themeIndex(stage, world.zone)]?.name || '';
+    fitText(ctx, name, W - 22, TOP + 28, w - 20, 13, 700);
     ctx.font = `600 11px ${FONT_MONO}`;
     ctx.fillStyle = '#8ff0ff';
     ctx.fillText(`GRAZE ${world.graze ?? 0}`, W - 22, TOP + 41);
@@ -144,7 +166,10 @@ export function createHud() {
       ctx.fillStyle = i < hp ? (hp <= 1 ? '#ff4668' : '#52f2d0') : 'rgba(255,255,255,0.1)';
       ctx.fill();
     }
-    label(ctx, 'BOMB', x + 10, y + 49, '#ffb27a');
+    const locked = (p.bombLock ?? 0) > 0;
+    label(ctx, 'BOMB', x + 10, y + 49, locked ? '#ff8aa0' : '#ffb27a');
+    ctx.save();
+    if (locked) ctx.globalAlpha *= 0.3;
     if (bombs > 8) {
       label(ctx, `×${bombs}`, x + 50, y + 49, '#ffb27a');
     } else {
@@ -157,6 +182,8 @@ export function createHud() {
         ctx.beginPath(); ctx.arc(cx, y + 45, 2.2, 0, TAU); ctx.fill();
       }
     }
+    ctx.restore();
+    if (locked) padlock(ctx, x + 62, y + 46, 11, '#ff6a88');
     return w;
   }
 
@@ -252,6 +279,98 @@ export function createHud() {
     ctx.globalAlpha = 1;
   }
 
+  // 키 암호화: 남은 시간을 체력 패널 위에
+  function drawLocks(ctx, p, H) {
+    let y = H - 96;
+    for (const [left, text] of [[p.dashLock ?? 0, '대시 잠김'], [p.bombLock ?? 0, '폭탄 잠김']]) {
+      if (left <= 0) continue;
+      panel(ctx, 12, y, 128, 22, '#ff4668', 6);
+      padlock(ctx, 25, y + 13, 10, '#ff6a88');
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `800 11px ${FONT_UI}`;
+      ctx.fillStyle = '#ffd0d8';
+      ctx.fillText(text, 37, y + 15);
+      ctx.textAlign = 'right';
+      ctx.font = `700 12px ${FONT_MONO}`;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${left.toFixed(1)}s`, 132, y + 15);
+      y -= 26;
+    }
+  }
+
+  // 랜섬웨어: 체력 대신 포인트 게이지와 남은 시간
+  function drawRansom(ctx, o, W, t) {
+    const w = Math.min(600, W - 28);
+    const x = (W - w) / 2;
+    const y = TOP + 52 - (boss ? (1 - bossIn) * 14 : 0);
+    const state = o?.state ?? 'locked';
+    const accent = state === 'failed' ? '#ff4d5e' : state === 'paid' ? '#4dffb0' : '#b36bff';
+    ctx.globalAlpha = boss ? bossIn : 1;
+    panel(ctx, x, y, w, 64, accent, 10);
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    padlock(ctx, x + 18, y + 14, 11, accent, '#12081f', state === 'paid');
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `900 15px ${FONT_UI}`;
+    const name = boss?.name ?? 'RANSOMWARE';
+    ctx.fillText(name, x + 30, y + 17);
+    const used = ctx.measureText(name).width + 38;
+    const sub = boss?.phaseName || boss?.title || '';
+    if (sub && w - used - 90 > 50) {
+      ctx.fillStyle = '#d9c2ff';
+      fitText(ctx, sub, x + used, y + 17, w - used - 90, 12, 600);
+    }
+    const goal = Math.max(1, o?.goal ?? 1);
+    const got = Math.min(goal, Math.max(0, o?.points ?? 0));
+    const low = state !== 'paid' && o && o.timeLeft <= 15;
+    ctx.textAlign = 'right';
+    ctx.font = `800 20px ${FONT_MONO}`;
+    ctx.fillStyle = low ? '#ff7a8a' : '#ffffff';
+    ctx.fillText(o ? clock(o.timeLeft) : '--:--', x + w - 12, y + 19);
+
+    const bx = x + 10;
+    const bw = w - 20;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.fillRect(bx, y + 25, bw, 16);
+    const grad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+    grad.addColorStop(0, '#7a3cff');
+    grad.addColorStop(1, state === 'paid' ? '#4dffb0' : '#ffd45e');
+    ctx.fillStyle = grad;
+    ctx.fillRect(bx, y + 25, bw * (got / goal), 16);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    for (let i = 1; i < 10; i++) ctx.fillRect(bx + (bw * i) / 10, y + 25, 1, 16);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 12px ${FONT_MONO}`;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    const score = o ? `해독 포인트 ${Math.floor(got)} / ${goal}` : '해독 포인트 대기 중';
+    ctx.strokeText(score, x + w / 2, y + 33.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(score, x + w / 2, y + 33.5);
+    if (gainLife > 0) {
+      ctx.globalAlpha *= Math.min(1, gainLife * 2.5);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffe9a0';
+      ctx.strokeText(`+${Math.round(gain)}`, bx + bw - 6, y + 33.5);
+      ctx.fillText(`+${Math.round(gain)}`, bx + bw - 6, y + 33.5);
+      ctx.globalAlpha = boss ? bossIn : 1;
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = state === 'locked' ? '#cdb8f5' : accent;
+    const status = state === 'failed' ? '시간 초과! 체력 -3 · 타이머를 다시 시작한다'
+      : state === 'paid' ? '복호화 성공!' : '시간 안에 모아라: 본체 사격 + 암호화 파일 파괴(많이)';
+    fitText(ctx, status, x + w / 2, y + 54, w - 24, 11, 700);
+    // 남은 시간 띠
+    const k = o?.timeMax > 0 ? clamp(o.timeLeft / o.timeMax, 0, 1) : 0;
+    ctx.fillStyle = low ? rgba('#ff4d5e', 0.8 + Math.sin(t * 4) * 0.15) : rgba(accent, 0.8);
+    ctx.fillRect(bx, y + 59, bw * k, 3);
+    ctx.globalAlpha = 1;
+  }
+
   function draw(ctx, world, view, W, H, dt, t) {
     const p = world.player;
     if (!p) return;
@@ -263,14 +382,35 @@ export function createHud() {
     ctx.globalAlpha = fadeFor('tr', dt, q.x, q.y, W - 180, TOP, 168, 46);
     drawStageInfo(ctx, world, W, compact);
     ctx.globalAlpha = 1;
-    drawCombo(ctx, world, W, boss ? TOP + 118 : TOP + 70);
-    drawBoss(ctx, W);
+    const ransom = ransomOf(world);
+    const gauge = boss?.gauge === true || (!boss && !!ransom && !!world.overlaysInCanvas);
+    drawCombo(ctx, world, W, gauge ? TOP + 140 : boss ? TOP + 118 : TOP + 70);
+    if (gauge) drawRansom(ctx, ransom, W, t);
+    else drawBoss(ctx, W);
 
     ctx.globalAlpha = fadeFor('bl', dt, q.x, q.y, 12, H - 70, 180, 58);
     const lw = drawVitals(ctx, world, H, compact);
     ctx.globalAlpha = fadeFor('br', dt, q.x, q.y, W - (compact ? 172 : 220), H - 70, compact ? 160 : 208, 58);
     const rw = drawPower(ctx, world, W, H, compact, t);
     ctx.globalAlpha = 1;
+    drawLocks(ctx, p, H);
+
+    // 포탈이 다가올 때의 안내
+    if (!boss && world.portals?.some((o) => !o.locked && !o.cleared)) {
+      const roomy = W - lw - rw > 330;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.font = `700 12px ${FONT_UI}`;
+      const hint = '열린 포탈의 점선 원 안에 서서 맞이하세요';
+      const hx = roomy ? (lw + 12 + W - rw - 12) / 2 : W / 2;
+      const hy = roomy ? H - 16 : H - 80;
+      ctx.strokeText(hint, hx, hy);
+      ctx.fillStyle = '#b8ffd6';
+      ctx.fillText(hint, hx, hy);
+      return;
+    }
 
     // 공간이 남으면 가운데에 조작 힌트 (시작 직후만)
     if ((world.t ?? 99) < 8 && W - lw - rw > 330) {

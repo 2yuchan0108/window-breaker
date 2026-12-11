@@ -2,6 +2,7 @@
 import { VIEW, TAU, clamp, lerp, project } from '../core/shared.js';
 import { pathPoints, rgba, polyPath } from './util.js';
 import { drawGlow } from './sprites.js';
+import { padlock } from './spritekit.js';
 
 const SHOT_R = 14; // 조준 정렬 판정에 쓰는 대략적인 샷 반경
 
@@ -221,6 +222,17 @@ export function createPlayerView() {
 
   // 대시 재사용 대기 호
   function drawDash(ctx, p, q) {
+    if ((p.dashLock ?? 0) > 0) {
+      // 대시가 암호화됨: 호 대신 자물쇠
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255,90,120,0.8)';
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath(); ctx.arc(q.x, q.y + 8, 38, Math.PI * 0.3, Math.PI * 0.7); ctx.stroke();
+      ctx.setLineDash([]);
+      padlock(ctx, q.x, q.y + 49, 13, '#ff6a88');
+      return;
+    }
     const cd = p.dashCooldown ?? 0;
     if (cd <= 0) { dashMax = 0; return; }
     dashMax = Math.max(dashMax, cd);
