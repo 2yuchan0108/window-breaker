@@ -18,7 +18,9 @@ export function createUI(root, handlers = {}) {
   let row = 0;
   let col = 0;
   let lockUntil = 0;
-  let returnTo = null; // 서브 화면에서 돌아올 때 선택할 항목
+  let returnTo = null; // 다시 그린 뒤 선택할 항목의 선택자
+  let stage = 0; // 타이틀에서 고른 시작 스테이지 (0~3)
+  let tab = 0; // 조작법 쪽
 
   const sound = () => handlers.onSound?.('select');
 
@@ -30,7 +32,7 @@ export function createUI(root, handlers = {}) {
   function render() {
     root.dataset.screen = screen ?? '';
     const view = sub ?? screen;
-    root.innerHTML = screens[view]({ ...data, settings: loadSettings(), difficulty: lastDifficulty(), from: screen });
+    root.innerHTML = screens[view]({ ...data, settings: loadSettings(), difficulty: lastDifficulty(), from: screen, stage, tab });
 
     // [data-row] 안의 항목은 좌우로, 줄끼리는 위아래로 이동
     rows = [];
@@ -44,7 +46,7 @@ export function createUI(root, handlers = {}) {
       }
     }
 
-    const wanted = returnTo ? `[data-action="${returnTo}"]` : '[data-default]';
+    const wanted = returnTo ?? '[data-default]';
     returnTo = null;
     const start = root.querySelector(wanted);
     row = 0;
@@ -98,12 +100,13 @@ export function createUI(root, handlers = {}) {
 
   function openSub(name) {
     sub = name;
+    tab = 0;
     render();
   }
 
   function back() {
     if (sub) {
-      returnTo = sub;
+      returnTo = `[data-action="${sub}"]`;
       sub = null;
       sound();
       render();
@@ -114,6 +117,28 @@ export function createUI(root, handlers = {}) {
       sound();
       handlers.onTitle?.();
     }
+  }
+
+  function setStage(n) {
+    stage = Math.max(0, Math.min(screens.STAGES.length - 1, n | 0));
+    for (const el of root.querySelectorAll('[data-stage]')) {
+      const on = Number(el.dataset.stage) === stage;
+      el.classList.toggle('on', on);
+      el.classList.toggle('last', on);
+      el.setAttribute('aria-pressed', String(on));
+    }
+    const note = root.querySelector('.stage-note');
+    if (note) {
+      note.textContent = screens.stageNote(stage);
+      note.classList.toggle('practice', stage > 0);
+    }
+  }
+
+  function setTab(n) {
+    if (n === tab) return;
+    tab = n;
+    returnTo = `[data-tab="${n}"]`;
+    render();
   }
 
   function setSetting(key, value) {
@@ -155,8 +180,10 @@ export function createUI(root, handlers = {}) {
     switch (action) {
       case 'start':
         localStorage.setItem(DIFF_KEY, el.dataset.diff);
-        handlers.onStart?.(el.dataset.diff);
+        handlers.onStart?.(el.dataset.diff, stage);
         break;
+      case 'stage': setStage(Number(el.dataset.stage)); break;
+      case 'tab': setTab(Number(el.dataset.tab)); break;
       case 'howto': openSub('howto'); break;
       case 'options': openSub('options'); break;
       case 'back': back(); break;
@@ -189,13 +216,23 @@ export function createUI(root, handlers = {}) {
       }
       highlight();
       sound();
+      // 스테이지와 쪽은 옮기는 즉시 고른다
+      const now = current();
+      if (now.dataset.stage !== undefined) setStage(Number(now.dataset.stage));
+      else if (now.dataset.tab !== undefined) setTab(Number(now.dataset.tab));
     }
   }
+
+  const onTitleScreen = () => screen === 'title' && !sub;
 
   window.addEventListener('keydown', (e) => {
     if (!screen || e.ctrlKey || e.altKey || e.metaKey) return;
     const dir = KEY_DIRS[e.code];
-    if (dir) {
+    const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+    if (digit && onTitleScreen()) {
+      e.preventDefault();
+      if (!e.repeat) { setStage(Number(digit[1]) - 1); sound(); }
+    } else if (dir) {
       e.preventDefault();
       move(dir);
     } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
@@ -261,7 +298,7 @@ export function createUI(root, handlers = {}) {
     return {
       dir: b(12) || ay < -0.5 ? 'up' : b(13) || ay > 0.5 ? 'down'
         : b(14) || ax < -0.5 ? 'left' : b(15) || ax > 0.5 ? 'right' : null,
-      a: b(0), b: b(1), start: b(9)
+      a: b(0), b: b(1), start: b(9), lb: b(4), rb: b(5)
     };
   }
 
@@ -274,6 +311,10 @@ export function createUI(root, handlers = {}) {
     if (p.dir && (p.dir !== prev.dir || now > padRepeat)) {
       padRepeat = now + (p.dir !== prev.dir ? 380 : 130);
       if (prev !== p) move(p.dir);
+    }
+    if (onTitleScreen() && ((p.lb && !prev.lb) || (p.rb && !prev.rb))) {
+      setStage((stage + (p.rb ? 1 : screens.STAGES.length - 1)) % screens.STAGES.length);
+      sound();
     }
     if (p.a && !prev.a) activate(current());
     else if (p.b && !prev.b) back();

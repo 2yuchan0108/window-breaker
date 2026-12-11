@@ -48,12 +48,12 @@ export function pause() {
   </section>`;
 }
 
-export function howto() {
+export function howto({ tab = 0 }) {
   const row = (keys, text) => `<dt>${keys.map((k) => `<kbd>${k}</kbd>`).join('')}</dt><dd>${text}</dd>`;
-  return `
-  <section class="panel wide">
-    <h2>조작법</h2>
-    <div class="howto">
+  const item = (icon, html) => `<li><i class="ico ${icon}"></i><span>${html}</span></li>`;
+  const tabButton = (i, name) =>
+    `<button type="button" tabindex="-1" class="tab ${i === tab ? 'on last' : ''}" data-nav data-action="tab" data-tab="${i}">${name}</button>`;
+  const basic = `
       <dl>
         ${row(['WASD', '방향키'], '이동')}
         ${row(['마우스'], '조준')}
@@ -65,12 +65,27 @@ export function howto() {
         <dt class="pad">게임패드</dt><dd class="pad">스틱 이동 · A 사격 · B 폭탄 · X 대시 · RB 정밀</dd>
       </dl>
       <ul>
-        <li><i class="ico reticle"></i><span><b>레티클</b>을 적에게 올리면 연두색이 되고, 그 적을 향해 쏩니다.</span></li>
-        <li><i class="ico marker"></i><span><b>착탄 마커</b>: 줄어드는 원이 겹치는 순간 탄이 닿습니다. 노란 눈금이 뜨면 비키세요.</span></li>
-        <li><i class="ico graze"></i><span>탄을 스치면(<b>그레이즈</b>) 점수와 오버드라이브가 찹니다.</span></li>
-        <li><i class="ico zone"></i><span>점선 <b>장판·레이저</b>는 안쪽이 다 차면 발사됩니다.</span></li>
+        ${item('reticle', '<b>레티클</b>을 적에게 올리면 연두색이 되고, 그 적을 향해 쏩니다.')}
+        ${item('marker', '<b>착탄 마커</b>: 줄어드는 원이 겹치는 순간 탄이 닿습니다. 노란 눈금이 뜨면 비키세요.')}
+        ${item('graze', '탄을 스치면(<b>그레이즈</b>) 점수와 오버드라이브가 찹니다.')}
+        ${item('zone', '점선 <b>장판·레이저</b>는 안쪽이 다 차면 발사됩니다.')}
+      </ul>`;
+  const terminal = `
+      <ul>
+        ${item('portal', '<b>포탈</b>이 다가오면 점선 원 안에 서서 들어갑니다. 잠긴 포탈은 <em>접근 거부</em> (피해 없음).')}
+        ${item('popup', '<b>You are an idiot</b> 창은 조준점을 <b>X</b>에 두고 <kbd>클릭</kbd> 3번이면 터집니다. 누를 때마다 달아납니다.')}
+        ${item('bomb', '<b>Danger</b> 창 속의 몹을 없애면 창이 <b>논리 폭탄</b>이 되어 돌진합니다. <kbd>Space</kbd> 대시로 피하세요. 화면 밖의 창은 가장자리 화살표로 표시됩니다.')}
       </ul>
-    </div>
+      <ul>
+        ${item('lock', '<b>랜섬웨어</b>는 체력 대신 <b>해독 포인트</b>를 시간 안에 모읍니다. 암호화 파일을 부수면 많이 오르고, 시간이 다 되면 <em>체력 -3</em>.')}
+        ${item('key', '<b>키 암호화</b>에 걸리면 대시나 폭탄이 몇 초 동안 잠깁니다. 왼쪽 아래에 남은 시간이 보입니다.')}
+        ${item('trojan', '<b>트로이 목마</b>는 아이템처럼 위장합니다. 아래 틈에서 붉은 눈이 깜빡이면 가짜입니다.')}
+      </ul>`;
+  return `
+  <section class="panel wide">
+    <h2>조작법</h2>
+    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '스테이지 4 · 터미널')}</div>
+    <div class="howto">${tab === 1 ? terminal : basic}</div>
     <div class="menu horizontal">${button('back', '돌아가기', 'data-default')}</div>
   </section>`;
 }
@@ -112,7 +127,7 @@ function rank(r) {
   return penalty <= 2 ? 'S' : penalty <= 8 ? 'A' : penalty <= 18 ? 'B' : 'C';
 }
 
-function results(r, clear) {
+function results(r, clear, stage = 0) {
   const s = r.stats ?? {};
   const sec = Math.floor(s.timeSec ?? 0);
   const acc = s.shotsFired > 0 ? Math.min(100, Math.round((100 * (s.hits ?? 0)) / s.shotsFired)) : 0;
@@ -121,12 +136,12 @@ function results(r, clear) {
   return `
   <section class="panel medium result ${clear ? 'clear' : 'over'}">
     <h2>${clear ? 'ALL CLEAR' : 'GAME OVER'}</h2>
-    <p class="subtitle">${clear ? '커널을 지켜냈다. 창은 무사하다.' : '프로세스가 응답을 멈췄습니다.'}</p>
+    <p class="subtitle">${clear ? '바이러스 구역을 정화했다. 남은 세 구역은 아직 잠겨 있다.' : '프로세스가 응답을 멈췄습니다.'}</p>
     <div class="score-line">
       ${clear ? `<span class="rank rank-${rank(r)}" title="피해와 폭탄 사용이 적을수록 높다">${rank(r)}</span>` : ''}
       <div>
         <span class="score">${num(r.score)}</span>
-        ${r.isNewRecord ? '<span class="record">최고 기록 경신!</span>' : `<span class="best">최고 ${num(r.hiScore)}</span>`}
+        ${r.isNewRecord ? '<span class="record">최고 기록 경신!</span>' : `<span class="best">${stage > 0 ? `연습 모드(STAGE ${stage + 1}) · 기록 안 함 · ` : ''}최고 ${num(r.hiScore)}</span>`}
       </div>
     </div>
     <dl class="stats">
@@ -145,5 +160,5 @@ function results(r, clear) {
   </section>`;
 }
 
-export const gameover = ({ result }) => results(result, false);
-export const clear = ({ result }) => results(result, true);
+export const gameover = ({ result, stage }) => results(result, false, stage);
+export const clear = ({ result, stage }) => results(result, true, stage);
