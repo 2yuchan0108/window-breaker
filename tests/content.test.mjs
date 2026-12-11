@@ -580,3 +580,123 @@ test('승리와 게임오버에서 창형 객체를 정리한다', () => {
     assert.equal(w.overlays.length, 0, end);
   }
 });
+
+// ── 스테이지 4 난이도 ──
+// 탄을 보지 않고 원을 그리며 정확히 조준하는 플레이어. 구간별 분당 피해와 화면 탄 수를 잰다.
+function circleRun(difficulty, seed, stage, { power = 0 } = {}) {
+  const w = createWorld({ difficulty, seed, content });
+  w.startStage = stage;
+  const seg = {};
+  const timeouts = [];
+  w.on('banner', (b) => { if (b.title === '시간 초과') timeouts.push('RANSOMWARE'); });
+  for (let i = 0; i < 60 * 900 && w.state === 'playing' && (i < 5 || w.stageIndex === stage); i++) {
+    const p = w.player;
+    p.hp = p.maxHp;
+    if (power && w.boss) p.power = power;
+    const a = (w.t / 4) * Math.PI * 2;
+    const to = openPortal(w) ?? { x: Math.cos(a) * 180, y: Math.sin(a) * 126 + 60 };
+    const t = w.boss && !w.boss.hidden ? w.boss : w.enemies.find((e) => !e.dead && !e.hidden);
+    const idiot = w.overlays.find((o) => o.kind === 'idiot' && o.state === 'open');
+    const boss = w.boss;
+    const before = w.stats.damageTaken;
+    w.update(DT, {
+      moveX: cl((to.x - p.x) / 40), moveY: cl((to.y - p.y) / 40), fire: true,
+      aim: t ? { x: t.x, y: t.y, z: Math.max(60, t.z), target: t } : null,
+      click: idiot && i % 45 === 0 ? closeButton(idiot) : null
+    });
+    if (boss && !boss.gauge && boss.data.state === 'fight' && boss.timeLeft < 0.05) timeouts.push(`${boss.name} P${boss.phase}`);
+    const s = (seg[w.boss?.name ?? '웨이브'] ??= { hits: 0, frames: 0, bullets: 0, max: 0 });
+    const n = w.bullets.filter((b) => b.z > 0).length;
+    s.hits += w.stats.damageTaken - before;
+    s.frames++;
+    s.bullets += n;
+    s.max = Math.max(s.max, n);
+  }
+  return { seg, timeouts };
+}
+
+function measure(difficulty, stage) {
+  const total = {};
+  for (const seed of [12345, 1, 2, 3]) {
+    for (const [key, s] of Object.entries(circleRun(difficulty, seed, stage).seg)) {
+      const a = (total[key] ??= { hits: 0, frames: 0, bullets: 0, max: 0 });
+      a.hits += s.hits;
+      a.frames += s.frames;
+      a.bullets += s.bullets;
+      a.max = Math.max(a.max, s.max);
+    }
+  }
+  const sum = (k) => Object.values(total).reduce((n, s) => n + s[k], 0);
+  return { seg: total, damage: sum('hits') / (sum('frames') / 3600) };
+}
+
+for (const [difficulty, floor, bullets, max] of [['normal', 7.5, [35, 60], 150], ['hard', 10.5, [45, 76], 220]]) {
+  test(`스테이지 4 는 스테이지 3 보다 어렵다: ${difficulty}`, () => {
+    const s3 = measure(difficulty, 2);
+    const s4 = measure(difficulty, 3);
+    assert.ok(s4.damage >= s3.damage, `분당 피해 S4 ${s4.damage.toFixed(1)} < S3 ${s3.damage.toFixed(1)}`);
+    for (const [key, s] of Object.entries(s4.seg)) {
+      const damage = s.hits / (s.frames / 3600);
+      const avg = s.bullets / s.frames;
+      assert.ok(damage >= floor, `${key} 분당 피해 ${damage.toFixed(1)}`);
+      assert.ok(avg >= bullets[0] && avg <= bullets[1], `${key} 평균 탄 ${avg.toFixed(0)}`);
+      assert.ok(s.max <= max, `${key} 최대 탄 ${s.max}`);
+    }
+  });
+}
+
+test('파워 3 으로도 스테이지 4 보스는 제한시간 안에 깨진다', () => {
+  for (const seed of [12345, 1, 2, 3]) {
+    assert.deepEqual(circleRun('normal', seed, 3, { power: 3 }).timeouts, [], `seed ${seed}`);
+  }
+});
+
+test('랜섬웨어: 본체만 겨눠도 시간 안에 채우고, 파일을 노리면 훨씬 빠르다', () => {
+  const fill = (seed, files) => {
+    const w = stage4World({ seed, boss: 0 });
+    let start = null;
+    while (w.t < 400) {
+      if (start === null && w.boss?.phaseName) {
+        start = w.t;
+        w.player.power = 3;
+      }
+      w.player.hp = w.player.maxHp;
+      const t = (files && w.enemies.find((e) => !e.dead && e.type === 'cryptfile' && e.z < 900)) || w.boss;
+      w.update(DT, {
+        ...steer(w, { x: Math.sin(w.t * 1.3) * 200, y: 100 + Math.cos(w.t * 0.9) * 90 }),
+        fire: true, aim: t && { x: t.x, y: t.y, z: t.z, target: t }
+      });
+      if (start !== null && ransomOf(w)?.state === 'paid') return w.t - start;
+    }
+    return Infinity;
+  };
+  const median = (files) => [1, 2, 3, 4, 5].map((s) => fill(s, files)).sort((a, b) => a - b)[2];
+  const body = median(false);
+  const hunting = median(true);
+  assert.ok(body <= 90, `본체만 ${body.toFixed(0)}초`);
+  assert.ok(hunting <= body * 0.85, `파일 ${hunting.toFixed(0)}초 / 본체 ${body.toFixed(0)}초`);
+});
+
+test('바이러스 구역에는 기존 몹도 섞여 나오고, 논리 폭탄의 대상이 함께 있다', () => {
+  const w = stage4World();
+  w.god = true;
+  const types = new Set();
+  const bombs = new Map(); // 폭탄 → 대상과 기존 몹이 함께 보인 적이 있는지
+  const legacy = ['drone', 'charger', 'turret', 'splitter', 'splitlet', 'sniper', 'mine', 'shield'];
+  while (w.state === 'playing' && w.t < 900) {
+    const live = w.enemies.filter((e) => !e.invulnerable && e.z > 100);
+    const bombed = new Set(w.overlays.filter((o) => o.kind === 'bomb').map((o) => o.targetType));
+    const target = openPortal(w) ?? live.find((e) => !e.isBoss && !bombed.has(e.type)) ?? w.boss ?? { x: 0, y: 80 };
+    w.update(DT, { ...steer(w, target), fire: true });
+    if (w.zone !== 'virus' || w.boss) continue;
+    for (const e of w.enemies) types.add(e.type);
+    for (const o of w.overlays) {
+      if (o.kind !== 'bomb') continue;
+      const together = w.enemies.some((e) => e.type === o.targetType) && w.enemies.some((e) => legacy.includes(e.type));
+      bombs.set(o.id, bombs.get(o.id) || together);
+    }
+  }
+  for (const type of [...legacy, 'virus', 'worm', 'trojan']) assert.ok(types.has(type), type);
+  assert.ok(bombs.size >= 4);
+  assert.ok([...bombs.values()].every(Boolean), '대상 몹 없이 뜬 폭탄');
+});
