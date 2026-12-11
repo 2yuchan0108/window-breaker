@@ -1,0 +1,252 @@
+// Electron 메인 프로세스: 프레임 없는 게임 창, 창 연출 루프(단 하나), 위성 창, SMOKE 테스트.
+'use strict';
+
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const { app, BrowserWindow, Menu, ipcMain, screen } = require('electron');
+const { parseCommand } = require('./commands.cjs');
+const { createMotion, pixelStep, BASE_W, BASE_H } = require('./windowMotion.cjs');
+const { createSatellites } = require('./satellites.cjs');
+
+const ROOT = path.join(__dirname, '..');
+const SMOKE = process.env.SMOKE === '1';
+
+// 출력을 받던 터미널/파이프가 먼저 닫혀도 오류 대화상자를 띄우지 않는다
+for (const stream of [process.stdout, process.stderr]) {
+  stream?.on('error', (error) => { if (error.code !== 'EPIPE') throw error; });
+}
+
+if (SMOKE) {
+  // 테스트가 실제 설정/최고 점수를 건드리지 않게 하고, 가려진 창도 계속 그리게 한다
+  app.setPath('userData', path.join(os.tmpdir(), 'window-breaker-smoke'));
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+}
+
+const now = () => performance.now() / 1000;
+const motion = createMotion();
+
+let win = null;
+let zoom = 1;
+let timer = null;
+let lastTick = 0;
+let applied = null; // 마지막으로 setBounds 한 값
+let dragging = false;
+
+const alive = () => win && !win.isDestroyed();
+
+// 화면이 작으면 전체를 축소한다. 창 크기가 4:3 이면서 물리 픽셀에 딱 맞는 배율만 고른다.
+function zoomFor({ workArea: wa, scaleFactor }) {
+  const unit = BASE_W / 4; // 960x720 = 240 * (4:3)
+  const step = pixelStep(scaleFactor);
+  const fit = Math.min(1, (wa.width - 4) / BASE_W, (wa.height - 4) / BASE_H);
+  return (Math.floor((fit * unit) / step) * step) / unit;
+}
+
+const homeDisplay = () =>
+  screen.getDisplayNearestPoint({ x: Math.round(motion.home.x), y: Math.round(motion.home.y) });
+
+const mainBounds = () => (dragging || !applied ? win.getBounds() : applied);
+
+const satellites = createSatellites({
+  getMain: () => win,
+  getMainBounds: mainBounds,
+  getZoom: () => zoom,
+  onWindow: (w, id) => SMOKE && logConsole(w.webContents, `sat:${id}`),
+  wake
+});
+
+function applyBounds(t) {
+  if (!alive() || dragging || win.isMinimized()) return;
+  const display = homeDisplay();
+  const b = motion.bounds(t, display.workArea, zoom, display.scaleFactor);
+  if (applied && b.x === applied.x && b.y === applied.y &&
+      b.width === applied.width && b.height === applied.height) return;
+  applied = b;
+  win.setBounds(b);
+}
+
+function tick() {
+  if (!alive()) return stopLoop();
+  const t = now();
+  const dt = Math.min(0.05, t - lastTick);
+  lastTick = t;
+  const animating = motion.active(t);
+  applyBounds(t);
+  const following = satellites.tick(dt);
+  if (!animating && !following) stopLoop();
+}
+
+function wake() {
+  if (timer || !alive()) return;
+  lastTick = now() - 1 / 60;
+  timer = setInterval(tick, 15);
+}
+
+function stopLoop() {
+  clearInterval(timer);
+  timer = null;
+}
+
+// 루프가 쉬는 동안 OS 단축키 등으로 창이 옮겨졌으면 그 위치를 기준으로 삼는다
+function adoptExternalMove() {
+  if (timer || dragging || !applied || win.isMinimized()) return;
+  const b = win.getBounds();
+  const dx = b.x + b.width / 2 - (applied.x + applied.width / 2);
+  const dy = b.y + b.height / 2 - (applied.y + applied.height / 2);
+  if (Math.abs(dx) > 3 || Math.abs(dy) > 3) rehome(b);
+}
+
+function setZoom(z) {
+  if (z === zoom || !alive()) return;
+  zoom = z;
+  win.webContents.setZoomFactor(zoom);
+  satellites.zoomChanged();
+}
+
+function rehome(b) {
+  motion.setHome(b.x + b.width / 2, b.y + b.height / 2, now());
+  setZoom(zoomFor(screen.getDisplayMatching(b)));
+  applied = null;
+  applyBounds(now());
+}
+
+function handleCommand(raw) {
+  const cmd = parseCommand(raw);
+  if (!cmd || !alive()) return;
+  switch (cmd.action) {
+    case 'satellite': satellites.open(cmd); break;
+    case 'satelliteState': satellites.setState(cmd); return;
+    case 'closeSatellite': satellites.close(cmd.id, cmd.shatter); return;
+    case 'closeAllSatellites': satellites.closeAll(); return;
+    default:
+      adoptExternalMove();
+      motion.apply(cmd, now());
+  }
+  wake();
+}
+
+function logConsole(contents, label) {
+  contents.on('console-message', (event) => {
+    if (event.level === 'error' || event.level === 'warning') {
+      console.log(`[${label}:${event.level}] ${event.message} (${event.sourceId}:${event.lineNumber})`);
+    }
+  });
+  contents.on('preload-error', (_e, file, error) => console.log(`[${label}:preload-error] ${file} ${error}`));
+  contents.on('render-process-gone', (_e, details) => console.log(`[${label}:gone] ${details.reason}`));
+  contents.on('did-fail-load', (_e, code, desc) => console.log(`[${label}:load-failed] ${code} ${desc}`));
+}
+
+async function capture(w, file) {
+  try {
+    const image = await w.webContents.capturePage();
+    fs.writeFileSync(file, image.toPNG());
+    return true;
+  } catch (error) {
+    console.log(`[smoke] capture failed ${path.basename(file)}: ${error.message}`);
+    return false;
+  }
+}
+
+function runSmoke() {
+  const dir = path.join(ROOT, '.smoke');
+  fs.mkdirSync(dir, { recursive: true });
+  const times = (process.env.SMOKE_SHOTS || '3')
+    .split(',').map((s) => s.trim()).filter((s) => s !== '' && Number.isFinite(Number(s)) && Number(s) >= 0)
+    .sort((a, b) => a - b);
+  if (!times.length) times.push('3');
+  setTimeout(() => app.exit(1), (Number(times.at(-1)) + 30) * 1000); // 멈춤 대비
+
+  win.webContents.once('did-finish-load', async () => {
+    const start = Date.now();
+    for (const t of times) {
+      await new Promise((r) => setTimeout(r, Math.max(0, Number(t) * 1000 - (Date.now() - start))));
+      if (!alive()) return;
+      await capture(win, path.join(dir, `shot-${t}.png`));
+      for (const e of satellites.entries()) {
+        const safe = e.id.replace(/[^\w.-]/g, '_');
+        await capture(e.win, path.join(dir, `sat-${t}-${safe}.png`));
+      }
+      const b = win.getBounds();
+      console.log(`[smoke] t=${t} bounds=${b.x},${b.y},${b.width}x${b.height} zoom=${zoom} satellites=${satellites.entries().length}`);
+    }
+    app.quit();
+  });
+}
+
+function createMainWindow() {
+  const display = screen.getPrimaryDisplay();
+  const { workArea: wa, scaleFactor } = display;
+  zoom = zoomFor(display);
+  motion.setHome(wa.x + wa.width / 2, wa.y + wa.height / 2, now());
+  const initial = motion.bounds(now(), wa, zoom, scaleFactor);
+
+  win = new BrowserWindow({
+    ...initial,
+    useContentSize: true,
+    frame: false,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
+    backgroundColor: '#05060f',
+    title: 'WINDOW BREAKER',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: !SMOKE,
+      autoplayPolicy: 'no-user-gesture-required',
+      zoomFactor: zoom
+    }
+  });
+  applied = initial;
+  win.setBounds(initial);
+
+  const contents = win.webContents;
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  contents.on('will-navigate', (event) => event.preventDefault());
+  contents.on('did-finish-load', () => {
+    contents.setZoomFactor(zoom);
+    contents.setVisualZoomLevelLimits(1, 1).catch(() => {});
+  });
+
+  win.once('ready-to-show', () => win.show());
+  win.on('will-move', () => { dragging = true; });
+  win.on('move', () => { if (dragging) wake(); }); // 위성 창이 따라오게
+  win.on('moved', () => {
+    dragging = false;
+    rehome(win.getBounds());
+    wake();
+  });
+  win.on('blur', () => contents.send('wb:blur'));
+  win.on('restore', () => { applied = null; applyBounds(now()); wake(); });
+  win.on('close', () => satellites.destroyAll());
+  win.on('closed', () => {
+    stopLoop();
+    win = null;
+    app.quit();
+  });
+
+  const query = SMOKE ? (process.env.SMOKE_QUERY || '').replace(/^\?/, '') : '';
+  if (SMOKE) {
+    logConsole(contents, 'renderer');
+    runSmoke();
+  }
+  win.loadFile(path.join(ROOT, 'index.html'), query ? { search: query } : undefined);
+}
+
+const fromMain = (event) => alive() && event.sender === win.webContents;
+ipcMain.on('wb:window', (event, cmd) => { if (fromMain(event)) handleCommand(cmd); });
+ipcMain.on('wb:quit', (event) => { if (fromMain(event)) win.close(); });
+ipcMain.on('wb:minimize', (event) => { if (fromMain(event)) win.minimize(); });
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null); // 확대/새로고침 단축키가 게임 키와 부딪히지 않게
+  createMainWindow();
+  screen.on('display-metrics-changed', () => { if (alive()) rehome(mainBounds()); });
+  screen.on('display-removed', () => { if (alive()) rehome(win.getBounds()); });
+});
+
+app.on('window-all-closed', () => app.quit());
