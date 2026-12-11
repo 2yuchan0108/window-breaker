@@ -24,17 +24,20 @@ const Z_SPAN = VIEW.Z_FAR * 1.1 - Z_MIN;
 // 깊이 버킷: 2000발도 정렬/할당 없이 먼 것부터 그린다
 function createLayers() {
   const make = () => Array.from({ length: BUCKETS }, () => []);
-  const layers = { enemy: make(), shot: make(), item: make(), bullet: make() };
+  // front: 탄막의 구멍을 막고 선 방화벽은 같은 깊이의 탄보다 앞에 그린다
+  const layers = { enemy: make(), shot: make(), item: make(), bullet: make(), front: make() };
   const index = (z) => clamp(Math.floor(((z - Z_MIN) / Z_SPAN) * BUCKETS), 0, BUCKETS - 1) | 0;
   const split = index(0); // 이 버킷 이하는 플레이어보다 앞(카메라 쪽)
 
   function fill(name, list) {
     const buckets = layers[name];
     for (const b of buckets) b.length = 0;
+    if (name === 'enemy') for (const b of layers.front) b.length = 0;
     if (!list) return;
     for (const o of list) {
       if (!o || o.dead) continue;
-      buckets[index(o.z || 0)].push(o);
+      if (o.type === 'firewall') layers.front[index((o.z || 0) - 40)].push(o);
+      else buckets[index(o.z || 0)].push(o);
     }
   }
   return { layers, fill, split };
@@ -113,7 +116,7 @@ export function createRenderer(canvas) {
   }
 
   function drawDepth(world, from, to, t) {
-    const { enemy, shot, item, bullet } = depth.layers;
+    const { enemy, shot, item, bullet, front } = depth.layers;
     const player = world.player;
     const slim = (world.bullets?.length ?? 0) > SLIM_AT;
     for (let i = from; i >= to; i--) {
@@ -121,6 +124,7 @@ export function createRenderer(canvas) {
       for (const s of shot[i]) drawShot(ctx, s, view);
       for (const it of item[i]) drawItem(ctx, it, view, t);
       for (const b of bullet[i]) drawBullet(ctx, b, view, base, t, W, H, slim);
+      for (const e of front[i]) drawEnemy(ctx, e, view, player, t);
     }
   }
 

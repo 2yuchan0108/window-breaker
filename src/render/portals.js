@@ -12,13 +12,13 @@ export function createPortalView() {
     denied = null;
   }
 
-  // 'locked' 효과음이 오면 기체에서 가장 가까운 잠긴 포탈이 거부 반응을 보인다
+  // 'locked' 효과음이 오면 기체에서 가장 가까운 닫힌(잠김/완료) 포탈이 거부 반응을 보인다
   function deny(world) {
     const p = world.player;
     let best = null;
     let d = Infinity;
     for (const o of world.portals ?? []) {
-      if (!o.locked) continue;
+      if (!o.locked && !o.cleared) continue;
       const k = Math.hypot(o.x - p.x, o.y - p.y);
       if (k < d) {
         d = k;
@@ -199,9 +199,10 @@ export function createPortalView() {
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-      ctx.strokeText('접근 거부', 0, R * 0.55);
-      ctx.fillStyle = '#ff6a88';
-      ctx.fillText('접근 거부', 0, R * 0.55);
+      const word = o.cleared ? '정화 완료' : '접근 거부';
+      ctx.strokeText(word, 0, R * 0.55);
+      ctx.fillStyle = o.cleared ? '#8dffbb' : '#ff6a88';
+      ctx.fillText(word, 0, R * 0.55);
     }
     ctx.restore();
   }

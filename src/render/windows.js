@@ -302,6 +302,20 @@ export function createWindowLayer() {
     }
   }
 
+  function dock(ctx, world, view, o, W, paintVideo) {
+    const scale = W < 720 ? 0.48 : 0.6;
+    const x = 12;
+    const y = 134;
+    const q = project(world.player.x, world.player.y, 0, view);
+    const under = q.x < x + o.w * scale + 30 && q.y > y - 30 && q.y < y + o.h * scale + 30;
+    ctx.save();
+    ctx.globalAlpha = under ? 0.35 : 0.94;
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    paintVideo(o);
+    ctx.restore();
+  }
+
   function draw(ctx, world, view, W, H, t) {
     const list = world.overlays;
     if (!list?.length) return;
@@ -323,6 +337,11 @@ export function createWindowLayer() {
       const x = cx - o.w / 2;
       const y = cy - o.h / 2;
       const visible = x < W && x + o.w > 0 && y < H && y + o.h > 0;
+      // 영상 창은 게임 창 위쪽 바깥에 놓인다: 화면 안 왼쪽에 작게 붙여 보여 준다
+      if (o.kind === 'video' && y + o.h / 2 < 0) {
+        dock(ctx, world, view, o, W, paint.video);
+        continue;
+      }
       if (o.kind === 'bomb' && o.state === 'charge') trail(ctx, o, cx, cy, W, H, t);
       if (visible) {
         ctx.save();
