@@ -456,6 +456,25 @@ export const pressure = (opt) => (w, e) => pressureLoop(w, () => muzzle(e), opt)
 const muzzle = (e) => ({ x: e.x, y: e.y, z: Math.max(e.z, 750) }); // 돌진 중에도 코앞에서 쏘지 않는다
 export const hunter = (types, opt) => (w, e) => huntLoop(w, () => muzzle(e), types, opt);
 
+// 최종 스테이지의 추적 층. 간격에 난이도별 heat 를 곱하고, 예고 장판(strike/rail) 층을 따로 얹는다.
+export const heated = (w, every) => every * (w.diff.heat ?? 1);
+export const fierce = (types, { every = 1, delay } = {}) => (w, e) =>
+  huntLoop(w, () => muzzle(e), types, { every: heated(w, every), delay });
+export const ZONERS = ['strike', 'rail'];
+
+// 배경 고리: 플레이어를 둘러싸되 틈이 돌아간다. 탄 수는 적고 계속 자리를 옮기게 만든다.
+export function* haloLoop(w, source, { every = 1.6, R = 140, n = 12, delay = 1.5, color = '#ffd166' } = {}) {
+  yield delay;
+  let gap = w.rng.range(0, TAU);
+  for (let i = 0; ; i++) {
+    while (!huntClear(w, 'snipe')) yield 0.25;
+    ring(w, source(), { cx: w.player.x, cy: w.player.y, R: R + (i % 2) * 60, n: amount(w, n), gapAt: gap, gapW: 1.1, T: 2.6, color, r: 11 });
+    gap += 1.1;
+    yield pace(w, every);
+  }
+}
+export const halo = (opt) => (w, e) => haloLoop(w, () => muzzle(e), opt);
+
 // ── 장판 / 레이저 (플레이어 평면). 선 레이저의 발사음은 엔진이 낸다. ──
 const warnTime = (w, warn) => warn / Math.sqrt(w.diff.bulletSpeed);
 

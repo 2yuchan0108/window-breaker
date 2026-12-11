@@ -63,7 +63,7 @@ function* campaign(world, start, flow) {
 // 엔진은 첫 update 때 director 를 만든다(그때 world.startStage 가 설정돼 있다).
 export function createDirector(world, { startStage = 0 } = {}) {
   let script = null;
-  const flow = { hunt: null, press: null };
+  const flow = { hunt: null, press: null, zone: null };
   // 게임이 끝나면(패배 포함) 창을 반드시 원상복구한다.
   world.on('state', () => {
     clearOverlays(world);
@@ -82,6 +82,7 @@ export function createDirector(world, { startStage = 0 } = {}) {
       script.update(dt);
       flow.hunt?.update(dt);
       flow.press?.update(dt);
+      flow.zone?.update(dt);
     }
   };
 }

@@ -16,12 +16,12 @@ export function* wave(w, list, timeout = 9) {
   yield 0.8;
 }
 
-const row = (type, n, fy, delay = 0.25, opt = {}) =>
+export const row = (type, n, fy, delay = 0.25, opt = {}) =>
   Array.from({ length: n }, (_, i) => [type, n === 1 ? 0 : -0.7 + (1.4 * i) / (n - 1), fy, opt, i ? delay : 0]);
 
 // ── 탄막 구간(적 없이 피하기). 웨이브 추적 공격이 함께 날아온다. ──
 // 틈 벽은 한 번에 한 장만
-function* gates(w, count, color) {
+export function* gates(w, count, color) {
   let gx = safeX(w);
   let gy = safeY(w);
   for (let i = 0; i < count; i++) {
@@ -34,7 +34,7 @@ function* gates(w, count, color) {
 }
 
 // 플레이어를 둘러싸는 고리: 틈 방향이 돌아간다
-function* tunnelRings(w, count, color) {
+export function* tunnelRings(w, count, color) {
   let gap = w.rng.range(0, TAU);
   for (let i = 0; i < count; i++) {
     ring(w, farFrom(), { cx: w.player.x, cy: w.player.y, R: 85 + (i % 2) * 70, n: amount(w, 12 + (i % 2) * 6), gapAt: gap, T: 2.6, color });
@@ -52,7 +52,7 @@ function* checker(w, count, color) {
   yield 2.0;
 }
 
-function* blooms(w, count, color) {
+export function* blooms(w, count, color) {
   for (let i = 0; i < count; i++) {
     flower(w, farFrom(), { cx: w.player.x, cy: w.player.y, R: 170, petals: 6, n: amount(w, 24), rot: i * 0.5, color });
     yield pace(w, 1.1);
@@ -60,7 +60,7 @@ function* blooms(w, count, color) {
   yield 2.0;
 }
 
-function* scanLines(w, count) {
+export function* scanLines(w, count) {
   for (let i = 0; i < count; i++) {
     const k = w.rng.range(-0.5, 0.5);
     if (i % 2) vBeam(w, k * w.bounds.halfW, { width: 80 });

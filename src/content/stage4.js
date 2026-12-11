@@ -2,10 +2,10 @@
 import { VIEW, clamp } from '../core/shared.js';
 import { createScript } from './script.js';
 import { calmWindow, sweep } from './boss.js';
-import { wave } from './stages.js';
+import { wave, row, gates, tunnelRings, scanLines } from './stages.js';
 import { clearOverlays, spawnIdiot, spawnBomb } from './overlays.js';
 import { spawnWorm } from './virus.js';
-import { huntLoop, pressureLoop } from './patterns.js';
+import { huntLoop, pressureLoop, heated, ZONERS } from './patterns.js';
 
 export const STAGE4_BOSSES = ['ransomware', 'wormqueen', 'zeroday'];
 const PORTAL_SPEED = 300;
@@ -90,60 +90,68 @@ function* settle(w, timeout = 6) {
 
 const virusRow = (n, fy) =>
   Array.from({ length: n }, (_, i) => ['virus', n === 1 ? 0 : -0.7 + (1.4 * i) / (n - 1), fy, {}, i ? 0.3 : 0]);
-
-function* wormWave(w, list, timeout = 10) {
-  const spawned = list.flatMap((o) => spawnWorm(w, o));
-  let t = 0;
-  yield (dt) => (t += dt) >= timeout || spawned.every((e) => e.dead);
-  yield 0.6;
-}
-
 const trojans = (...spots) => spots.map(([fx, fy], i) => ['trojan', fx, fy, {}, i ? 0.8 : 0]);
+
+// 편성 + 웜. 웜은 편성과 함께 들어온다.
+function* mixed(w, list, worms = [], timeout = 10) {
+  for (const o of worms) spawnWorm(w, o);
+  yield* wave(w, list, timeout);
+}
 
 // 터미널 초반: 몹이 조금씩
 function* terminalWaves(w) {
-  yield* wave(w, virusRow(2, -0.3), 7);
-  yield* wormWave(w, [{ length: 4, fy: 0 }], 8);
+  yield* mixed(w, [...virusRow(2, -0.3), ...row('drone', 2, 0.3)], [], 7);
+  yield* mixed(w, [['turret', 0, -0.35], ...virusRow(2, 0.3)], [{ length: 4, fy: 0 }], 9);
   w.spawnItem('power', 0, 40, 900);
-  yield* wave(w, virusRow(3, 0.2), 8);
+  yield* mixed(w, [...virusRow(3, 0.2), ['charger', -0.6, -0.4], ['charger', 0.6, -0.4, { wait: 1.6 }]], [], 8);
 }
 
-// 각 보스 앞의 웨이브
+// 각 보스 앞의 웨이브. 바이러스 몹과 기존 몹이 섞여 나오고 뒤로 갈수록 까다로워진다.
+// 논리 폭탄이 떠 있는 동안에는 대상 몹이 함께 나온다: 그 몹은 피해서 나머지만 골라 쏜다.
 const ZONE_WAVES = [
-  // 랜섬웨어 전: 몹 소개 + idiot 창
+  // 랜섬웨어 전: 소개 + idiot 창
   function* (w) {
-    yield* wave(w, virusRow(3, -0.3), 8);
-    yield* wave(w, trojans([-0.5, -0.2], [0.5, 0.2], [0, -0.4]), 9);
+    yield* mixed(w, [...virusRow(3, -0.3), ...row('drone', 3, 0.35, 0.4)], [], 8);
+    yield* mixed(w, [...trojans([-0.5, -0.2], [0.5, 0.2]), ['turret', 0, -0.35], ['charger', 0, 0.4, { wait: 1.8 }]], [], 10);
     spawnIdiot(w);
-    yield* wormWave(w, [{ fy: -0.35, dir: 1 }, { fy: 0.35, dir: -1 }], 11);
+    yield* mixed(w, [['mine', -0.5, -0.3], ['mine', 0.5, -0.3], ['mine', 0, 0.4, {}, 1.2]],
+      [{ fy: -0.35, dir: 1 }, { fy: 0.35, dir: -1 }], 10);
+    yield* tunnelRings(w, 5, '#7dff5a');
     w.spawnItem('power', 0, 40, 900);
     spawnIdiot(w);
-    yield* wave(w, [...virusRow(4, -0.2), ['trojan', 0, 0.3, {}, 1.5]], 10);
+    yield* mixed(w, [['splitter', 0, -0.1], ...virusRow(3, -0.45), ['trojan', 0, 0.3, {}, 1.5], ['sniper', 0.8, -0.6]], [], 11);
   },
   // 웜 퀸 전: 논리 폭탄
   function* (w) {
     spawnBomb(w, 'virus');
-    yield 1.2;
-    // 바이러스는 건드리지 말고 트로이 목마만 골라 쏜다
-    yield* wave(w, [...virusRow(2, -0.4), ...trojans([0, 0.1], [-0.6, 0.3])], 9);
-    yield* wave(w, virusRow(3, 0.1), 8);
+    yield 0.8;
+    // 바이러스는 두고 드론과 포탑만 골라 쏜다
+    yield* mixed(w, [...virusRow(2, -0.1), ['turret', -0.6, -0.35], ...row('drone', 3, 0.4, 0.4), ['sniper', 0.8, -0.6, {}, 1]], [], 10);
+    yield* mixed(w, [['shield', 0, 0], ...trojans([-0.6, 0.3], [0.6, -0.2]), ...row('charger', 3, -0.5, 0.8, { wait: 1.2 })], [], 10);
+    w.spawnItem('bomb', 0, 40, 900);
     spawnIdiot(w);
     spawnBomb(w, 'worm');
-    spawnWorm(w, { fy: 0.3, dir: -1 });
-    yield 0.8;
-    yield* wave(w, virusRow(4, -0.35), 10);
-    w.spawnItem('bomb', 0, 40, 900);
+    yield 0.6;
+    // 웜 사이로 분열체와 저격수를 쏜다
+    yield* mixed(w, [['splitter', -0.4, -0.2], ['sniper', -0.8, -0.6], ['sniper', 0.8, -0.6, {}, 1], ...virusRow(2, 0.45)],
+      [{ fy: 0.1, dir: -1 }], 11);
+    yield* gates(w, 3, '#9bf6a0');
+    yield* mixed(w, [['turret', -0.55, -0.2], ['turret', 0.55, -0.2], ...virusRow(3, 0.35)], [{ fy: -0.4, dir: 1 }], 11);
   },
-  // 제로데이 전: 섞어서
+  // 제로데이 전: 전부 섞어서
   function* (w) {
     spawnIdiot(w);
     spawnBomb(w, 'trojan');
-    yield* wave(w, [...trojans([-0.4, 0], [0.4, 0]), ...virusRow(3, -0.45)], 10);
+    yield* mixed(w, [...trojans([-0.35, 0], [0.35, 0.1]), ['shield', 0, -0.3], ['sniper', -0.8, -0.6], ...virusRow(3, 0.45), ['trojan', 0, 0.4, {}, 3]], [], 10);
     spawnBomb(w, 'virus');
-    yield* wormWave(w, [{ fy: 0, dir: 1 }, { fy: -0.4, dir: -1 }], 11);
+    yield* mixed(w, [...virusRow(3, 0.1), ['turret', -0.65, -0.35], ['splitter', 0.5, -0.2], ...row('mine', 3, 0.55, 0.4)],
+      [{ fy: -0.4, dir: -1 }], 11);
+    yield* scanLines(w, 3);
     w.spawnItem('power', 0, 40, 900);
     spawnIdiot(w);
-    yield* wave(w, [...virusRow(3, 0.3), ['trojan', 0, -0.3, {}, 1]], 10);
+    spawnBomb(w, 'worm');
+    yield* mixed(w, [['shield', -0.45, 0], ['turret', 0.55, -0.3], ['sniper', 0, -0.75, {}, 1], ['trojan', 0, 0.3, {}, 1],
+      ...row('charger', 3, 0.6, 0.7, { wait: 1.6 })], [{ fy: 0, dir: 1 }, { fy: -0.5, dir: -1 }], 13);
   }
 ];
 
@@ -169,10 +177,11 @@ function* bossFight(w, index) {
 export function* stage4(w, flow, source) {
   const skip = Number.isInteger(w.startBoss) ? clamp(w.startBoss, 0, STAGE4_BOSSES.length - 1) : null;
   const layers = () => {
-    flow.hunt = createScript(huntLoop(w, source, ['snipe', 'cage', 'strike', 'cut'], { every: 1.6, delay: 4 }));
-    flow.press = createScript(pressureLoop(w, source, { cycle: 2.4, delay: 3, color: '#9bf6a0' }));
+    flow.hunt = createScript(huntLoop(w, source, ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.65), delay: 1.5 }));
+    flow.zone = createScript(huntLoop(w, source, ZONERS, { every: heated(w, 1.3), delay: 2.5 }));
+    flow.press = createScript(pressureLoop(w, source, { cycle: 0.8, delay: 1, color: '#9bf6a0' }));
   };
-  const quiet = () => { flow.hunt = flow.press = null; };
+  const quiet = () => { flow.hunt = flow.press = flow.zone = null; };
 
   if (skip === null) {
     setZone(w, 'terminal', '터미널', 'terminal');
@@ -181,7 +190,9 @@ export function* stage4(w, flow, source) {
     w.emit('flash', { color: '#7dff5a', duration: 0.4 });
     w.spawnItem('life', 0, 100, 700);
     yield 2.5;
+    layers();
     yield* terminalWaves(w);
+    quiet();
     yield* settle(w, 5);
     sweep(w, true);
     yield* choosePortal(w);
