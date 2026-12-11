@@ -3,6 +3,14 @@ import { TAU, clamp, project } from '../core/shared.js';
 import { rgba, mix } from './util.js';
 import { drawGlow } from './sprites.js';
 
+// 사각 장판: x,y 중심, w,h 크기
+function rectOf(h, view) {
+  const p = project(h.x ?? 0, h.y ?? 0, 0, view);
+  const w = (h.w ?? 100) * p.s;
+  const hh = (h.h ?? 100) * p.s;
+  return { x: p.x - w / 2, y: p.y - hh / 2, w, h: hh };
+}
+
 export function drawHazardWarn(ctx, h, view, t) {
   if (h.firing) return;
   const color = h.color ?? '#ff3b5c';
@@ -11,7 +19,17 @@ export function drawHazardWarn(ctx, h, view, t) {
   ctx.save();
   ctx.setLineDash([12, 9]);
   ctx.lineDashOffset = -t * 40;
-  if (h.shape === 'line') {
+  if (h.shape === 'rect') {
+    const { x, y, w, h: hh } = rectOf(h, view);
+    ctx.fillStyle = rgba(color, 0.08);
+    ctx.fillRect(x, y, w, hh);
+    // 가운데에서 차오르는 칸 = 발동까지 남은 시간
+    ctx.fillStyle = rgba(color, 0.12 + k * 0.1);
+    ctx.fillRect(x + (w * (1 - k)) / 2, y + (hh * (1 - k)) / 2, w * k, hh * k);
+    ctx.strokeStyle = rgba(color, a);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 2, y + 2, Math.max(0, w - 4), Math.max(0, hh - 4));
+  } else if (h.shape === 'line') {
     const p = project(h.x1, h.y1, 0, view);
     const q = project(h.x2, h.y2, 0, view);
     const width = h.width ?? 30;
@@ -61,7 +79,33 @@ export function drawHazardFire(ctx, h, view, t) {
   const grow = Math.min(1, u * 8 + 0.6);
   const fade = u > 0.75 ? (1 - u) / 0.25 : 1;
   ctx.save();
-  if (h.shape === 'line') {
+  if (h.shape === 'rect') {
+    // 삭제: 넓은 면이므로 번쩍이지 않게 어둡게 덮고 테두리만 밝게
+    const { x, y, w, h: hh } = rectOf(h, view);
+    ctx.fillStyle = rgba(mix(color, '#05030a', 0.45), 0.72 * fade);
+    ctx.fillRect(x, y, w, hh);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, hh);
+    ctx.clip();
+    // 아래로 쓸려 나가는 데이터 조각
+    ctx.fillStyle = rgba(mix(color, '#ffffff', 0.5), 0.45 * fade);
+    for (let i = 0; i < 14; i++) {
+      const px = x + (((i * 53) % 97) / 97) * w;
+      const py = y + ((((i * 31) % 89) / 89 + u * (0.6 + (i % 3) * 0.2)) % 1) * hh;
+      ctx.fillRect(px, py, 8 + (i % 3) * 6, 3);
+    }
+    ctx.restore();
+    ctx.strokeStyle = rgba(color, 0.95 * fade);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 1.5, y + 1.5, Math.max(0, w - 3), Math.max(0, hh - 3));
+    ctx.strokeStyle = rgba('#ffffff', 0.6 * fade);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y); ctx.lineTo(x + w, y + hh);
+    ctx.moveTo(x + w, y); ctx.lineTo(x, y + hh);
+    ctx.stroke();
+  } else if (h.shape === 'line') {
     const p = project(h.x1, h.y1, 0, view);
     const q = project(h.x2, h.y2, 0, view);
     const width = (h.width ?? 30) * grow * (0.35 + fade * 0.65);

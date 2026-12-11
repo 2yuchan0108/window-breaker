@@ -377,28 +377,46 @@ export function createHud() {
     ctx.globalAlpha = 1;
   }
 
-  function draw(ctx, world, view, W, H, dt, t) {
+  // DROP TABLE 이 지운 HUD: 빈 점선 칸만 남는다
+  function nulled(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = 'rgba(180,170,230,0.4)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    label(ctx, 'NULL', x + w / 2, y + h / 2 + 4, 'rgba(180,170,230,0.6)', 'center');
+    ctx.restore();
+  }
+
+  function draw(ctx, world, view, W, H, dt, t, area = largestPiece(world.split, W, H)) {
     const p = world.player;
     if (!p) return;
     const compact = W < 720;
     const q = project(p.x, p.y, 0, view);
 
     ctx.globalAlpha = fadeFor('tl', dt, q.x, q.y, 12, TOP, compact ? 164 : 208, 46);
-    drawScore(ctx, world, compact);
+    const gone = world.hudHidden ?? {};
+    if (gone.score) nulled(ctx, 12, TOP, compact ? 164 : 208, 46);
+    else drawScore(ctx, world, compact);
     ctx.globalAlpha = fadeFor('tr', dt, q.x, q.y, W - 180, TOP, 168, 46);
     drawStageInfo(ctx, world, W, compact);
     ctx.globalAlpha = 1;
     const ransom = ransomOf(world);
     const gauge = boss?.gauge === true || (!boss && !!ransom && !!world.overlaysInCanvas);
-    drawCombo(ctx, world, W, gauge ? TOP + 140 : boss ? TOP + 118 : TOP + 70);
-    const area = largestPiece(world.split, W, H);
+    if (!gone.score) drawCombo(ctx, world, W, gauge ? TOP + 140 : boss ? TOP + 118 : TOP + 70);
+    // 위쪽 띠가 지워졌으면 보스 바도 그만큼 내린다
+    ctx.save();
+    ctx.translate(0, Math.max(0, (area.y ?? 0) - TOP - 44));
     if (gauge) drawRansom(ctx, ransom, area, t);
     else drawBoss(ctx, area);
+    ctx.restore();
 
     ctx.globalAlpha = fadeFor('bl', dt, q.x, q.y, 12, H - 70, 180, 58);
-    const lw = drawVitals(ctx, world, H, compact);
+    const lw = gone.vitals ? 176 : drawVitals(ctx, world, H, compact);
+    if (gone.vitals) nulled(ctx, 12, H - 70, lw, 58);
     ctx.globalAlpha = fadeFor('br', dt, q.x, q.y, W - (compact ? 172 : 220), H - 70, compact ? 160 : 208, 58);
-    const rw = drawPower(ctx, world, W, H, compact, t);
+    const rw = gone.power ? (compact ? 160 : 208) : drawPower(ctx, world, W, H, compact, t);
+    if (gone.power) nulled(ctx, W - 12 - rw, H - 70, rw, 58);
     ctx.globalAlpha = 1;
     drawLocks(ctx, p, H);
 

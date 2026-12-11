@@ -620,3 +620,12 @@ body.split.playing::after { display: none; }
 
 /* 플레이 중에는 레티클이 커서 역할 */
 body.playing #game, body.playing #ui { cursor: none; }
+
+/* 데이터베이스 */
+.ico.query { border-radius: 2px; border: 1px solid #5b9dff; background: linear-gradient(#5b9dff, #5b9dff) center / 100% 1px no-repeat, linear-gradient(90deg, transparent 8px, #5b9dff 8px 9px, transparent 9px), linear-gradient(135deg, rgba(255, 80, 100, 0.8) 45%, transparent 45%); }
+.ico.dupe { border-radius: 2px; width: 13px; height: 14px; margin-right: 5px; background: #5bc8ff; box-shadow: 5px 3px 0 #2a6a90; }
+.ico.indexed { border: 2px dashed #ffb347; }
+.ico.nul { border: 2px dashed #b9b4d8; opacity: 0.7; }
+.ico.syringe { border-radius: 2px; height: 7px; margin-top: 7px; background: linear-gradient(90deg, #fff 3px, #a8ff3a 3px 13px, #fff 13px); }
+.ico.deadlock { border: 3px double #ff6a9a; }
+.ico.drop { border-radius: 2px; background: conic-gradient(#ff5a4a 0 25%, transparent 0 50%, #ff5a4a 0 75%, transparent 0); border: 1px solid #ff5a4a; }

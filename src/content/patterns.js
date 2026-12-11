@@ -414,7 +414,7 @@ export function huntClear(w, type = 'cage') {
   const hazard = HAZARD_HUNTS.has(type);
   const arrive = w.t + (hazard ? 1.35 : type === 'snipe' ? flightTime(w, 1.7) : flightTime(w, HOMING_TIME) + w.diff.lockTime);
   // 추적 장판은 다른 장판이 없을 때만 (겹치면 갇힌다)
-  if (hazard && w.hazards.length > 0) return false;
+  if (hazard && (w.hazards.length > 0 || w.query || w.queryPending)) return false;
   if ((walls.get(w) ?? []).some((t) => Math.abs(t - arrive - 0.3) < 0.9)) return false;
   return !w.hazards.some((h) => (h.width > 90 || h.r > 90) && Math.abs(w.t + h.warn - h.age - arrive - 0.3) < 0.8);
 }
@@ -493,6 +493,8 @@ export const halo = (opt) => (w, e) => haloLoop(w, () => muzzle(e), opt);
 const warnTime = (w, warn) => warn / Math.sqrt(w.diff.bulletSpeed);
 
 function hazard(w, o) {
+  // 쿼리가 떠 있는(곧 뜨는) 동안에는 안전한 칸을 가리지 않도록 다른 장판을 만들지 않는다
+  if (w.query || w.queryPending) return null;
   let fired = false;
   w.emit('sfx', { name: 'warn' });
   return w.spawnHazard({

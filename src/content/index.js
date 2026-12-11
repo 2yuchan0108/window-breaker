@@ -15,6 +15,10 @@ import { HARDWARE_ENEMIES } from './hardware.js';
 import { cpu, cpucore } from './bosses/cpu.js';
 import { gpu } from './bosses/gpu.js';
 import { power } from './bosses/power.js';
+import { DATABASE_ENEMIES } from './database.js';
+import { deadlock, deadtwin } from './bosses/deadlock.js';
+import { backup, backupdisk } from './bosses/backup.js';
+import { drop } from './bosses/drop.js';
 
 export { DIFFICULTIES } from './difficulty.js';
 export { createDirector } from './director.js';
@@ -23,5 +27,6 @@ export const ENEMY_TYPES = {
   ...BASIC_ENEMIES, gatekeeper, compressor, root,
   ...VIRUS_ENEMIES, cryptfile, wormbody, egg, decoy, ransomware, wormqueen, zeroday,
   ...NETWORK_ENEMIES, bot, multitask, youtube, ddos,
-  ...HARDWARE_ENEMIES, cpucore, cpu, gpu, power
+  ...HARDWARE_ENEMIES, cpucore, cpu, gpu, power,
+  ...DATABASE_ENEMIES, deadtwin, backupdisk, deadlock, backup, drop
 };

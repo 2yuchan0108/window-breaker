@@ -1,9 +1,10 @@
-// 스테이지 4 의 웨이브: 터미널, 구역 1 「바이러스」, 2 「네트워크」, 3 「하드웨어」. 구역마다 보스 앞에 하나씩.
+// 스테이지 4 의 웨이브: 터미널, 구역 1 「바이러스」, 2 「네트워크」, 3 「하드웨어」, 4 「데이터베이스」. 구역마다 보스 앞에 하나씩.
 // 논리 폭탄이 떠 있는 동안에는 대상 몹이 함께 나온다: 그 몹은 피해서 나머지만 골라 쏜다.
 import { VIEW } from '../core/shared.js';
 import { wave, row, gates, tunnelRings, checker, scanLines, blooms } from './stages.js';
 import { spawnIdiot, spawnBomb } from './overlays.js';
 import { spawnWorm } from './virus.js';
+import { queryRound } from './query.js';
 import { spawnPackets, firewalls, spawnFiber, flock } from './network.js';
 
 const virusRow = (n, fy) =>
@@ -271,5 +272,81 @@ export const HARDWARE_WAVES = [
     yield* wave(w, [fanAt(-0.75, 0), ['shield', 0, -0.1], ['turret', 0.6, -0.35], ...usbs(3, 0.5)], 11);
     yield* wave(w, [...batteries([-0.5, -0.3], [0.5, 0.3]), ['sniper', -0.8, -0.6], ['sniper', 0.8, -0.6, {}, 1],
       ...row('charger', 3, 0.6, 0.7, { wait: 1.6 }), ...usbs(2, -0.45)], 13);
+  }
+];
+
+// ── 데이터베이스 ── 쿼리를 읽고, 중복은 둘 다, NULL 은 조준으로 찾고, 주사기는 쏘아 떨어뜨린다.
+const dupes = (fy, fx = -0.45, delay = 0) => ['dupe', fx, fy, {}, delay];
+
+function* queries(w, count, level) {
+  for (let i = 0; i < count; i++) {
+    yield* queryRound(w, level);
+    yield 0.7;
+  }
+}
+
+// 몹이 떠 있는 채로 쿼리가 온다
+function* queriesWith(w, list, count, level) {
+  for (const [type, fx, fy] of list) w.spawnEnemy(type, { x: 0, y: 0, z: VIEW.Z_FAR, fx, fy });
+  yield 1.0;
+  yield* queries(w, count, level);
+}
+
+export const DATABASE_WAVES = [
+  // 데드락 전: 접속 → 쿼리 입문 → NULL
+  function* (w) {
+    yield* theme(w, '테이블 접속', '똑같은 둘은 함께 없애라');
+    yield* wave(w, [dupes(-0.3), ...row('drone', 3, 0.35, 0.4)], 9);
+    yield* wave(w, [['turret', 0, -0.35], dupes(0.2, -0.6)], 10);
+
+    yield* theme(w, '쿼리 입문', '문장을 읽고 안전한 칸으로');
+    yield* queries(w, 3, 1);
+    supply(w, 'life', 'power');
+
+    yield* theme(w, 'NULL 참조', '조준을 대면 드러난다');
+    yield* wave(w, [['nullobj', -0.55, -0.3], ['nullobj', 0.55, -0.3, {}, 0.6], ...row('drone', 3, 0.3, 0.4)], 11);
+    yield* gates(w, 3, '#c77dff');
+    yield* wave(w, [dupes(-0.4), dupes(0.35, -0.65, 1), ['nullobj', 0, -0.1]], 11);
+    yield* wave(w, [['splitter', 0, -0.2], dupes(0.3), ['charger', 0, 0.5, { wait: 1.5 }]], 11);
+    yield* queriesWith(w, [['drone', -0.6, -0.5], ['drone', 0.6, -0.5]], 2, 1);
+  },
+  // 백업 서버 전: 색인 → 인젝션 → 조건 쿼리
+  function* (w) {
+    yield* theme(w, '색인 작업', '지나온 자리가 한꺼번에 터진다');
+    yield* wave(w, [['index', 0, -0.4], ...row('drone', 4, 0.3, 0.4)], 11);
+    yield* wave(w, [['index', -0.6, -0.2], dupes(0.2, -0.5), ['turret', 0.6, -0.35]], 11);
+
+    yield* theme(w, 'SQL 인젝션', '주사기는 쏘아 떨어뜨려라');
+    yield* wave(w, [['injector', -0.6, -0.35], ['injector', 0.6, -0.35, {}, 1], ...row('mine', 3, 0.45, 0.5)], 11);
+    supply(w, 'life', 'bomb', 'power');
+    yield* tunnelRings(w, 4, '#c77dff');
+
+    yield* theme(w, '조건 검색', 'AND 와 NOT 을 읽어라');
+    yield* queries(w, 3, 2);
+    yield* wave(w, [['injector', 0, -0.5], ['nullobj', -0.55, 0.2], ['nullobj', 0.55, 0.2], ['shield', 0, 0]], 11);
+    yield* wave(w, [dupes(-0.35), ['index', 0, -0.1, {}, 1], ['sniper', 0.8, -0.6], ...row('charger', 2, 0.5, 0.8, { wait: 1.4 })], 11);
+    yield* gates(w, 3, '#c77dff');
+    yield* wave(w, [['index', 0.55, -0.35], ['injector', -0.55, -0.35], dupes(0.3, -0.35), ...row('drone', 3, 0.5, 0.4)], 11);
+  },
+  // DROP TABLE 전: 무결성 붕괴 → 트랜잭션 → 마지막 질의
+  function* (w) {
+    yield* theme(w, '무결성 붕괴', '깨진 데이터가 몰려온다');
+    yield* wave(w, [dupes(-0.4), dupes(0.3, -0.7, 0.8), ['index', 0, -0.1], ['sniper', 0.8, -0.6]], 11);
+    yield* wave(w, [['injector', -0.65, -0.3], ['turret', 0.55, -0.2], ['nullobj', 0, 0.3], ...row('drone', 3, -0.5, 0.4)], 11);
+    yield* blooms(w, 2, '#c77dff');
+    supply(w, 'life', 'power');
+
+    yield* theme(w, '트랜잭션', '몹 사이에서도 문장을 읽어라');
+    yield* queriesWith(w, [['nullobj', -0.7, -0.4], ['nullobj', 0.7, -0.4]], 2, 2);
+    yield* queries(w, 2, 3);
+    yield* tunnelRings(w, 4, '#c77dff');
+    yield* wave(w, [['index', -0.55, -0.35], ['index', 0.55, -0.35, {}, 1.2], ['splitter', 0, 0.2]], 11);
+    supply(w, 'life', 'bomb');
+
+    yield* theme(w, '마지막 질의', '테이블이 통째로 흔들린다');
+    yield* wave(w, [['injector', 0, -0.5], dupes(0.1, -0.6), ['shield', 0, -0.1], ['turret', 0.65, -0.35]], 11);
+    yield* wave(w, [['injector', -0.6, -0.4], ['injector', 0.6, -0.4, {}, 1], ['nullobj', 0, 0.35], ['index', 0, -0.2],
+      ...row('charger', 3, 0.6, 0.7, { wait: 1.6 })], 12);
+    yield* wave(w, [dupes(-0.4), ['turret', 0, -0.2], ['sniper', -0.8, -0.6]], 10);
   }
 ];

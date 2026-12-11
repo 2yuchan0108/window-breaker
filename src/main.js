@@ -4,6 +4,7 @@ import { createWorld } from './core/world.js';
 import { createInput } from './core/input.js';
 import { aimFromScreen } from './core/aim.js';
 import { splitLayout, stageToLogical } from './core/splitLayout.js';
+import { erasedLayout } from './core/erased.js';
 import * as content from './content/index.js';
 import { createRenderer } from './render/renderer.js';
 import { createUI } from './ui/ui.js';
@@ -57,9 +58,24 @@ function stageSize() {
   };
 }
 
+let erasedShown = false;
+
+// DROP TABLE 이 지운 영역: 창 모양에서 실제로 도려낸다
+function updateErased() {
+  const holes = world.erased;
+  if (holes.length && !world.overlaysInCanvas) {
+    windowFx.setSplit?.(erasedLayout(holes, logical.w, logical.h));
+    erasedShown = true;
+  } else if (erasedShown) {
+    windowFx.setSplit?.(null);
+    erasedShown = false;
+  }
+}
+
 function updateSplit(dt) {
   if (!world?.split) {
     if (layout) endSplit();
+    updateErased();
     return;
   }
   splitAge += dt;
@@ -103,6 +119,7 @@ function untilt(sampled, tilt) {
 function clearViews() {
   windowFx.syncOverlays?.([]);
   endSplit();
+  erasedShown = false;
 }
 function loadHi() {
   try {
