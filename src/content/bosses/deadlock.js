@@ -8,8 +8,8 @@ import { queryLoop } from '../query.js';
 
 const COLOR = '#ff6bcb';
 const TWIN = '#6be3ff';
-export const LOCK_LIMIT = 0.18; // 한쪽만 이만큼(최대 체력 비율) 때리면 잠긴다
-export const LOCK_HEAL = 0.4;   // 잠긴 쪽을 때리면 피해의 이 비율만큼 회복
+export const LOCK_LIMIT = 0.28; // 한쪽만 이만큼(최대 체력 비율) 때리면 잠긴다
+export const LOCK_HEAL = 0.3; // 잠긴 쪽을 때리면 피해의 이 비율만큼 회복
 const SATS = [
   { id: 'deadlock-a', side: 'left', title: 'LOCK A' },
   { id: 'deadlock-b', side: 'right', title: 'LOCK B' }
@@ -108,10 +108,10 @@ const base = createBoss({
   r: 78,
   score: 45000,
   phases: [
-    { name: '상호 배제 「MUTEX」', hint: '번갈아 때려라', hp: 390, time: 65, scripts: [crosslock, ...layers()], enter: lockUp },
-    { name: '점유 대기 「HOLD & WAIT」', hint: '먼저 터진 쪽으로 빠져라', hp: 430, time: 65, scripts: [standoff, cycle, ...layers()], enter: lockUp },
+    { name: '상호 배제 「MUTEX」', hint: '번갈아 때려라', hp: 330, time: 62, scripts: [crosslock, ...layers()], enter: lockUp },
+    { name: '점유 대기 「HOLD & WAIT」', hint: '먼저 터진 쪽으로 빠져라', hp: 360, time: 62, scripts: [standoff, cycle, ...layers()], enter: lockUp },
     {
-      name: '순환 대기 「CIRCULAR WAIT」', hint: '문장을 읽고 안전한 칸으로', hp: 460, time: 75,
+      name: '순환 대기 「CIRCULAR WAIT」', hint: '문장을 읽고 안전한 칸으로', hp: 390, time: 70,
       scripts: [(w) => queryLoop(w, 2, { delay: 3, every: 5 }), crosslock, cycle, ...layers()], enter: lockUp
     }
   ]

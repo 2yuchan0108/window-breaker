@@ -1679,7 +1679,7 @@ test('데드락: 한쪽만 때리면 회복하고, 번갈아 때리면 깎인다
     return before - boss.hp;
   };
   assert.ok(hit(boss) > 0 && hit(twin) > 0 && hit(boss) > 0);
-  for (let i = 0; i < 8; i++) hit(boss);
+  for (let i = 0; i < 12; i++) hit(boss);
   assert.ok(boss.data.locked);
   assert.ok(hit(boss) < 0, '회복');
   assert.ok(hit(twin) > 0, '반대쪽은 통한다');
