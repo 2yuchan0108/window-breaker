@@ -41,8 +41,9 @@ export function createParticles() {
     burst('smoke', Math.round(3 + k), x, y, z, color, 50 + k * 20, 0.7, size * 0.8);
   }
 
-  function emit({ kind, x = 0, y = 0, z = 0, color, size } = {}) {
+  function emit({ kind, x = 0, y = 0, z = 0, color, size, life } = {}) {
     switch (kind) {
+      case 'gap': still('gap', x, y, z, '#a8ff6a', life ?? 2.5, size ?? 90); break;
       case 'explosion': explosion(x, y, z, color ?? '#ff9a4a', size ?? 28); break;
       case 'spark': burst('spark', 4, x, y, z, color ?? '#aef6ff', 190, 0.26, 2.2); break;
       case 'graze':
@@ -150,6 +151,21 @@ export function createParticles() {
         ctx.strokeStyle = rgba(p.color, 0.8 * (1 - k));
         ctx.lineWidth = Math.max(1, 4 * (1 - k) * q.s);
         ctx.beginPath(); ctx.arc(q.x, q.y, p.size * q.s * ease, 0, TAU); ctx.stroke();
+      } else if (p.type === 'gap') {
+        // 벽의 통과 지점: 서서히 나타나 도착할 때까지 유지되는 점선 원
+        const alpha = Math.min(1, p.age / 0.2, (p.life - p.age) / 0.25);
+        const r = p.size * q.s * 0.8;
+        ctx.strokeStyle = rgba(p.color, 0.9 * alpha);
+        ctx.lineWidth = 4;
+        ctx.setLineDash([14, 10]);
+        ctx.lineDashOffset = -p.age * 40;
+        ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(q.x - 10, q.y); ctx.lineTo(q.x + 10, q.y);
+        ctx.moveTo(q.x, q.y - 10); ctx.lineTo(q.x, q.y + 10);
+        ctx.stroke();
       } else if (p.type === 'wave') {
         const r = p.size * ease;
         ctx.strokeStyle = rgba(p.color, 0.6 * (1 - k));

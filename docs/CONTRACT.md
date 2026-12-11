@@ -40,7 +40,7 @@ world 필드/메서드:
 ## 이벤트 (world.emit)
 - `'sfx'` `{name}`: shoot, hit, explode, bigExplode, graze, playerHit, bomb, dash, item, power, warn, laser, bossIntro, bossPhase, bossDie, overdrive, gameover, clear, select, window, shatter
 - `'music'` `{track}`: 'title'|'stage1'|'stage2'|'stage3'|'boss'|'finalBoss'|'none'
-- `'fx'` `{kind, x,y,z, color?, size?}`: explosion, spark, graze, muzzle, playerHit, bombWave, dash, pickup, bossDeath, clearBullet
+- `'fx'` `{kind, x,y,z, color?, size?}`: explosion, spark, graze, muzzle, playerHit, bombWave, dash, pickup, bossDeath, clearBullet, gap(벽의 통과 지점, size=반경, life=초)
 - `'shake'` `{power(px), duration}` : 캔버스 흔들림 / `'hitstop'` `{duration}` / `'flash'` `{color, duration}`
 - `'banner'` `{title, subtitle, duration, style:'stage'|'warning'|'spell'}`
 - `'state'` `{state}` : 'gameover'|'clear' 전환 시 1회

@@ -79,6 +79,8 @@ export function wall(w, { gapX = 0, gapY = 0, gapR = 95, spacing = 52, T = 2.8, 
   const r = Math.min(26, Math.max(20, step * 0.42));
   const nx = Math.ceil((halfW * 2) / step);
   const ny = Math.ceil((halfH * 2) / step);
+  // 틈은 다른 탄이나 보스에 가려지기 쉬우므로 통과 지점을 도착할 때까지 표시한다
+  w.emit('fx', { kind: 'gap', x: gapX, y: gapY, z: 0, size: hole, life: flightTime(w, T) });
   for (let i = 0; i <= nx; i++) {
     for (let j = 0; j <= ny; j++) {
       const x = -halfW + (i / nx) * halfW * 2;
