@@ -196,6 +196,53 @@ export const SFX = {
       }
     }
   },
+  split: {
+    gap: 0.3,
+    play(s, o, t) {
+      // 날이 긋고 지나간 뒤 쩍 갈라진다
+      s.noise(o, t, { dur: 0.16, gain: 0.26, attack: 0.1, type: 'bandpass', f0: 1200, f1: 7000, q: 3 });
+      s.noise(o, t + 0.15, { dur: 0.45, gain: 0.4, f0: 5000, f1: 160 });
+      s.tone(o, t + 0.15, { type: 'sine', f0: 150, f1: 36, dur: 0.5, gain: 0.45 });
+      s.tone(o, t + 0.15, { type: 'sawtooth', f0: 2100, f1: 300, dur: 0.22, gain: 0.1, filter: { f0: 4000 } });
+    }
+  },
+  rewind: {
+    gap: 0.5,
+    play(s, o, t) {
+      // 점점 높아지는 테이프 되감기
+      for (let i = 0; i < 11; i++) {
+        const f = 260 + i * 120;
+        s.tone(o, t + i * 0.07, { type: 'sawtooth', f0: f * 1.6, f1: f, dur: 0.065, gain: 0.09, filter: { f0: 3000 } });
+      }
+      s.noise(o, t, { dur: 0.85, gain: 0.13, attack: 0.6, type: 'bandpass', f0: 600, f1: 5200, q: 3 });
+    }
+  },
+  buffer: {
+    gap: 0.5,
+    play(s, o, t) {
+      // 가라앉았다가 같은 음에서 맴돈다
+      s.tone(o, t, { type: 'triangle', f0: 620, f1: 150, dur: 0.28, gain: 0.2 });
+      notes(s, o, t + 0.3, [[69, 0, 0.09], [69, 0.2, 0.09], [69, 0.4, 0.09]], { type: 'sine', gain: 0.13 });
+    }
+  },
+  subscribe: {
+    gap: 0.25,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.02, gain: 0.25, type: 'highpass', f0: 3000 });
+      notes(s, o, t + 0.02, [[79, 0, 0.08], [84, 0.07, 0.08], [91, 0.14, 0.35]], { type: 'triangle', gain: 0.15 });
+      notes(s, o, t + 0.16, [[96, 0, 0.4]], { type: 'sine', gain: 0.06 });
+    }
+  },
+  lag: {
+    gap: 0.4,
+    play(s, o, t) {
+      // 끊기며 늘어지는 소리
+      for (let i = 0; i < 5; i++) {
+        s.tone(o, t + i * i * 0.022, { type: 'square', f0: 330 - i * 45, dur: 0.05 + i * 0.012, gain: 0.11, filter: { f0: 1800 - i * 250 } });
+      }
+      s.tone(o, t, { type: 'sine', f0: 200, f1: 45, dur: 0.6, gain: 0.2 });
+    }
+  },
   shatter: {
     gap: 0.1,
     play(s, o, t) {
