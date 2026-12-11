@@ -55,7 +55,7 @@ export function title({ hiScores = {}, difficulty, stage = 0, checkpoint }) {
     <h1 class="logo" aria-label="WINDOW BREAKER"><span data-text="WINDOW">WINDOW</span><span data-text="BREAKER">BREAKER</span></h1>
     <p class="tagline">당신의 바탕화면 창이 전장이 된다</p>
     ${save ? `${continueButton(save, '▶ 이어하기')}
-    <p class="save-note">새로 시작하면 중간 저장이 덮어써집니다</p>` : ''}
+    <p class="save-note">새 게임에서 다음 저장 지점에 닿으면 덮어써집니다</p>` : ''}
     <p class="caption">${save ? '새 게임 · ' : ''}스테이지 선택</p>
     <div class="stages" data-row>${stages}</div>
     <p class="stage-note ${stage > 0 ? 'practice' : ''}">${stageNote(stage)}</p>
