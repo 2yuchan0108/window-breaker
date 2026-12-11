@@ -1,4 +1,4 @@
-// 창 분열 중 조각 사이(바탕화면이 보이는 곳)를 덮는 거의 투명한 창.
+// 창 분열 중 조각 사이(바탕화면이 보이는 곳)를 덮는 투명한 창.
 //
 // 마우스 잠금 중에도 숨은 OS 커서는 게임 창(stage) 영역 안을 돌아다닌다. 조각 사이에서 누르면
 // 클릭이 뒤의 다른 앱으로 가서 게임이 일시정지되고 그 앱이 눌린다. 이 창이 클릭을 대신 받아
@@ -7,8 +7,8 @@
 
 const { BrowserWindow } = require('electron');
 
-const OPACITY = 0.01; // 0 이면 클릭이 통과해 버린다
-const BLANK = 'data:text/html,<body style="margin:0;cursor:none;background:%23000"></body>';
+// 불투명도를 낮추는 방식(setOpacity)은 Windows 11 에서 흰 판으로 칠해졌다. 완전 투명 창을 쓴다.
+const BLANK = 'data:text/html,<body style="margin:0;cursor:none;background:transparent"></body>';
 
 function createGapGuard({ getMain }) {
   let win = null;
@@ -42,11 +42,12 @@ function createGapGuard({ getMain }) {
       focusable: false,
       skipTaskbar: true,
       show: false,
-      backgroundColor: '#000000',
+      transparent: true,
+      roundedCorners: false,
+      backgroundColor: '#00000000',
       title: 'WINDOW BREAKER',
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
     });
-    win.setOpacity(OPACITY);
     win.setMenu(null);
     win.webContents.on('input-event', (_event, input) => forward(input));
     win.on('closed', () => { win = null; });

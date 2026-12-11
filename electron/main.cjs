@@ -281,11 +281,14 @@ function createMainWindow() {
     ...initial,
     useContentSize: true,
     frame: false,
+    thickFrame: false,
+    // 불투명 창을 setShape 로 도려내면 Windows 11 이 그 자리를 흰색으로 칠한다. 투명 창이어야 바탕화면이 비친다.
+    transparent: true,
     resizable: false,
     maximizable: false,
     fullscreenable: false,
     show: false,
-    backgroundColor: '#05060f',
+    backgroundColor: '#00000000',
     title: 'WINDOW BREAKER',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
