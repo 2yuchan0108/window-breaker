@@ -409,6 +409,8 @@ export function noteWall(w, arrival) {
 
 // 벽이나 넓은 장판과 동시에 도착하면 피할 수 없게 되므로 그런 때는 쏘지 않는다.
 export function huntClear(w, type = 'cage') {
+  // 트위터가 돌격하는 동안에는 조준해서 쏘아 막는 데 집중할 수 있게 다른 추적을 쉰다.
+  if (w.enemies?.some((e) => e.type === 'bird' && !e.dead && e.data.state === 'charge')) return false;
   const hazard = HAZARD_HUNTS.has(type);
   const arrive = w.t + (hazard ? 1.35 : type === 'snipe' ? flightTime(w, 1.7) : flightTime(w, HOMING_TIME) + w.diff.lockTime);
   // 추적 장판은 다른 장판이 없을 때만 (겹치면 갇힌다)

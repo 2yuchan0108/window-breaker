@@ -1,5 +1,5 @@
-// 스테이지 4 「네트워크」 구역의 몹: 스팸, 방화벽, 패킷.
-import { VIEW, clamp } from '../core/shared.js';
+// 스테이지 4 「네트워크」 구역의 몹: 스팸, 방화벽, 패킷, 광섬유, 트위터.
+import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
 import { setup, hover } from './enemies.js';
 import { spawnAd, closeAds } from './overlays.js';
 import { pace, aimed, farFrom, shot, safeX, safeY, flightTime, noteWall } from './patterns.js';
@@ -127,4 +127,168 @@ export function* firewalls(w, count) {
   }
 }
 
-export const NETWORK_ENEMIES = { spam, firewall, packet };
+// ── 광섬유: 창의 아래나 위에서 들어와 지그재그로 가로지른다. 거의 플레이어 평면에 있다. ──
+export const FIBER_Z = 120;
+export const FIBER_WARN = 1.0;
+const FIBER_SPEED = 430;
+const FIBER_SCALE = VIEW.FOCAL / (VIEW.FOCAL + FIBER_Z);
+
+const fiber = {
+  hp: 16, r: 32, score: 300, sprite: 'fiber', color: '#00ffc8',
+  dropTable: { score: 0.5, power: 0.1 },
+  init(e, w, o) {
+    e.hp = e.maxHp = Math.round(e.maxHp * w.diff.enemyHp);
+    e.contactDamage = 0; // 닿는 판정은 아래에서 직접 한다
+    e.invulnerable = true;
+    e.data = { path: o.path, warn: FIBER_WARN, dir: o.dir, next: 1 };
+    Object.assign(e, { x: o.path[0].x, y: o.path[0].y, z: FIBER_Z });
+  },
+  update(e, dt, w) {
+    const d = e.data;
+    if (w.state !== 'playing') return;
+    if (d.warn > 0) {
+      d.warn -= dt;
+      if (d.warn <= 0) {
+        d.warn = 0;
+        e.invulnerable = false;
+        w.emit('sfx', { name: 'dash' });
+      }
+      return;
+    }
+    let step = FIBER_SPEED * Math.sqrt(w.diff.bulletSpeed) * dt;
+    while (step > 0) {
+      const to = d.path[d.next];
+      if (!to) { e.dead = true; return; }
+      const dist = Math.hypot(to.x - e.x, to.y - e.y);
+      if (dist > step) {
+        e.x += ((to.x - e.x) / dist) * step;
+        e.y += ((to.y - e.y) / dist) * step;
+        break;
+      }
+      e.x = to.x;
+      e.y = to.y;
+      step -= dist;
+      d.next++;
+      // 꺾일 때마다 한 발
+      if (d.next % 2 === 0 && Math.abs(e.y) < w.bounds.halfH) {
+        aimed(w, { x: e.x, y: e.y, z: 700 }, { n: 1, T: 1.8, kind: 'needle', color: '#00ffc8', r: 11 });
+      }
+    }
+    // 화면에 보이는 위치끼리 비교해 판정한다(원근 때문에 월드 좌표와 어긋난다)
+    const p = w.player;
+    const camX = p.x * VIEW.CAM_FOLLOW;
+    const camY = p.y * VIEW.CAM_FOLLOW;
+    const dx = (e.x - camX) * FIBER_SCALE - (p.x - camX);
+    const dy = (e.y - camY) * FIBER_SCALE - (p.y - camY);
+    if (Math.hypot(dx, dy) < e.r * FIBER_SCALE * 0.8 + p.hitR) w.damagePlayer(1, 'fiber');
+  }
+};
+
+// dir 'up' = 아래에서 들어와 위로. rect(월드 이동 영역)를 주면 그 안에서만 지그재그.
+export function spawnFiber(w, { dir = 'up', offset = 0, rect = null } = {}) {
+  const p = w.player;
+  const { halfW, halfH } = w.bounds;
+  const area = rect ?? { x0: -halfW, x1: halfW, y0: -halfH, y1: halfH };
+  const amp = Math.min(105, (area.x1 - area.x0) * 0.3);
+  const cx = clamp(p.x + offset, area.x0 + amp, Math.max(area.x0 + amp, area.x1 - amp));
+  // 한 마디의 한가운데(x = cx)가 지금 플레이어 높이를 지나도록 꺾는 점을 놓는다
+  const STEP = 125;
+  const up = dir === 'up' ? -1 : 1;
+  const mid = clamp(p.y, area.y0, area.y1);
+  const before = Math.ceil(((up < 0 ? area.y1 + 70 - mid : mid - (area.y0 - 70))) / STEP - 0.5);
+  const after = Math.ceil(((up < 0 ? mid - (area.y0 - 70) : area.y1 + 70 - mid)) / STEP - 0.5);
+  const side = w.rng.sign();
+  const camX = p.x * VIEW.CAM_FOLLOW;
+  const camY = p.y * VIEW.CAM_FOLLOW;
+  // 보이는 자리가 (x, y) 가 되도록 z=FIBER_Z 의 좌표로 바꾼다
+  const path = Array.from({ length: before + after + 2 }, (_, i) => {
+    const x = cx + (i % 2 ? amp : -amp) * side;
+    const y = mid + up * (i - before - 0.5) * STEP;
+    return { x: (x - camX) / FIBER_SCALE + camX, y: (y - camY) / FIBER_SCALE + camY };
+  });
+  w.emit('sfx', { name: 'warn' });
+  return w.spawnEnemy('fiber', { x: path[0].x, y: path[0].y, z: FIBER_Z, path, dir });
+}
+
+// ── 트위터: 군집을 이루다가 한 마리씩 돌격한다. 따돌릴 수 없고, 조준해서 쏘아 없애야 한다. ──
+// 정면(내 사선)으로 오면 겨누지 않아도 맞으므로, 옆구리로 돌아 들어와 마지막에 덮친다.
+export const FLOCK_WAIT = 2.2;
+export const CHARGE_TIME = 1.35;
+const POUNCE = 0.1;
+const HOLD_Z = 120;
+const FLANK = 200;
+
+const bird = {
+  hp: 1, r: 28, score: 90, sprite: 'bird', color: '#4fc3f7',
+  dropTable: { score: 0.15 },
+  init(e, w, o) {
+    e.contactDamage = 0;
+    e.data = {
+      state: 'flock', t: 0, at: o.at, ct: 0, pounce: 0, hx: o.hx, hy: o.hy, hz: o.hz,
+      side: Math.sign(o.hx) || 1, drop: o.drop ?? -50, phase: w.rng.range(0, TAU)
+    };
+    Object.assign(e, { x: o.hx, y: o.hy, z: VIEW.Z_FAR });
+  },
+  update(e, dt, w) {
+    const d = e.data;
+    if (w.state !== 'playing') return;
+    d.t += dt;
+    if (d.state === 'flock') {
+      const a = d.t * 2.2 + d.phase;
+      e.x = d.hx + Math.sin(a) * 28;
+      e.y = d.hy + Math.cos(a * 1.3) * 20;
+      e.z = lerp(VIEW.Z_FAR, d.hz, Math.min(1, d.t / 1.0));
+      if (d.t >= d.at) {
+        Object.assign(d, { state: 'charge', fx: e.x, fy: e.y, fz: e.z });
+        e.color = '#ff5c7a';
+        w.emit('sfx', { name: 'dash' });
+      }
+      return;
+    }
+    const p = w.player;
+    // 옆구리 자리. 화면 밖이 되면 반대쪽으로.
+    if (Math.abs(p.x + d.side * FLANK) > w.bounds.halfW) d.side = -Math.sign(p.x || 1);
+    const gx = p.x + d.side * FLANK;
+    const gy = clamp(p.y + d.drop, -w.bounds.halfH, w.bounds.halfH);
+    d.ct += dt;
+    // 무적인 동안에는 코앞(z=120)에서 기다렸다가 덮친다
+    if (d.ct >= CHARGE_TIME && p.invuln <= 0) d.pounce += dt;
+    else d.pounce = 0;
+    const u = Math.min(1, d.ct / CHARGE_TIME);
+    const v = d.pounce / POUNCE;
+    e.x = lerp(lerp(d.fx, gx, u), p.x, Math.min(1, v));
+    e.y = lerp(lerp(d.fy, gy, u), p.y, Math.min(1, v));
+    e.z = lerp(lerp(d.fz, HOLD_Z, u), 0, Math.min(1, v));
+    if (v >= 1) {
+      e.dead = true;
+      w.damagePlayer(1, 'bird');
+      w.emit('fx', { kind: 'spark', x: e.x, y: e.y, z: 0, color: '#ff5c7a' });
+    }
+  }
+};
+
+// 군집 하나. 돌격 순서는 한쪽에서 다른 쪽으로 훑어 조준을 이어 갈 수 있게 한다.
+export function spawnFlock(w, { share = 1 } = {}) {
+  const n = Math.max(4, Math.round(w.diff.flock * share));
+  const { halfW, halfH } = w.bounds;
+  const dir = w.rng.sign();
+  w.emit('banner', { title: '트위터 군집', subtitle: '돌격은 피할 수 없다. 하나씩 쏘아 떨어뜨려라', duration: FLOCK_WAIT, style: 'warning' });
+  w.emit('sfx', { name: 'warn' });
+  return Array.from({ length: n }, (_, i) => w.spawnEnemy('bird', {
+    x: 0, y: 0, z: VIEW.Z_FAR,
+    hx: dir * ((i / (n - 1)) * 1.5 - 0.75) * halfW,
+    hy: (-0.5 + (i % 3) * 0.22) * halfH,
+    hz: 620 + (i % 2) * 90,
+    drop: [-110, -30, 50][i % 3],
+    at: FLOCK_WAIT + i * w.diff.flockGap
+  }));
+}
+
+// 군집이 모두 사라질 때까지 기다린다.
+export function* flock(w, opt) {
+  const birds = spawnFlock(w, opt);
+  yield () => birds.every((e) => e.dead);
+  yield 0.8;
+}
+
+export const NETWORK_ENEMIES = { spam, firewall, packet, fiber, bird };
