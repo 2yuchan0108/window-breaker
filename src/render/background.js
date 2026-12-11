@@ -1,0 +1,217 @@
+// 원근 배경: 하늘 그라데이션, 별, 터널/격자. 스테이지마다 색과 구조가 다르다.
+import { VIEW, TAU, clamp, project, createRng } from '../core/shared.js';
+import { mix, rgba, polyPath, FONT_MONO } from './util.js';
+import { drawGlow } from './sprites.js';
+
+export const THEMES = [
+  { name: '부팅 섹터', top: '#030b1c', mid: '#06203a', line: '#2fd6e6', accent: '#4b8bff', star: '#bfefff', core: '#1c7fb8' },
+  { name: '메모리 협곡', top: '#12071f', mid: '#2a0f33', line: '#ffa44a', accent: '#a86bff', star: '#ffe3c2', core: '#a8541f' },
+  { name: '커널 코어', top: '#150308', mid: '#330915', line: '#ff4668', accent: '#ff9a3d', star: '#ffd0d8', core: '#a3163a' }
+];
+
+const STAR_COUNT = 230;
+const DEPTH = VIEW.Z_FAR * 1.5;
+
+export function createBackground() {
+  const rng = createRng(77);
+  const stars = Array.from({ length: STAR_COUNT }, () => ({
+    x: rng.range(-1700, 1700), y: rng.range(-1300, 1300), z: rng.range(0, DEPTH), b: rng.range(0.35, 1)
+  }));
+  const blocks = Array.from({ length: 34 }, (_, i) => ({
+    side: i % 2 ? 1 : -1, z: (i / 34) * DEPTH, h: rng.range(0.25, 1), w: rng.range(60, 170), off: rng.range(0, 110),
+    label: '0x' + rng.int(4096, 65535).toString(16).toUpperCase()
+  }));
+  let scroll = 0;
+  let time = 0;
+  let stage = 0;
+  let from = THEMES[0];
+  let to = THEMES[0];
+  let blend = 1;
+  let pal = THEMES[0];
+
+  function setStage(i) {
+    const s = clamp(i | 0, 0, THEMES.length - 1);
+    if (s === stage) return;
+    from = pal;
+    to = THEMES[s];
+    stage = s;
+    blend = 0;
+  }
+
+  function update(dt, speed) {
+    time += dt;
+    scroll += dt * 380 * speed;
+    if (blend < 1) {
+      blend = Math.min(1, blend + dt / 2);
+      pal = {};
+      for (const k of Object.keys(to)) pal[k] = k === 'name' ? to[k] : mix(from[k], to[k], blend);
+      if (blend >= 1) pal = to;
+    }
+    for (const s of stars) {
+      s.z -= dt * 520 * speed;
+      if (s.z < 0) s.z += DEPTH;
+    }
+  }
+
+  function drawSky(ctx, view, w, h) {
+    const vx = view.cx - view.camX * 0.25;
+    const vy = view.cy - view.camY * 0.25;
+    const g = ctx.createRadialGradient(vx, vy, 10, vx, vy, Math.hypot(w, h) * 0.62);
+    g.addColorStop(0, pal.mid);
+    g.addColorStop(1, pal.top);
+    ctx.fillStyle = g;
+    ctx.fillRect(-30, -30, w + 60, h + 60);
+    const pulse = stage === 2 ? 1 + Math.sin(time * 1.8) * 0.12 : 1;
+    drawGlow(ctx, pal.core, vx, vy, Math.min(w, h) * 0.33 * pulse, 0.75);
+  }
+
+  function drawStars(ctx, view, w, h) {
+    ctx.strokeStyle = pal.star;
+    ctx.lineCap = 'round';
+    for (const s of stars) {
+      const p = project(s.x, s.y, s.z, view);
+      if (p.x < 0 || p.x > w || p.y < 0 || p.y > h) continue;
+      const q = project(s.x, s.y, s.z + 28, view);
+      ctx.globalAlpha = s.b * clamp(1 - s.z / DEPTH, 0.08, 0.8);
+      ctx.lineWidth = Math.max(0.6, p.s * 2);
+      ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function line(ctx, view, x1, y1, z1, x2, y2, z2) {
+    const a = project(x1, y1, z1, view);
+    const b = project(x2, y2, z2, view);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+  }
+
+  // 1, 2 스테이지: 사각 격자 통로
+  function drawBoxTunnel(ctx, view, HW, HH, walls) {
+    const gap = 200;
+    const off = gap - (scroll % gap);
+    ctx.lineWidth = 1;
+    for (let i = 11; i >= 0; i--) {
+      const z = off + i * gap - 120;
+      const fade = clamp(1 - z / DEPTH, 0, 1);
+      ctx.strokeStyle = rgba(pal.line, 0.04 + fade * 0.2);
+      ctx.beginPath();
+      line(ctx, view, -HW, HH, z, HW, HH, z);
+      line(ctx, view, -HW, -HH, z, HW, -HH, z);
+      if (walls) {
+        line(ctx, view, -HW, -HH, z, -HW, HH, z);
+        line(ctx, view, HW, -HH, z, HW, HH, z);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(pal.line, 0.11);
+    ctx.beginPath();
+    for (let i = -4; i <= 4; i++) {
+      const x = (i / 4) * HW;
+      line(ctx, view, x, HH, -100, x, HH, DEPTH);
+      line(ctx, view, x, -HH, -100, x, -HH, DEPTH);
+    }
+    if (walls) {
+      for (let i = -2; i <= 2; i++) {
+        const y = (i / 3) * HH;
+        line(ctx, view, -HW, y, -100, -HW, y, DEPTH);
+        line(ctx, view, HW, y, -100, HW, y, DEPTH);
+      }
+    }
+    ctx.stroke();
+    // 바닥/천장을 타고 흐르는 데이터 펄스
+    ctx.strokeStyle = rgba(pal.accent, 0.55);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const x = (((i * 3) % 9) - 4) / 4 * HW;
+      const y = i % 2 ? HH : -HH;
+      const z = DEPTH - ((scroll * 2.2 + i * 410) % DEPTH);
+      line(ctx, view, x, y, z, x, y, z + 110);
+    }
+    ctx.stroke();
+  }
+
+  // 2 스테이지: 양옆의 메모리 블록 절벽
+  function drawCanyon(ctx, view, HW, HH) {
+    ctx.lineWidth = 1;
+    const sorted = blocks
+      .map((b) => ({ b, z: ((b.z - scroll) % DEPTH + DEPTH) % DEPTH }))
+      .sort((a, c) => c.z - a.z);
+    for (const { b, z } of sorted) {
+      const fade = clamp(1 - z / DEPTH, 0, 1);
+      const xi = b.side * (HW - b.w - b.off * 0.4);
+      const xo = b.side * (HW + 60);
+      const top = HH - b.h * HH * 1.5;
+      const a = project(xi, top, z, view);
+      const c = project(xi, HH, z, view);
+      const d = project(xo, top, z, view);
+      const e = project(xi, top, z + 120, view);
+      const f = project(xi, HH, z + 120, view);
+      ctx.fillStyle = rgba(mix(pal.top, pal.accent, 0.14 * fade), 0.82);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.lineTo(f.x, f.y); ctx.lineTo(c.x, c.y);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = rgba(mix(pal.top, pal.line, 0.16 * fade), 0.82);
+      ctx.fillRect(Math.min(a.x, d.x), a.y, Math.abs(d.x - a.x), Math.max(0, c.y - a.y));
+      ctx.strokeStyle = rgba(pal.line, 0.08 + fade * 0.28);
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y); ctx.lineTo(a.x, a.y); ctx.lineTo(c.x, c.y);
+      ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y);
+      ctx.stroke();
+      if (z < 650 && c.y - a.y > 30) {
+        ctx.fillStyle = rgba(pal.line, 0.28 * fade);
+        ctx.font = `${Math.round(18 * a.s)}px ${FONT_MONO}`;
+        ctx.textAlign = b.side > 0 ? 'left' : 'right';
+        ctx.fillText(b.label, a.x + b.side * 6, a.y + 22 * a.s);
+      }
+    }
+  }
+
+  // 3 스테이지: 회전하는 육각 코어 통로
+  function drawCoreTunnel(ctx, view, radius) {
+    const gap = 210;
+    const off = gap - (scroll % gap);
+    const base = Math.floor(scroll / gap);
+    ctx.lineJoin = 'round';
+    for (let i = 10; i >= 0; i--) {
+      const z = off + i * gap - 100;
+      const fade = clamp(1 - z / DEPTH, 0, 1);
+      const p = project(0, 0, z, view);
+      const rot = (base + i) * 0.13 + time * 0.08;
+      ctx.lineWidth = 1 + fade * 1.6;
+      ctx.strokeStyle = rgba((base + i) % 4 ? pal.line : pal.accent, 0.05 + fade * 0.28);
+      polyPath(ctx, 6, radius * p.s, rot, p.x, p.y);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba(pal.line, 0.12);
+    ctx.beginPath();
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * TAU + time * 0.08;
+      const x = Math.cos(a) * radius * 0.96;
+      const y = Math.sin(a) * radius * 0.96;
+      line(ctx, view, x, y, -60, x, y, DEPTH);
+    }
+    ctx.stroke();
+  }
+
+  function draw(ctx, view, w, h) {
+    drawSky(ctx, view, w, h);
+    const HW = Math.max(w * 0.68, 460);
+    const HH = Math.max(h * 0.68, 380);
+    const layer = (i, alpha) => {
+      if (alpha <= 0.01) return;
+      ctx.globalAlpha = alpha;
+      if (i === 0) drawBoxTunnel(ctx, view, HW, HH, true);
+      else if (i === 1) { drawBoxTunnel(ctx, view, HW, HH, false); drawCanyon(ctx, view, HW, HH); }
+      else drawCoreTunnel(ctx, view, Math.hypot(HW, HH) * 0.86);
+      ctx.globalAlpha = 1;
+    };
+    if (blend < 1) layer(Math.max(0, THEMES.indexOf(from)), 1 - blend);
+    layer(stage, blend);
+    drawStars(ctx, view, w, h);
+  }
+
+  return { setStage, update, draw, get palette() { return pal; } };
+}
