@@ -182,6 +182,14 @@ export function createUI(root, handlers = {}) {
         localStorage.setItem(DIFF_KEY, el.dataset.diff);
         handlers.onStart?.(el.dataset.diff, stage);
         break;
+      case 'continue': {
+        const cp = screens.validSave(data.result?.checkpoint ?? data.checkpoint);
+        if (!cp) break;
+        localStorage.setItem(DIFF_KEY, cp.difficulty);
+        stage = Number(cp.originStage) || 0; // 결과 화면의 연습 모드 표시용
+        handlers.onContinue?.();
+        break;
+      }
       case 'stage': setStage(Number(el.dataset.stage)); break;
       case 'tab': setTab(Number(el.dataset.tab)); break;
       case 'howto': openSub('howto'); break;
@@ -332,7 +340,7 @@ export function createUI(root, handlers = {}) {
   }
 
   return {
-    showTitle: ({ hiScores } = {}) => show('title', { hiScores: hiScores ?? {} }),
+    showTitle: ({ hiScores, checkpoint } = {}) => show('title', { hiScores: hiScores ?? {}, checkpoint }),
     showPause: () => show('pause'),
     showGameOver: (result) => show('gameover', { result: result ?? {} }, END_LOCK_MS),
     showClear: (result) => show('clear', { result: result ?? {} }, END_LOCK_MS),

@@ -16,7 +16,27 @@ const num = (v) => Math.max(0, Math.round(Number(v) || 0)).toLocaleString('en-US
 const button = (action, text, extra = '') =>
   `<button type="button" tabindex="-1" class="btn" data-nav data-action="${action}" ${extra}>${text}</button>`;
 
-export function title({ hiScores = {}, difficulty, stage = 0 }) {
+// 중간 저장의 이름은 저장 파일에서 읽으므로 그대로 마크업에 넣지 않는다
+const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// 이어할 수 있는 중간 저장인지
+export const validSave = (cp) => (cp && typeof cp === 'object' && DIFFS.some((d) => d.id === cp.difficulty) ? cp : null);
+
+function continueButton(cp, text) {
+  const diff = DIFFS.find((d) => d.id === cp.difficulty).name;
+  const stage = Number(cp.stage) || 0;
+  const where = cp.label || `STAGE ${stage + 1} ${STAGES[stage] ?? ''}`;
+  const practice = Number(cp.originStage) > 0 ? ' · 연습' : '';
+  return `
+    <button type="button" tabindex="-1" class="continue" data-nav data-action="continue" data-default>
+      <strong>${text}</strong>
+      <span>${escape(where)}</span>
+      <small>${diff}${practice}${Number.isFinite(cp.score) ? ` · ${num(cp.score)}점` : ''}</small>
+    </button>`;
+}
+
+export function title({ hiScores = {}, difficulty, stage = 0, checkpoint }) {
+  const save = validSave(checkpoint);
   const stages = STAGES.map((name, i) => `
     <button type="button" tabindex="-1" class="stage ${i === stage ? 'on last' : ''}" data-nav data-action="stage" data-stage="${i}"
       aria-pressed="${i === stage}">
@@ -24,17 +44,19 @@ export function title({ hiScores = {}, difficulty, stage = 0 }) {
     </button>`).join('');
   const cards = DIFFS.map((d) => `
     <button type="button" tabindex="-1" class="card ${d.id} ${d.id === difficulty ? 'last' : ''}"
-      data-nav data-action="start" data-diff="${d.id}" ${d.id === difficulty ? 'data-default' : ''}>
+      data-nav data-action="start" data-diff="${d.id}" ${d.id === difficulty && !save ? 'data-default' : ''}>
       <span class="pips">${'<i></i>'.repeat(d.pips)}</span>
       <strong>${d.name}</strong>
       <small>${d.desc}</small>
       <span class="best">최고 <b>${num(hiScores[d.id])}</b></span>
     </button>`).join('');
   return `
-  <section class="title-screen">
+  <section class="title-screen ${save ? 'has-save' : ''}">
     <h1 class="logo" aria-label="WINDOW BREAKER"><span data-text="WINDOW">WINDOW</span><span data-text="BREAKER">BREAKER</span></h1>
     <p class="tagline">당신의 바탕화면 창이 전장이 된다</p>
-    <p class="caption">스테이지 선택</p>
+    ${save ? `${continueButton(save, '▶ 이어하기')}
+    <p class="save-note">새로 시작하면 중간 저장이 덮어써집니다</p>` : ''}
+    <p class="caption">${save ? '새 게임 · ' : ''}스테이지 선택</p>
     <div class="stages" data-row>${stages}</div>
     <p class="stage-note ${stage > 0 ? 'practice' : ''}">${stageNote(stage)}</p>
     <p class="caption second">난이도를 골라 시작</p>
@@ -86,7 +108,7 @@ export function howto({ tab = 0 }) {
       </ul>`;
   const terminal = `
       <ul>
-        ${item('portal', '<b>포탈</b>이 다가오면 점선 원 안에 서서 들어갑니다. 잠긴 포탈은 <em>접근 거부</em> (피해 없음).')}
+        ${item('portal', '<b>포탈</b>은 점선 원 안에 서서 들어갑니다. <b>바이러스·네트워크</b> 중 골라 둘 다 깨면 클리어. 잠긴 곳은 <em>접근 거부</em>.')}
         ${item('popup', '<b>You are an idiot</b> 창은 조준점을 <b>X</b>에 두고 <kbd>클릭</kbd> 3번이면 터집니다. 누를 때마다 달아납니다.')}
         ${item('bomb', '<b>Danger</b> 창 속의 몹을 없애면 창이 <b>논리 폭탄</b>이 되어 돌진합니다. <kbd>Space</kbd> 대시로 피하세요. 화면 밖의 창은 가장자리 화살표로 표시됩니다.')}
       </ul>
@@ -95,11 +117,24 @@ export function howto({ tab = 0 }) {
         ${item('key', '<b>키 암호화</b>에 걸리면 대시나 폭탄이 몇 초 동안 잠깁니다. 왼쪽 아래에 남은 시간이 보입니다.')}
         ${item('trojan', '<b>트로이 목마</b>는 아이템처럼 위장합니다. 아래 틈에서 붉은 눈이 깜빡이면 가짜입니다.')}
       </ul>`;
+  const network = `
+      <ul>
+        ${item('split', '<b>창 분할</b>: 점선이 먼저 나오고 그 선에서 창이 갈라집니다. 선에 걸치면 <em>체력 -2</em>. 갈라진 동안은 내 조각 안에서만 움직입니다.')}
+        ${item('lag', '네트워크 구역의 <b>웜</b>은 모든 것을 느리게 만듭니다(<b>LAG</b>). 웜을 모두 없애면 바로 풀립니다.')}
+        ${item('wall', '<b>방화벽</b>은 탄막의 구멍을 막고 섭니다. 닿기 전에 집중 사격으로 부수거나 대시로 넘기세요.')}
+        ${item('popup', '<b>스팸</b>은 본체를 없앨 때까지 광고창을 늘어놓습니다. 광고는 누를 수 없습니다.')}
+      </ul>
+      <ul>
+        ${item('video', '<b>영상 보스</b>: <b>버퍼링</b>은 탄이 멈추고, <b>되감기</b>는 거꾸로 갔다가 다시 옵니다. 즐겨찾기에 저장할 때 많이 쏘면 취소됩니다.')}
+        ${item('bot', '<b>디도스</b>는 봇을 부술수록 공격이 약해집니다.')}
+        ${item('save', '<b>중간 저장</b>: 스테이지 시작과 구역 보스를 깰 때 저장됩니다. 타이틀의 <b>이어하기</b>, 게임 오버의 <b>중간 저장부터</b>로 돌아옵니다.')}
+      </ul>`;
+  const pages = [basic, terminal, network];
   return `
   <section class="panel wide">
     <h2>조작법</h2>
-    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '스테이지 4 · 터미널')}</div>
-    <div class="howto">${tab === 1 ? terminal : basic}</div>
+    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}</div>
+    <div class="howto">${pages[tab] ?? basic}</div>
     <div class="menu horizontal">${button('back', '돌아가기', 'data-default')}</div>
   </section>`;
 }
@@ -147,10 +182,11 @@ function results(r, clear, stage = 0) {
   const acc = s.shotsFired > 0 ? Math.min(100, Math.round((100 * (s.hits ?? 0)) / s.shotsFired)) : 0;
   const diff = DIFFS.find((d) => d.id === r.difficulty)?.name ?? '-';
   const stat = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+  const save = clear ? null : validSave(r.checkpoint);
   return `
   <section class="panel medium result ${clear ? 'clear' : 'over'}">
     <h2>${clear ? 'ALL CLEAR' : 'GAME OVER'}</h2>
-    <p class="subtitle">${clear ? '바이러스 구역을 정화했다. 남은 세 구역은 아직 잠겨 있다.' : '프로세스가 응답을 멈췄습니다.'}</p>
+    <p class="subtitle">${clear ? '바이러스와 네트워크 구역을 정화했다. 남은 두 구역은 아직 잠겨 있다.' : '프로세스가 응답을 멈췄습니다.'}</p>
     <div class="score-line">
       ${clear ? `<span class="rank rank-${rank(r)}" title="피해와 폭탄 사용이 적을수록 높다">${rank(r)}</span>` : ''}
       <div>
@@ -168,8 +204,9 @@ function results(r, clear, stage = 0) {
       ${stat('폭탄 사용', num(s.bombsUsed))}
       ${stat('받은 피해', num(s.damageTaken))}
     </dl>
+    ${save ? `<div class="menu save-row">${continueButton(save, '▶ 중간 저장부터')}</div>` : ''}
     <div class="menu horizontal" data-row>
-      ${button('restart', '다시 도전', 'data-default')}${button('title', '타이틀로')}
+      ${button('restart', save ? '처음부터 다시' : '다시 도전', save ? '' : 'data-default')}${button('title', '타이틀로')}
     </div>
   </section>`;
 }

@@ -187,6 +187,33 @@ body::after {
 
 .caption.second { margin-top: clamp(8px, 1.8vh, 16px); }
 
+/* 중간 저장에서 이어하기 */
+.continue {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 14px;
+  width: min(420px, 100%);
+  padding: 8px 16px;
+  border: 1px solid var(--gold);
+  background: rgba(46, 36, 10, 0.9);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.continue strong { grid-row: span 2; font-size: 17px; color: var(--gold); white-space: nowrap; }
+.continue span { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.continue small { font-size: 11px; color: #d9c99a; }
+.continue.sel { background: var(--gold); box-shadow: 0 0 18px rgba(255, 212, 94, 0.55); }
+.continue.sel, .continue.sel strong, .continue.sel small { color: #231703; }
+.title-screen > .continue { margin-top: clamp(8px, 2vh, 18px); }
+.save-note { margin-top: 4px; font-size: 10.5px; color: var(--muted); }
+.has-save .caption:not(.second) { margin-top: clamp(6px, 1.8vh, 16px); }
+.save-row { align-items: center; margin-top: clamp(8px, 1.8vh, 16px); }
+.save-row + .menu.horizontal { margin-top: 8px; }
+
 /* 스테이지 선택 */
 .stages {
   display: grid;
@@ -419,6 +446,12 @@ kbd {
 .ico.lock::after, .ico.key::after { content: ""; position: absolute; left: 2px; top: 8px; width: 14px; height: 10px; background: currentColor; }
 .ico.lock { color: #b36bff; }
 .ico.key { color: #ff6a88; }
+.ico.split { border-radius: 0; background: linear-gradient(90deg, #4cc9f0 0 6px, transparent 6px 8px, #ffd45e 8px 10px, transparent 10px 12px, #4cc9f0 12px); }
+.ico.lag { border: 3px dotted #8fb8e8; }
+.ico.wall { border-radius: 2px; border: 1px solid #ffb02e; background: repeating-linear-gradient(0deg, #8a3418 0 4px, #ffb02e 4px 5px); }
+.ico.video { border-radius: 3px; border: 2px solid #ff8a3d; background: radial-gradient(circle, #ff8a3d 0 3px, #17102c 4px); }
+.ico.bot { border-radius: 4px; border: 2px solid #4cc9f0; background: radial-gradient(circle at 30% 45%, #4cc9f0 0 2px, transparent 3px), radial-gradient(circle at 70% 45%, #4cc9f0 0 2px, transparent 3px), #0a1830; }
+.ico.save { border-radius: 2px; border: 2px solid var(--gold); background: linear-gradient(#231703 0 0) top / 8px 6px no-repeat, var(--gold); }
 .ico.trojan { border-radius: 3px; border: 2px solid #8dffbb; background: radial-gradient(circle at 30% 75%, #ff4d5e 0 2px, transparent 3px), radial-gradient(circle at 70% 75%, #ff4d5e 0 2px, transparent 3px), #123824; }
 
 /* --- 옵션 --- */
@@ -546,6 +579,16 @@ kbd {
   .card strong { font-size: 17px; }
   .title-screen .menu.horizontal { margin-top: 8px; }
   .tabs { margin-bottom: 8px; }
+  .tab { padding: 4px 10px; }
+  .continue { padding: 3px 12px; }
+  .continue strong { font-size: 15px; }
+  .title-screen > .continue { margin-top: 6px; }
+  .save-note { display: none; }
+  .has-save .logo { flex-direction: row; font-size: 30px; }
+  .has-save .caption:not(.second) { margin: 6px 0 13px; }
+  .result.over .score-line { margin: 4px 0; }
+  .result.over .stats div { padding: 1px 12px; }
+  .save-row { margin-top: 6px; }
   .rank { width: 48px; height: 48px; font-size: 28px; }
 }
 
