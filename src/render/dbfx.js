@@ -112,19 +112,22 @@ export function createDbFx() {
       ctx.strokeRect(q.x - w / 2 + 4.5, q.y - h / 2 + 4.5, w - 9, h - 9);
       // 색 이름은 도형과 함께: 색을 구별하기 어려워도 읽을 수 있게
       const size = clamp(Math.min(w / 7, h / 5), 13, 24);
-      // 맨 윗줄은 쿼리 문장에 가리지 않게 칸 아래쪽에
-      const y = c.row === 1 ? q.y + h * 0.28 : q.y;
-      const mark = SHAPES[c.color] ?? '◆';
-      ctx.font = `900 ${size}px ${FONT_UI}`;
+      // 맨 윗줄은 쿼리 문장 상자에 가리지 않도록 칸 맨 아래에 한 줄로 쓴다
+      const top = c.row === 1;
+      const y = top ? q.y + h / 2 - size : q.y;
+      const name = `${SHAPES[c.color] ?? '◆'} ${c.color ?? ''}`;
+      const place = `행 ${c.row} · 열 ${c.col}`;
+      const lines = top
+        ? [[`${name}  ${place}`, y, tint, 900, size]]
+        : [[name, y, tint, 900, size], [place, y + size * 1.15, '#ffffff', 800, Math.round(size * 0.8)]];
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-      ctx.strokeText(`${mark} ${c.color ?? ''}`, q.x, y);
-      ctx.fillStyle = tint;
-      ctx.fillText(`${mark} ${c.color ?? ''}`, q.x, y);
-      ctx.font = `800 ${Math.round(size * 0.8)}px ${FONT_UI}`;
-      ctx.strokeText(`행 ${c.row} · 열 ${c.col}`, q.x, y + size * 1.15);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(`행 ${c.row} · 열 ${c.col}`, q.x, y + size * 1.15);
+      for (const [label, ly, fill, weight, px] of lines) {
+        ctx.font = `${weight} ${px}px ${FONT_UI}`;
+        ctx.strokeText(label, q.x, ly);
+        ctx.fillStyle = fill;
+        ctx.fillText(label, q.x, ly);
+      }
     }
     ctx.restore();
   }
