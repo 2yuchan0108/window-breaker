@@ -1,0 +1,304 @@
+// 일반 적. 위치는 bounds 에 대한 비율(fx,fy)로 잡아 창이 줄어도 맞출 수 있게 한다.
+import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
+import { createScript } from './script.js';
+import {
+  amount, pace, aimed, ring, spokes, shot, splitShot, curve, wall, zone, crossBeam, safeX, safeY
+} from './patterns.js';
+
+const FIRE_MIN_Z = 300; // 이보다 가까우면 쏘지 않는다(코앞 발사 금지)
+const ease = (u) => 1 - (1 - u) * (1 - u) * (1 - u);
+
+const homeX = (e, w) => e.data.fx * w.bounds.halfW * 0.85;
+const homeY = (e, w) => e.data.fy * w.bounds.halfH * 0.85;
+
+function setup(e, w, o, { hz = 600, enter = 1.4, stay = 12, bob = 24 } = {}) {
+  // 뒤 스테이지일수록 플레이어 화력이 올라가므로 조금 더 단단하게
+  const hp = Math.max(1, Math.round(e.maxHp * w.diff.enemyHp * (1 + 0.25 * w.stageIndex)));
+  e.hp = e.maxHp = hp;
+  const fx = o.fx ?? 0;
+  const fy = o.fy ?? 0;
+  e.data = {
+    fx, fy, hz: o.hz ?? hz, enter, stay: o.stay ?? stay, bob,
+    t: 0, phase: w.rng.range(0, TAU), script: null,
+    // 등장 시작점: 따로 주지 않으면 목표 지점의 먼 뒤쪽
+    sx: o.sx ?? fx * w.bounds.halfW * 0.4,
+    sy: o.sy ?? fy * w.bounds.halfH * 0.4,
+    sz: o.sz ?? VIEW.Z_FAR
+  };
+  e.x = e.data.sx;
+  e.y = e.data.sy;
+  e.z = e.data.sz;
+}
+
+// 공통 이동: 등장 → 제자리에서 흔들며 행동 → 퇴장. 행동 중이면 true.
+function hover(e, dt, w, behaviour) {
+  const d = e.data;
+  d.t += dt;
+  if (d.t < d.enter) {
+    const u = ease(d.t / d.enter);
+    e.x = lerp(d.sx, homeX(e, w), u);
+    e.y = lerp(d.sy, homeY(e, w), u);
+    e.z = lerp(d.sz, d.hz, u);
+    return false;
+  }
+  if (d.t > d.enter + d.stay) {
+    e.z += 700 * dt;
+    e.y -= 120 * dt;
+    if (e.z > VIEW.Z_FAR) e.dead = true;
+    return false;
+  }
+  const a = d.t * 1.4 + d.phase;
+  e.x = clamp(homeX(e, w) + Math.sin(a) * d.bob, -w.bounds.halfW, w.bounds.halfW);
+  e.y = clamp(homeY(e, w) + Math.cos(a * 0.8) * d.bob * 0.6, -w.bounds.halfH, w.bounds.halfH);
+  e.z = d.hz;
+  if (behaviour && e.z >= FIRE_MIN_Z && w.state === 'playing') {
+    d.script ??= createScript(behaviour(e, w));
+    d.script.update(dt);
+  }
+  return true;
+}
+
+// ── 행동 스크립트 ──
+function* droneFire(e, w) {
+  yield w.rng.range(0.2, 1.2);
+  for (;;) {
+    aimed(w, e, { n: w.diff.density > 1.1 ? 3 : 1, spacing: 80, T: 2.3, color: '#ff4d8d' });
+    yield pace(w, 2.1);
+  }
+}
+
+function* turretFire(e, w) {
+  yield 0.4;
+  let k = 0;
+  for (;;) {
+    const p = w.player;
+    if (k % 2 === 0) {
+      const gapAt = w.rng.range(0, TAU);
+      ring(w, e, { cx: p.x * 0.5, cy: p.y * 0.5, R: 170, n: amount(w, 18), gapAt, T: 2.5, color: '#ffb703' });
+      yield 0.5;
+      aimed(w, e, { n: 1, T: 2.0, color: '#ffffff' });
+    } else {
+      const dir = w.rng.sign();
+      const base = w.rng.range(0, TAU);
+      for (let i = 0; i < amount(w, 8); i++) {
+        spokes(w, e, { arms: 3, radii: [110, 230], rot: base + i * 0.22 * dir, T: 2.5, color: '#fb8500', r: 9 });
+        yield 0.16;
+      }
+    }
+    k++;
+    yield pace(w, 2.0);
+  }
+}
+
+function* splitterFire(e, w) {
+  yield 0.8;
+  for (;;) {
+    splitShot(w, e, w.player.x, w.player.y, { n: 7, R: 85 });
+    yield pace(w, 3.2);
+  }
+}
+
+function* sniperFire(e, w) {
+  yield 0.5;
+  for (;;) {
+    const p = w.player;
+    const angle = w.rng.pick([0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]);
+    crossBeam(w, p.x, p.y, angle, { width: 38, warn: 1.3, active: 0.3, color: '#4cc9f0' });
+    yield 1.5;
+    for (let i = 0; i < amount(w, 3); i++) {
+      aimed(w, e, { n: 1, T: 1.6, kind: 'needle', color: '#4cc9f0', r: 8 });
+      yield 0.18;
+    }
+    yield pace(w, 2.0);
+  }
+}
+
+function* shieldFire(e, w) {
+  yield 0.5;
+  let vertical = false;
+  for (;;) {
+    // 가로/세로 띠 모양 벽이 번갈아 밀려온다. 틈 하나.
+    const gx = safeX(w);
+    const gy = safeY(w);
+    const band = vertical
+      ? (x) => Math.abs(x - gx) < 200
+      : (x, y) => Math.abs(y - gy) < 130;
+    wall(w, { gapX: gx, gapY: gy, gapR: 85, T: 2.7, filter: band, color: '#80ffdb' });
+    vertical = !vertical;
+    yield pace(w, 2.6);
+    curve(w, e, w.player.x, w.player.y, { ax: 220, T: 2.2, color: '#72efdd' });
+    curve(w, e, w.player.x, w.player.y, { ax: -220, T: 2.2, color: '#72efdd' });
+    yield pace(w, 0.8);
+  }
+}
+
+function* splitletFire(e, w) {
+  yield w.rng.range(0.6, 1.6);
+  aimed(w, e, { n: 1, T: 2.2, color: '#e0aaff', r: 9 });
+}
+
+// ── 타입 ── (hp 는 파워 1 에서 초당 약 24 피해 기준)
+const drone = {
+  hp: 8, r: 30, score: 100, sprite: 'drone', color: '#ff6b9d',
+  init: (e, w, o) => setup(e, w, o, { hz: 560, stay: 9 }),
+  update: (e, dt, w) => { hover(e, dt, w, droneFire); }
+};
+
+const charger = {
+  hp: 10, r: 32, score: 150, sprite: 'charger', color: '#ff7b00',
+  init(e, w, o) {
+    setup(e, w, o, { hz: 700, enter: 1.1, stay: 99, bob: 8 });
+    e.data.mode = 'hover';
+    e.data.wait = o.wait ?? 0.7;
+  },
+  update(e, dt, w) {
+    const d = e.data;
+    if (d.mode === 'hover') {
+      if (!hover(e, dt, w) || w.state !== 'playing') return;
+      d.wait -= dt;
+      if (d.wait > 0) return;
+      d.mode = 'charge';
+      d.ct = 0;
+      d.dur = 1.35 / w.diff.bulletSpeed;
+      d.fromX = e.x; d.fromY = e.y; d.fromZ = e.z;
+      d.tx = w.player.x; d.ty = w.player.y;
+      zone(w, d.tx, d.ty, 58, { warn: 1.3, active: 0.18, color: '#ff7b00' });
+      return;
+    }
+    d.ct += dt;
+    const u = d.ct / d.dur;
+    e.x = lerp(d.fromX, d.tx, Math.min(1, u));
+    e.y = lerp(d.fromY, d.ty, Math.min(1, u));
+    e.z = u <= 1 ? d.fromZ * (1 - u * u) : -(u - 1) * d.fromZ * 2;
+    if (e.z < VIEW.Z_BEHIND) e.dead = true;
+  }
+};
+
+const turret = {
+  hp: 55, r: 46, score: 400, sprite: 'turret', color: '#ffb703',
+  dropTable: ['power'],
+  init: (e, w, o) => setup(e, w, o, { hz: 720, stay: 14, bob: 6 }),
+  update: (e, dt, w) => { hover(e, dt, w, turretFire); }
+};
+
+const splitter = {
+  hp: 36, r: 46, score: 300, sprite: 'splitter', color: '#c77dff',
+  dropTable: { power: 0.4, score: 0.5 },
+  init: (e, w, o) => setup(e, w, o, { hz: 640, stay: 14, bob: 50 }),
+  update: (e, dt, w) => { hover(e, dt, w, splitterFire); },
+  onDeath(e, w) {
+    const n = w.diff.density > 1.1 ? 4 : 3;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU;
+      w.spawnEnemy('splitlet', {
+        x: e.x, y: e.y, z: e.z, sx: e.x, sy: e.y, sz: e.z,
+        fx: clamp(e.x / (w.bounds.halfW * 0.85) + Math.cos(a) * 0.35, -1, 1),
+        fy: clamp(e.y / (w.bounds.halfH * 0.85) + Math.sin(a) * 0.35, -1, 1)
+      });
+    }
+  }
+};
+
+const splitlet = {
+  hp: 5, r: 22, score: 60, sprite: 'splitlet', color: '#e0aaff',
+  dropTable: { score: 0.3 },
+  init: (e, w, o) => setup(e, w, o, { hz: 560, enter: 0.6, stay: 6, bob: 18 }),
+  update: (e, dt, w) => { hover(e, dt, w, splitletFire); }
+};
+
+const sniper = {
+  hp: 24, r: 30, score: 350, sprite: 'sniper', color: '#4cc9f0',
+  init: (e, w, o) => setup(e, w, o, { hz: 900, stay: 13, bob: 12 }),
+  update: (e, dt, w) => { hover(e, dt, w, sniperFire); }
+};
+
+// 기뢰: 천천히 다가와 점화한다. 점화 전에 쏘면 안전.
+const mine = {
+  hp: 10, r: 30, score: 120, sprite: 'mine', color: '#ff9f1c',
+  dropTable: { score: 0.4 },
+  init(e, w, o) {
+    setup(e, w, o, { hz: 220 });
+    e.data.fuse = null;
+  },
+  update(e, dt, w) {
+    const d = e.data;
+    e.x = homeX(e, w);
+    e.y = homeY(e, w);
+    if (d.fuse === null) {
+      e.z -= ((VIEW.Z_FAR - 220) / 4.2) * w.diff.bulletSpeed * dt;
+      if (e.z <= 220) {
+        e.z = 220;
+        d.fuse = 1.2 / Math.sqrt(w.diff.bulletSpeed);
+        zone(w, e.x, e.y, 90, { warn: 1.2, active: 0.25, color: '#ff9f1c' });
+      }
+      return;
+    }
+    d.fuse -= dt;
+    if ((d.fuse * 6) % 1 > 0.5) e.hitFlash = 0.05;
+    if (d.fuse <= 0) {
+      e.dead = true; // 자폭: 점수 없음
+      w.emit('fx', { kind: 'explosion', x: e.x, y: e.y, z: e.z, color: '#ff9f1c', size: 40 });
+      w.emit('sfx', { name: 'explode' });
+      ring(w, { x: e.x, y: e.y, z: 600 }, { cx: e.x, cy: e.y, R: 230, n: amount(w, 10), T: 1.8, color: '#ff9f1c' });
+    }
+  }
+};
+
+const shield = {
+  hp: 55, r: 56, score: 600, sprite: 'shield', color: '#80ffdb',
+  dropTable: ['power', 'score'],
+  init(e, w, o) {
+    setup(e, w, o, { hz: 600, stay: 18, bob: 40 });
+    e.data.cycle = 2.0; // 처음엔 빈틈부터
+  },
+  update(e, dt, w) {
+    if (!hover(e, dt, w, shieldFire)) { e.invulnerable = false; return; }
+    e.data.cycle = (e.data.cycle + dt) % 4.5;
+    e.invulnerable = e.data.cycle < 1.8; // 1.8초 방어 / 2.7초 빈틈
+    e.data.shieldUp = e.invulnerable;
+  }
+};
+
+// ROOT 의 감시 창. 게임 속 본체와 바탕화면 위성 창이 함께 움직인다.
+const satellite = {
+  hp: 36, r: 46, score: 800, sprite: 'satellite', color: '#ff006e',
+  dropTable: ['score', 'score'],
+  init(e, w, o) {
+    setup(e, w, o, { hz: 520, enter: 1.2, stay: 999, bob: 10 });
+    Object.assign(e.data, { satId: o.satId, charge: 0, report: 0 });
+    w.emit('window', {
+      action: 'satellite', id: o.satId, side: o.side ?? 'left', offset: o.offset ?? 0,
+      kind: 'eye', title: o.title ?? 'WATCHDOG', text: o.text ?? '감시 중...'
+    });
+  },
+  update(e, dt, w) {
+    const d = e.data;
+    if (w.state !== 'playing') return;
+    if (hover(e, dt, w)) {
+      d.charge += dt / pace(w, 3.4);
+      if (d.charge >= 1) {
+        d.charge = 0;
+        const p = w.player;
+        ring(w, e, { cx: p.x, cy: p.y, R: 75, n: amount(w, 9), T: 2.1, color: '#ff006e', r: 9 });
+        shot(w, e, p.x, p.y, 2.5, { kind: 'big', r: 17, color: '#ff006e' });
+        w.emit('fx', { kind: 'muzzle', x: e.x, y: e.y, z: e.z, color: '#ff006e' });
+      }
+    }
+    d.report -= dt;
+    if (d.report <= 0) {
+      d.report = 0.12;
+      w.emit('window', {
+        action: 'satelliteState', id: d.satId,
+        hp: clamp(e.hp / e.maxHp, 0, 1), charge: clamp(d.charge, 0, 1)
+      });
+    }
+  },
+  onDeath(e, w) {
+    w.emit('window', { action: 'closeSatellite', id: e.data.satId, shatter: true });
+    w.emit('sfx', { name: 'shatter' });
+  }
+};
+
+export const BASIC_ENEMIES = {
+  drone, charger, turret, splitter, splitlet, sniper, mine, shield, satellite
+};
