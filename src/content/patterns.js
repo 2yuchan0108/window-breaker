@@ -3,6 +3,7 @@
 // 그래서 접근 시간(=반응 시간)이 항상 보장되고, 착탄 모양으로 틈을 설계할 수 있다.
 // 엔진은 b.age 를 먼저 올리고 update 를 부른 뒤 속도를 적분한다.
 import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
+import { createScript } from './script.js';
 
 export const flightTime = (w, T) => T / w.diff.bulletSpeed;
 export const amount = (w, n, min = 1) => Math.max(min, Math.round(n * w.diff.density));
@@ -400,7 +401,7 @@ export const HUNTS = {
 };
 const HAZARD_HUNTS = new Set(['strike', 'rail', 'pin']);
 
-function noteWall(w, arrival) {
+export function noteWall(w, arrival) {
   const list = (walls.get(w) ?? []).filter((t) => t > w.t - 1);
   list.push(arrival);
   walls.set(w, list);
@@ -461,6 +462,17 @@ export const heated = (w, every) => every * (w.diff.heat ?? 1);
 export const fierce = (types, { every = 1, delay } = {}) => (w, e) =>
   huntLoop(w, () => muzzle(e), types, { every: heated(w, every), delay });
 export const ZONERS = ['strike', 'rail'];
+
+// e.data[flag] 가 참인 동안에는 층을 멈춘다(창 분할, 버퍼링 등).
+export const gated = (flag, factory) => (w, e) => {
+  const inner = createScript(factory(w, e));
+  return (function* () {
+    yield (dt) => {
+      if (!e.data[flag]) inner.update(dt);
+      return false;
+    };
+  })();
+};
 
 // 배경 고리: 플레이어를 둘러싸되 틈이 돌아간다. 탄 수는 적고 계속 자리를 옮기게 만든다.
 export function* haloLoop(w, source, { every = 1.6, R = 140, n = 12, delay = 1.5, color = '#ffd166' } = {}) {

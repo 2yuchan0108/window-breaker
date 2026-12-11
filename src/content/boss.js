@@ -2,6 +2,7 @@
 import { VIEW, clamp, lerp } from '../core/shared.js';
 import { createScript } from './script.js';
 import { clearOverlays } from './overlays.js';
+import { restoreEffects } from './effects.js';
 
 const INTRO = 3.0;
 const BREAK = 2.2;
@@ -15,12 +16,13 @@ export function calmWindow(w, duration = 0.8) {
   windowCmd(w, 'reset', { duration });
 }
 
-// 남은 탄·장판·부하·방해 창을 치운다. data.keep 인 부속(보스 몸통)은 남긴다.
+// 남은 탄·장판·부하·방해 창을 치우고 감속·되감기·분할을 원복한다. data.keep 인 부속(보스 몸통)은 남긴다.
 export function sweep(w, toScore) {
   w.clearBullets({ toScore });
   for (const h of w.hazards) h.dead = true;
   for (const o of w.enemies) if (!o.isBoss && !o.data?.keep) o.dead = true;
-  clearOverlays(w, ['idiot', 'bomb']);
+  clearOverlays(w, ['idiot', 'bomb', 'ad']);
+  restoreEffects(w);
 }
 
 function startPhase(e, w, spec, index) {

@@ -1,9 +1,10 @@
-// 스테이지 4 의 창형 객체(world.overlays): "You are an idiot" 창과 논리 폭탄.
+// 스테이지 4 의 창형 객체(world.overlays): "You are an idiot" 창, 논리 폭탄, 스팸 광고창.
 // 규칙과 판정은 전부 여기서 한다. 창 효과가 꺼져 있어도 똑같이 동작한다.
 import { VIEW, TAU, clamp, closeButton } from '../core/shared.js';
 
 export const MAX_IDIOTS = 3;
 export const MAX_BOMBS = 2;
+export const MAX_ADS = 8;
 export const BOMB_TIME = 10;   // Danger 창이 남아 있는 시간
 export const BOMB_ARM = 1;     // 돌진 전 예고
 export const BOMB_CHARGE = 0.45;
@@ -73,6 +74,36 @@ export function spawnBomb(w, targetType) {
   w.overlays.push(o);
   w.emit('sfx', { name: 'warn' });
   return o;
+}
+
+// 스팸 광고창: 움직이지 않는다. 한가운데는 비워 두고, 되도록 겹치지 않게.
+export function spawnAd(w, owner) {
+  const ads = w.overlays.filter((o) => o.kind === 'ad');
+  if (w.state !== 'playing' || ads.length >= MAX_ADS) return null;
+  const h = halfWin(w);
+  let best = null;
+  let bestScore = -1;
+  for (let i = 0; i < 24 && (i < 10 || !best); i++) {
+    const x = w.rng.range(-h.x - 200, h.x + 200);
+    const y = w.rng.range(-h.y - 90, h.y + 90);
+    if (Math.abs(x) < h.x * 0.55 && Math.abs(y) < h.y * 0.6) continue;
+    const score = ads.reduce((m, a) => Math.min(m, Math.hypot(x - a.x, y - a.y)), 1000);
+    if (score > bestScore) {
+      bestScore = score;
+      best = { x, y };
+    }
+  }
+  const o = { id: `ad-${++serial}`, kind: 'ad', w: 230, h: 150, ...(best ?? { x: h.x, y: -h.y }), variant: serial % 6, owner, t: 0 };
+  w.overlays.push(o);
+  w.emit('sfx', { name: 'window' });
+  return o;
+}
+
+export function closeAds(w, owner) {
+  const list = w.overlays;
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].kind === 'ad' && list[i].owner === owner) list.splice(i, 1);
+  }
 }
 
 // 대상 종류의 몹을 없애면 폭탄이 켜진다. (몹의 onDeath 에서 호출)
@@ -167,10 +198,13 @@ export function updateOverlays(w, dt) {
   for (const o of list) if (o.kind === 'idiot') clampIdiot(w, o); // 창이 줄었으면 즉시 안으로
   handleClick(w);
   for (const o of [...list]) {
-    // ransom 은 보스가 직접 갱신한다. 게임 종료로 목록이 비워졌으면 건너뛴다.
-    if (o.kind === 'ransom' || !list.includes(o)) continue;
+    // ransom 과 video 는 보스가 직접 갱신한다. 게임 종료로 목록이 비워졌으면 건너뛴다.
+    if (o.kind === 'ransom' || o.kind === 'video' || !list.includes(o)) continue;
     o.t += dt;
-    const alive = o.kind === 'bomb' ? updateBomb(w, o, dt) : updateIdiot(w, o, dt);
+    // 광고창은 뿌린 스팸이 사라지면(처치든 정리든) 함께 닫힌다
+    const alive = o.kind === 'bomb' ? updateBomb(w, o, dt)
+      : o.kind === 'idiot' ? updateIdiot(w, o, dt)
+        : w.enemies.some((e) => e.data.id === o.owner && !e.dead);
     const i = list.indexOf(o);
     if (!alive && i >= 0) list.splice(i, 1);
   }
