@@ -30,6 +30,31 @@ let last = performance.now();
 let endTimer = null;
 
 const hiKey = 'windowbreaker.hiscores';
+const saveKey = 'windowbreaker.checkpoint';
+let runCheckpoint = null; // 이번 판에서 저장했거나 이어받은 중간 저장
+function loadCheckpoint() {
+  try {
+    return JSON.parse(localStorage.getItem(saveKey));
+  } catch {
+    return null;
+  }
+}
+// 창이 갈라져 있으면 화면 좌표를 갈라지기 전의 좌표로 되돌린다
+function unsplitPoint(point, split) {
+  if (!split) return point;
+  const fix = (v, line, size) => {
+    if (line === null) return v;
+    const at = size / 2 + line;
+    if (v < at - split.gap / 2) return v + split.gap / 2;
+    if (v > at + split.gap / 2) return v - split.gap / 2;
+    return at;
+  };
+  return { x: fix(point.x, split.x, window.innerWidth), y: fix(point.y, split.y, window.innerHeight) };
+}
+function clearViews() {
+  windowFx.syncOverlays?.([]);
+  windowFx.setSplit?.(null);
+}
 function loadHi() {
   try {
     return { easy: 0, normal: 0, hard: 0, ...JSON.parse(localStorage.getItem(hiKey)) };
@@ -42,6 +67,10 @@ const ui = createUI(document.getElementById('ui'), {
   onStart: (d, stage = 0) => start(d, { stage }),
   onResume: () => setPaused(false),
   onRestart: () => start(difficulty, { stage: startStage }),
+  onContinue: () => {
+    const cp = runCheckpoint ?? loadCheckpoint();
+    if (cp) start(cp.difficulty, { checkpoint: cp });
+  },
   onTitle: () => toTitle(),
   onQuit: () => (desktop ? desktop.quit() : window.close()),
   onSettings: (s) => applySettings(s),
@@ -65,12 +94,26 @@ window.addEventListener('resize', resize);
 function start(d, opts = {}) {
   clearTimeout(endTimer);
   difficulty = d;
-  startStage = opts.stage ?? 0;
-  windowFx.syncOverlays?.([]);
+  const checkpoint = opts.checkpoint ?? null;
+  // 이어하기는 처음 시작했던 스테이지를 이어받는다 (최고 점수 기록 여부)
+  startStage = checkpoint ? checkpoint.originStage ?? 0 : opts.stage ?? 0;
+  runCheckpoint = checkpoint;
+  clearViews();
   audio.resume();
   windowFx.reset();
   world = createWorld({ difficulty: d, seed: opts.seed, content });
-  world.startStage = opts.stage ?? 0;
+  world.startStage = checkpoint ? checkpoint.stage : opts.stage ?? 0;
+  if (checkpoint) {
+    world.checkpoint = checkpoint;
+    world.restore(checkpoint);
+  }
+  world.on('checkpoint', (data) => {
+    runCheckpoint = {
+      ...data, difficulty, originStage: startStage,
+      score: world.score, power: world.player.power, bombs: world.player.bombs
+    };
+    if (!query.has('autoplay')) localStorage.setItem(saveKey, JSON.stringify(runCheckpoint));
+  });
   world.god = !!opts.god;
   world.startBoss = opts.boss; // 테스트용: 스테이지 4 구역의 N번째 보스부터
   renderer.attach(world);
@@ -124,7 +167,11 @@ window.addEventListener('keydown', (e) => {
 
 function finish(state) {
   const ended = world;
-  windowFx.syncOverlays?.([]);
+  clearViews();
+  if (state === 'clear') {
+    runCheckpoint = null;
+    localStorage.removeItem(saveKey);
+  }
   const hi = loadHi();
   const isNewRecord = !ended.god && startStage === 0 && ended.score > hi[difficulty];
   if (isNewRecord) {
@@ -137,7 +184,8 @@ function finish(state) {
     setCursorHidden(false);
     const result = {
       score: ended.score, difficulty, stats: ended.stats, graze: ended.graze,
-      hiCombo: ended.hiCombo, hiScore: hi[difficulty], isNewRecord
+      hiCombo: ended.hiCombo, hiScore: hi[difficulty], isNewRecord,
+      checkpoint: runCheckpoint
     };
     if (state === 'clear') ui.showClear(result);
     else ui.showGameOver(result);
@@ -148,7 +196,7 @@ function setPaused(p) {
   if (!world || world.state !== 'playing') return;
   paused = p;
   windowFx.pause(p);
-  if (p) windowFx.syncOverlays?.([]); // 일시정지 중에는 보조 창을 모두 치운다
+  if (p) clearViews(); // 일시정지 중에는 보조 창과 창 분할을 치운다
   setCursorHidden(!p);
   input.reset();
   if (p) ui.showPause();
@@ -157,13 +205,13 @@ function setPaused(p) {
 
 function toTitle() {
   clearTimeout(endTimer);
-  windowFx.syncOverlays?.([]);
+  clearViews();
   world = null;
   paused = false;
   windowFx.reset();
   setCursorHidden(false);
   audio.music('title');
-  ui.showTitle({ hiScores: loadHi() });
+  ui.showTitle({ hiScores: loadHi(), checkpoint: loadCheckpoint() });
 }
 
 document.getElementById('btn-min').addEventListener('click', () => { setPaused(true); desktop?.minimize(); });
@@ -214,6 +262,7 @@ function frame(now) {
         const sampled = input.sample();
         if (ui.getSettings().autoFire) sampled.fire = true;
         if (sampled.pointer) {
+          sampled.pointer = unsplitPoint(sampled.pointer, world.split);
           sampled.aim = aimFromScreen(world, sampled.pointer.x, sampled.pointer.y, window.innerWidth, window.innerHeight, world.aim?.target);
           if (sampled.clicked) {
             sampled.click = { x: sampled.pointer.x - window.innerWidth / 2, y: sampled.pointer.y - window.innerHeight / 2 };
@@ -228,6 +277,7 @@ function frame(now) {
     // 창 효과를 끄면(또는 데스크톱이 아니면) 창형 객체를 게임 화면 안에 그린다
     world.overlaysInCanvas = !desktop || !ui.getSettings().windowFx;
     if (world.state === 'playing') windowFx.syncOverlays?.(world.overlaysInCanvas ? [] : world.overlays, cursor);
+    if (world.state === 'playing') windowFx.setSplit?.(world.overlaysInCanvas ? null : world.split);
     world.cursor = cursor; // 캔버스에 그린 창 위에도 조준점을 보여 주기 위해
     renderer.render(world, dt);
   }

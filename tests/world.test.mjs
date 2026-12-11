@@ -342,3 +342,33 @@ test('input: 좌클릭을 누른 채 움직여도(buttons=0) 사격이 유지된
   handlers.mouseup({ button: 0 });
   assert.equal(input.sample().fire, false);
 });
+
+test('창 분할: 선에 걸치면 체력 -2, 있던 조각에서 벗어날 수 없다', () => {
+  const { world } = setup();
+  world.setBounds(444, 324);
+  run(world, 2, {});
+  world.player.x = 0;
+  const hp = world.player.hp;
+  assert.equal(world.splitWindow({ x: 0 }), true);
+  assert.equal(world.player.hp, hp - 2);
+  run(world, 1.5, { moveX: -1 });
+  assert.ok(world.player.x > 0, '반대 조각으로 넘어가지 못한다');
+  world.unsplit();
+  run(world, 1.5, { moveX: -1 });
+  assert.ok(world.player.x < 0);
+});
+
+test('감속과 탄 정지/되감기', () => {
+  const { world } = setup();
+  const b = world.spawnBullet({ x: 0, y: 0, z: 1000, vz: -400 });
+  world.timeScale = 0.5;
+  run(world, 1, {});
+  assert.ok(Math.abs(b.z - 800) < 20, `감속 ${b.z}`);
+  world.timeScale = 1;
+  world.bulletTime = 0;
+  run(world, 1, {});
+  assert.ok(Math.abs(b.z - 800) < 20);
+  world.bulletTime = -1;
+  run(world, 0.5, {});
+  assert.ok(Math.abs(b.z - 1000) < 30, `되감기 ${b.z}`);
+});

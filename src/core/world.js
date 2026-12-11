@@ -125,6 +125,13 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     overlays: [], // 창형 객체 (콘텐츠가 관리)
     portals: [],  // 포탈 (콘텐츠가 관리)
     click: null,  // 이번 프레임의 클릭 위치 (게임 창 중심 기준)
+    timeScale: 1,   // 전체 감속 (0.1~1)
+    bulletTime: 1,  // 적 탄만의 시간: 0 = 정지, 음수 = 되감기
+    split: null,    // 창 분할 {x, y, gap} (게임 창 중심 기준 화면 좌표, 선이 없는 축은 null)
+    checkpoint: null, // 이어하기로 시작할 때의 중간 저장 (콘텐츠가 읽는다)
+    splitWindow,
+    unsplit,
+    restore,
     hazards: [],
     items: [],
     boss: null,
@@ -167,6 +174,49 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     const comboMul = 1 + Math.min(world.combo, 100) * 0.02;
     const odMul = player.overdriveTime > 0 ? 1.5 : 1;
     world.score += Math.round(base * comboMul * odMul);
+  }
+
+  // ---------------------------------------------------------------- 창 분할 / 이어하기
+  // z=0 의 화면 위치는 카메라가 따라가는 만큼 덜 움직인다
+  const SCREEN = 1 - VIEW.CAM_FOLLOW;
+  const SPLIT_PAD = 18;
+  let side = { x: 1, y: 1 };
+
+  function splitWindow({ x = null, y = null, gap = 56 } = {}) {
+    world.split = { x, y, gap };
+    const reach = gap / 2 + SPLIT_PAD;
+    let caught = false;
+    for (const axis of ['x', 'y']) {
+      const line = world.split[axis];
+      if (line === null) continue;
+      const at = player[axis] * SCREEN;
+      side[axis] = at < line ? -1 : 1;
+      if (Math.abs(at - line) < reach) caught = true;
+    }
+    // 선에 걸쳐 있었다면 잘리는 피해를 입고 가까운 조각으로 밀려난다
+    if (caught) damagePlayer(2, 'split', { force: true });
+    confineToPiece();
+    return caught;
+  }
+
+  function unsplit() {
+    world.split = null;
+  }
+
+  function confineToPiece() {
+    const cut = world.split;
+    if (!cut) return;
+    for (const axis of ['x', 'y']) {
+      if (cut[axis] === null) continue;
+      const limit = (cut[axis] + side[axis] * (cut.gap / 2 + SPLIT_PAD)) / SCREEN;
+      if (side[axis] < 0 ? player[axis] > limit : player[axis] < limit) player[axis] = limit;
+    }
+  }
+
+  function restore({ score, power, bombs } = {}) {
+    if (Number.isFinite(score)) world.score = score;
+    if (Number.isFinite(power)) player.power = clamp(power, 1, 5);
+    if (Number.isFinite(bombs)) player.bombs = Math.max(player.bombs, bombs);
   }
 
   function setBounds(halfW, halfH) {
@@ -678,10 +728,18 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     const p = player;
     const live = p.alive && world.state === 'playing';
     const grazeable = live && p.hitInvuln <= 0 && p.bombTime <= 0;
+    const flow = world.bulletTime;
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
       if (b.dead) continue;
       b.prevZ = b.z;
+      if (flow <= 0) {
+        // 정지/되감기: 나이와 판정 없이 위치만 거꾸로 움직인다
+        b.x += b.vx * dt * flow;
+        b.y += b.vy * dt * flow;
+        b.z = Math.min(VIEW.Z_FAR, b.z + b.vz * dt * flow);
+        continue;
+      }
       b.age += dt;
       if (b.update) b.update(b, dt, world);
       if (b.dead) continue;
@@ -843,7 +901,8 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
 
   // ---------------------------------------------------------------- 루프
 
-  function update(dt, input = {}) {
+  function update(frameDt, input = {}) {
+    const dt = frameDt * clamp(world.timeScale, 0.1, 1);
     world.aim = input?.aim ?? null;
     world.click = input?.click ?? null;
     // main.js 가 startStage 를 설정하고 이벤트를 구독한 뒤에 director 를 만든다.
@@ -863,6 +922,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     }
 
     updatePlayer(dt, input);
+    confineToPiece();
     if (world.state === 'playing') director.update(dt);
     updateEnemies(dt);
     updateShots(dt);
