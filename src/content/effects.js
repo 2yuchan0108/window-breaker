@@ -1,4 +1,4 @@
-// 엔진의 전역 효과(감속, 탄 시간, 창 분할, 과열, 바람, 기울기, 어둠)를 한곳에서 계산하고 원복한다.
+// 엔진의 전역 효과(감속, 탄 시간, 창 분할, 과열, 바람, 기울기, 어둠, 조작 반전, 쿼리, 지워진 영역·HUD)를 한곳에서 계산하고 원복한다.
 
 // 모든 종료 경로(보스 처치, 페이즈 전환, 구역 이동, 게임 종료)에서 호출한다.
 export function restoreEffects(w) {
@@ -10,6 +10,11 @@ export function restoreEffects(w) {
   w.wind = null;
   w.tilt = 0;
   w.darkness = 0;
+  if (w.player) w.player.confused = 0;
+  w.query = null;
+  w.queryPending = false;
+  w.erased = [];
+  w.hudHidden = null;
 }
 
 export const WORM_SLOW = 0.5;

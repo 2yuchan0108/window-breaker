@@ -1,11 +1,11 @@
-// 스테이지 4 「터미널」: 몹 → 포탈 선택 → 구역(보스 3종) → 터미널 복귀. 열린 두 구역을 모두 깨면 승리.
+// 스테이지 4 「터미널」: 몹 → 포탈 선택 → 구역(보스 3종) → 터미널 복귀. 네 구역을 모두 깨면 승리.
 import { VIEW, clamp } from '../core/shared.js';
 import { createScript } from './script.js';
 import { calmWindow, sweep } from './boss.js';
 import { clearOverlays } from './overlays.js';
 import { saveCheckpoint } from './checkpoint.js';
 import { huntLoop, pressureLoop, heated, ZONERS } from './patterns.js';
-import { terminalWaves, VIRUS_WAVES, NETWORK_WAVES, HARDWARE_WAVES } from './zoneWaves.js';
+import { terminalWaves, VIRUS_WAVES, NETWORK_WAVES, HARDWARE_WAVES, DATABASE_WAVES } from './zoneWaves.js';
 
 export const ZONES = {
   virus: {
@@ -21,6 +21,11 @@ export const ZONES = {
     title: '구역 3', label: '하드웨어', music: 'hardware', color: '#ff9f43', shot: '#ffc78a',
     bosses: ['cpu', 'gpu', 'power'], waves: HARDWARE_WAVES, warning: '장치 이상 감지',
     fierce: 0.6
+  },
+  database: {
+    title: '구역 4', label: '데이터베이스', music: 'database', color: '#c77dff', shot: '#e0b3ff',
+    bosses: ['deadlock', 'backup', 'drop'], waves: DATABASE_WAVES, warning: '무결성 위반 감지',
+    fierce: 0.6
   }
 };
 const OPEN_ZONES = Object.keys(ZONES);
@@ -30,7 +35,7 @@ const RETURN_Z = 420;
 const PORTALS = [
   { id: 'virus', label: '바이러스', color: '#7dff5a', locked: false, fx: -0.6, fy: -0.45 },
   { id: 'network', label: '네트워크', color: '#4cc9f0', locked: false, fx: 0.6, fy: -0.45 },
-  { id: 'memory', label: '메모리', color: '#c77dff', locked: true, fx: -0.6, fy: 0.45 },
+  { id: 'database', label: '데이터베이스', color: '#c77dff', locked: false, fx: -0.6, fy: 0.45 },
   { id: 'hardware', label: '하드웨어', color: '#ffb703', locked: false, fx: 0.6, fy: 0.45 }
 ];
 
@@ -228,7 +233,7 @@ export function* stage4(w, flow, source) {
   // 완료 표시를 보여 준 뒤 승리
   makePortals(w, cleared);
   yield approach(w, VIEW.Z_FAR, RETURN_Z, PORTAL_SPEED * 1.5);
-  w.emit('sfx', { name: 'locked' });
-  w.emit('banner', { title: '접근 거부', subtitle: '남은 구역은 아직 잠겨 있다', duration: 2.5, style: 'warning' });
+  w.emit('sfx', { name: 'portal' });
+  w.emit('banner', { title: '모든 구역 정화 완료', subtitle: '시스템 복구', duration: 3, style: 'stage' });
   yield 3.5;
 }
