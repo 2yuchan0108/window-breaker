@@ -5,14 +5,14 @@ import { setup, hover } from '../enemies.js';
 import { createScript } from '../script.js';
 import { sweep, drift, dyingFx, calmWindow, windowCmd } from '../boss.js';
 import { clearOverlays } from '../overlays.js';
-import { amount, pace, wall, zone, aimed, predict, safeX, safeY, hunter, pressure, huntClear } from '../patterns.js';
+import { amount, pace, wall, zone, aimed, predict, safeX, safeY, pressure, halo, fierce, ZONERS, huntClear } from '../patterns.js';
 
 export const RANSOM_TIME = 90;
 export const RANSOM_PENALTY = 3;
-export const RANSOM_GOAL = 1300;
-export const BODY_POINTS = 0.28; // 본체에 준 피해 1 당
-export const FILE_POINTS = 32;   // 암호화 파일 하나
-const GOAL_SCALE = { easy: 0.8, normal: 1, hard: 0.9 };
+export const RANSOM_GOAL = 1450;
+export const BODY_POINTS = 0.74; // 본체에 준 피해 1 당
+export const FILE_POINTS = 36;   // 암호화 파일 하나
+const GOAL_SCALE = { easy: 1, normal: 1, hard: 0.9 };
 const INTRO = 3;
 const FAILED = 2.2;
 const DYING = 2.6;
@@ -117,7 +117,14 @@ function* cycle(w, e) {
   }
 }
 
-const SCRIPTS = [files, cycle, pressure({ cycle: 2.4, color: '#ff8fa3' }), hunter(['cage', 'snipe', 'cut'], { every: 1.5, delay: 3 })];
+// 층: 파일(목표) + 장판/벽(cycle) + 조준 압박 + 추적 + 고리. 모두 걸어서 피할 수 있어 대시 잠금 중에도 공정하다.
+const SCRIPTS = [
+  files, cycle,
+  pressure({ cycle: 1.0, color: '#ff8fa3' }),
+  fierce(['cage', 'snipe', 'cut', 'pincer'], { every: 0.7, delay: 2 }),
+  fierce(ZONERS, { every: 1.6, delay: 4 }),
+  halo({ every: 1.9, color: '#ffb3b3' })
+];
 
 function startFight(e, w) {
   const d = e.data;

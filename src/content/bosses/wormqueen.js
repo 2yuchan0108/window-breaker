@@ -3,7 +3,7 @@ import { VIEW, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import { setup, hover } from '../enemies.js';
 import { spawnWorm } from '../virus.js';
-import { amount, pace, ring, shot, zone, curve, predict, hunter, pressure, huntClear } from '../patterns.js';
+import { amount, pace, ring, shot, aimed, zone, curve, predict, pressure, halo, fierce, ZONERS, huntClear } from '../patterns.js';
 
 const SEGMENTS = 8;
 const SEG_DELAY = 0.17; // 몸통이 머리를 따라오는 시간차
@@ -96,17 +96,35 @@ function* slither(w, e) {
   }
 }
 
-// 마디가 머리부터 꼬리까지 차례로 뿌린다.
+// 마디가 머리부터 꼬리까지 차례로 뿌린다. 지금 자리와 가는 쪽을 번갈아 노린다.
 function* ripple(w) {
-  yield 2.0;
+  yield 1.5;
   for (;;) {
     const body = bodyOf(w);
-    for (let i = 0; i < body.length; i += 2) {
-      const aim = predict(w, 0.7, 1, i % 4 ? 'linear' : 'now');
-      shot(w, body[i], aim.x, aim.y, 2.0, { color: COLOR, r: 13 });
-      yield 0.2;
+    for (let i = 0; i < body.length; i++) {
+      const aim = predict(w, 0.7, 1, i % 2 ? 'linear' : 'now');
+      aimed(w, body[i], { n: amount(w, 1), spacing: 70, T: 2.0, color: COLOR, r: 13 });
+      shot(w, body[i], aim.x, aim.y, 2.2, { color: '#e8ff9a', r: 11 });
+      yield 0.16;
     }
-    yield pace(w, 2.4);
+    yield pace(w, 1.3);
+  }
+}
+
+// 점액: 몸통이 지나간 자리와 발밑이 차례로 녹는다.
+function* slime(w) {
+  yield 2.5;
+  for (let k = 0; ; k++) {
+    while (!huntClear(w, 'cage')) yield 0.25;
+    const body = bodyOf(w);
+    const { halfW, halfH } = w.bounds;
+    for (let i = k % 2; i < body.length; i += 3) {
+      zone(w, clamp(body[i].x, -halfW, halfW), clamp(body[i].y, -halfH, halfH), 62, { warn: 1.3, active: 0.3, color: COLOR });
+      yield 0.12;
+    }
+    const aim = predict(w, 0.9, 1, k % 2 ? 'now' : 'linear');
+    zone(w, aim.x, aim.y, 70, { warn: 1.25, color: COLOR });
+    yield pace(w, 2.0);
   }
 }
 
@@ -134,7 +152,7 @@ function* rush(w, e) {
     ring(w, { x: to.x, y: to.y, z: 600 }, { cx: to.x, cy: to.y, R: 210, n: amount(w, 10), T: 2.0, color: '#e8ff9a' });
     yield 0.4;
     e.data.rush = false;
-    yield pace(w, 4.5);
+    yield pace(w, 3.2);
   }
 }
 
@@ -168,16 +186,21 @@ const base = createBoss({
   score: 40000,
   phases: [
     {
-      name: '자기 복제 「REPLICATE」', hint: '알을 부수면 복제 창이 닫힌다', hp: 600, time: 40,
-      scripts: [slither, replicate, ripple, hunter(['cage', 'snipe'], { every: 1.6, delay: 3 })]
+      name: '자기 복제 「REPLICATE」', hint: '알을 부수면 복제 창이 닫힌다', hp: 650, time: 45,
+      scripts: [slither, replicate, ripple, slime, pressure({ cycle: 1.0, color: COLOR }),
+        fierce(['cage', 'snipe', 'line', 'stream'], { every: 0.55, delay: 2 }),
+        fierce(ZONERS, { every: 1.5, delay: 4 })]
     },
     {
-      name: '몸통 돌진 「CRAWL」', hint: '표시된 길에서 벗어나라', hp: 650, time: 40,
-      scripts: [slither, rush, ripple, pressure({ cycle: 2.6, color: COLOR })]
+      name: '몸통 돌진 「CRAWL」', hint: '표시된 길에서 벗어나라', hp: 650, time: 45,
+      scripts: [slither, rush, ripple, pressure({ cycle: 0.95, color: COLOR }),
+        fierce(['cut', 'cage', 'pincer', 'stream'], { every: 0.55, delay: 1.5 }), halo({ every: 2.0, color: '#e8ff9a' })]
     },
     {
-      name: '대증식 「OUTBREAK」', hp: 700, time: 45,
-      scripts: [slither, replicate, rush, fangs, hunter(['line', 'cage', 'pincer'], { every: 1.8, delay: 2 })],
+      name: '대증식 「OUTBREAK」', hp: 750, time: 50,
+      scripts: [slither, replicate, rush, ripple, fangs, pressure({ cycle: 1.1, color: COLOR }),
+        fierce(['line', 'cage', 'pincer', 'snipe'], { every: 0.6, delay: 1.5 }),
+        fierce(ZONERS, { every: 1.6, delay: 5 })],
       enter(w) { windowCmd(w, 'wander', { radius: 60, speed: 0.9, duration: 45 }); }
     }
   ]

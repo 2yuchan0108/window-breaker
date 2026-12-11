@@ -4,7 +4,7 @@ import { VIEW, TAU } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import { spawnIdiot, spawnBomb, BOMB_TIME } from '../overlays.js';
 import { BOMB_TARGETS, spawnWorm } from '../virus.js';
-import { amount, pace, aimed, ring, shot, zone, wall, crossBeam, safeX, safeY, predict, hunter, pressure, huntClear } from '../patterns.js';
+import { amount, pace, aimed, ring, shot, zone, wall, crossBeam, safeX, safeY, predict, pressureLoop, haloLoop, huntLoop, farFrom, heated, ZONERS, huntClear } from '../patterns.js';
 
 const COLOR = '#00f5d4';
 const HOME_Z = 700;
@@ -35,6 +35,14 @@ export const decoy = {
     w.emit('sfx', { name: 'glitch' });
   }
 };
+
+// 압박 층의 발사 지점. 숨은 동안에는 먼 곳 아무 데서나 날아온다(압박이 끊기지 않고, 위치도 새지 않게).
+const source = (w, e) => () => (e.hidden
+  ? farFrom(w.rng.range(-0.8, 0.8) * w.bounds.halfW, w.rng.range(-0.6, 0.4) * w.bounds.halfH)
+  : { x: e.x, y: e.y, z: Math.max(e.z, 750) });
+const press = (opt) => (w, e) => pressureLoop(w, source(w, e), opt);
+const hunt = (types, { every, delay }) => (w, e) => huntLoop(w, source(w, e), types, { every: heated(w, every), delay });
+const rings = (opt) => (w, e) => haloLoop(w, source(w, e), opt);
 
 function blink(w, e, on) {
   e.hidden = on;
@@ -164,16 +172,19 @@ const base = createBoss({
   score: 70000,
   phases: [
     {
-      name: '미공개 취약점 「GLITCH」', hint: '깜빡이는 것은 가짜다', hp: 450, time: 45,
-      scripts: [glitch, pressure({ cycle: 2.6, color: '#9bf6e5' })]
+      name: '미공개 취약점 「GLITCH」', hint: '깜빡이는 것은 가짜다', hp: 600, time: 45,
+      scripts: [glitch, press({ cycle: 0.9, color: '#9bf6e5' }),
+        hunt(['cage', 'snipe', 'cut', 'stream'], { every: 0.55, delay: 2 }), hunt(ZONERS, { every: 1.5, delay: 4 }), rings({ every: 1.8, color: '#9bf6e5' })]
     },
     {
-      name: '창 탈취 「HIJACK」', hint: '창이 튄다. 장판을 보고 움직여라', hp: 600, time: 42,
-      scripts: [hijack, hunter(['cage', 'snipe', 'cut'], { every: 1.7, delay: 3 })]
+      name: '창 탈취 「HIJACK」', hint: '창이 튄다. 장판을 보고 움직여라', hp: 750, time: 45,
+      scripts: [hijack, press({ cycle: 0.95, color: '#9bf6e5' }),
+        hunt(['cage', 'snipe', 'cut', 'pincer'], { every: 0.55, delay: 2 }), rings({ every: 2.0, color: '#c8b6ff' })]
     },
     {
-      name: '제로데이 「0-DAY」', hint: 'Danger 창의 몹은 쏘지 마라', hp: 650, time: 55,
-      scripts: [lastGlitch, chaos, hunter(['snipe', 'cage'], { every: 2.2, delay: 4 })],
+      name: '제로데이 「0-DAY」', hint: 'Danger 창의 몹은 쏘지 마라', hp: 750, time: 55,
+      scripts: [lastGlitch, chaos, press({ cycle: 1.0, color: '#9bf6e5' }),
+        hunt(['snipe', 'cage', 'pincer'], { every: 0.6, delay: 2.5 }), hunt(ZONERS, { every: 1.7, delay: 5 }), rings({ every: 2.0, color: '#9bf6e5' })],
       enter(w) { windowCmd(w, 'shake', { power: 18, duration: 1.0 }); }
     }
   ]
