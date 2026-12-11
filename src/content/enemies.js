@@ -61,34 +61,30 @@ function hover(e, dt, w, behaviour) {
 // ── 행동 스크립트 ──
 function* droneFire(e, w) {
   yield w.rng.range(0.2, 1.2);
-  for (;;) {
-    aimed(w, e, { n: amount(w, 3), spacing: 85, T: 2.4, color: '#ff4d8d' });
-    yield pace(w, 0.9);
-    ring(w, e, { cx: w.player.x, cy: w.player.y, R: 70, n: amount(w, 8, 5), T: 2.8, color: '#ff8fab', r: 8 });
-    yield pace(w, 0.9);
+  for (let k = 0; ; k++) {
+    // 평소엔 한두 발, 세 번째마다 부채꼴
+    aimed(w, e, { n: k % 3 === 2 ? amount(w, 3, 2) : amount(w, 1), spacing: 80, T: 2.2, color: '#ff4d8d', r: 12 });
+    yield pace(w, 1.3);
   }
 }
 
 function* turretFire(e, w) {
   yield 0.4;
-  let k = 0;
-  for (;;) {
+  for (let k = 0; ; k++) {
     const p = w.player;
     if (k % 2 === 0) {
-      const gapAt = w.rng.range(0, TAU);
-      ring(w, e, { cx: p.x, cy: p.y, R: 120, n: amount(w, 26), gapAt, T: 2.5, color: '#ffb703' });
-      yield 0.5;
-      aimed(w, e, { n: 1, T: 2.0, color: '#ffffff' });
+      ring(w, e, { cx: p.x, cy: p.y, R: 105, n: amount(w, 11), gapAt: w.rng.range(0, TAU), T: 2.5, color: '#ffb703' });
+      yield 0.6;
+      aimed(w, e, { n: 1, T: 1.9, color: '#ffffff', r: 13 });
     } else {
       const dir = w.rng.sign();
       const base = w.rng.range(0, TAU);
-      for (let i = 0; i < amount(w, 10); i++) {
-        spokes(w, e, { cx: w.player.x, cy: w.player.y, arms: 3, radii: [60, 140, 220], rot: base + i * 0.22 * dir, T: 2.5, color: '#fb8500', r: 9 });
-        yield 0.16;
+      for (let i = 0; i < amount(w, 5); i++) {
+        spokes(w, e, { cx: p.x, cy: p.y, arms: 3, radii: [60, 170], rot: base + i * 0.3 * dir, T: 2.5, color: '#fb8500' });
+        yield 0.22;
       }
     }
-    k++;
-    yield pace(w, 2.0);
+    yield pace(w, 1.8);
   }
 }
 
@@ -241,7 +237,7 @@ const mine = {
       e.dead = true; // 자폭: 점수 없음
       w.emit('fx', { kind: 'explosion', x: e.x, y: e.y, z: e.z, color: '#ff9f1c', size: 40 });
       w.emit('sfx', { name: 'explode' });
-      ring(w, { x: e.x, y: e.y, z: 600 }, { cx: e.x, cy: e.y, R: 230, n: amount(w, 10), T: 1.8, color: '#ff9f1c' });
+      ring(w, { x: e.x, y: e.y, z: 600 }, { cx: e.x, cy: e.y, R: 230, n: amount(w, 8), T: 1.8, color: '#ff9f1c' });
     }
   }
 };
@@ -281,7 +277,7 @@ const satellite = {
       if (d.charge >= 1) {
         d.charge = 0;
         const p = w.player;
-        ring(w, e, { cx: p.x, cy: p.y, R: 75, n: amount(w, 9), T: 2.1, color: '#ff006e', r: 9 });
+        ring(w, e, { cx: p.x, cy: p.y, R: 75, n: amount(w, 6), T: 2.1, color: '#ff006e', r: 9 });
         shot(w, e, p.x, p.y, 2.5, { kind: 'big', r: 17, color: '#ff006e' });
         w.emit('fx', { kind: 'muzzle', x: e.x, y: e.y, z: e.z, color: '#ff006e' });
       }

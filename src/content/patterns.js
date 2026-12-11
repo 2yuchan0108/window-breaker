@@ -67,34 +67,33 @@ export function spokes(w, from, { cx = 0, cy = 0, arms = 4, radii = [90, 180, 27
   }
 }
 
-const WALL_MAX = 170;
+const WALL_MAX = 54;
 
-// 틈이 있는 벽. 틈은 (gapX,gapY) 중심의 원. 정면에서 통째로 밀려온다.
-// 탄이 크고 촘촘해서 큰 틈이 정답이고, 탄 사이를 비집는 건 고수의 선택.
-export function wall(w, { gapX = 0, gapY = 0, gapR = 95, spacing = 52, T = 2.8, filter = null, ...opt } = {}) {
+// 틈이 있는 벽. 크고 드문 탄이 통째로 밀려온다. 점선 원으로 표시되는 큰 틈이 정답.
+export function wall(w, { gapX = 0, gapY = 0, gapR = 120, T = 2.8, filter = null, ...opt } = {}) {
   const { halfW, halfH } = w.bounds;
-  const hole = gapR / Math.pow(w.diff.density, 0.3);
-  // 창이 커져도 한 장이 WALL_MAX 발 안팎을 넘지 않게 간격을 벌린다
-  const step = Math.max(spacing / Math.pow(w.diff.density, 0.3), Math.sqrt((4 * halfW * halfH) / (WALL_MAX * Math.sqrt(w.diff.density))));
-  const r = Math.min(26, Math.max(20, step * 0.42));
-  const nx = Math.ceil((halfW * 2) / step);
-  const ny = Math.ceil((halfH * 2) / step);
+  // 창 크기와 무관하게 한 장이 WALL_MAX 발 안팎
+  const step = Math.max(80, Math.sqrt((4 * halfW * halfH) / (WALL_MAX * Math.sqrt(w.diff.density))));
+  const r = clamp(step * 0.4, 30, 42);
+  const hole = Math.max(gapR / Math.pow(w.diff.density, 0.3), r + 62);
+  const nx = Math.max(1, Math.round((halfW * 2) / step));
+  const ny = Math.max(1, Math.round((halfH * 2) / step));
   noteWall(w, w.t + flightTime(w, T));
   // 틈은 다른 탄이나 보스에 가려지기 쉬우므로 통과 지점을 도착할 때까지 표시한다
-  w.emit('fx', { kind: 'gap', x: gapX, y: gapY, z: 0, size: hole, life: flightTime(w, T) });
+  w.emit('fx', { kind: 'gap', x: gapX, y: gapY, z: 0, size: hole - r * 0.35, life: flightTime(w, T) });
   for (let i = 0; i <= nx; i++) {
     for (let j = 0; j <= ny; j++) {
       const x = -halfW + (i / nx) * halfW * 2;
       const y = -halfH + (j / ny) * halfH * 2;
       if (Math.hypot(x - gapX, y - gapY) < hole) continue;
       if (filter && !filter(x, y)) continue;
-      shot(w, farFrom(x, y), x, y, T, { r, ...opt });
+      shot(w, farFrom(x, y), x, y, T, { kind: 'ring', r, ...opt });
     }
   }
 }
 
 // 격자(체커보드). parity 0/1 을 번갈아 쏘면 칸을 옮겨 다녀야 한다.
-export function lattice(w, { parity = 0, cell = 120, T = 2.6, ...opt } = {}) {
+export function lattice(w, { parity = 0, cell = 170, T = 2.6, ...opt } = {}) {
   const { halfW, halfH } = w.bounds;
   const nx = Math.ceil(halfW / cell);
   const ny = Math.ceil(halfH / cell);
@@ -104,7 +103,7 @@ export function lattice(w, { parity = 0, cell = 120, T = 2.6, ...opt } = {}) {
       const x = i * cell;
       const y = j * cell;
       if (Math.abs(x) > halfW + 20 || Math.abs(y) > halfH + 20) continue;
-      shot(w, farFrom(x * 0.4, y * 0.4), x, y, T, { kind: 'ring', r: 22, ...opt });
+      shot(w, farFrom(x * 0.4, y * 0.4), x, y, T, { kind: 'ring', r: 30, ...opt });
     }
   }
 }
@@ -255,14 +254,17 @@ export function trackMotion(w, dt) {
   m.vy = vy;
 }
 
-// tau 초 뒤 예상 위치. lead 0 = 현재 위치, 1 = 지금처럼 계속 움직인다고 가정.
-export function predict(w, tau, lead = 1) {
+// tau 초 뒤 예상 위치.
+// mode: 'curve' = 선회까지 읽기, 'linear' = 직선 연장, 'now' = 지금 위치. lead 는 앞서 읽는 비율.
+export const AIM_MODES = ['curve', 'now', 'curve', 'linear'];
+export function predict(w, tau, lead = 1, mode = 'curve') {
+  if (mode === 'now') lead = 0;
   const p = w.player;
   let vx = p.vx || 0;
   let vy = p.vy || 0;
   const speed = Math.hypot(vx, vy);
   if (speed > 470) { vx *= 470 / speed; vy *= 470 / speed; }
-  const o = clamp(motion.get(w)?.turn ?? 0, -3, 3);
+  const o = mode === 'curve' ? clamp(motion.get(w)?.turn ?? 0, -3, 3) : 0;
   let dx = vx * tau;
   let dy = vy * tau;
   if (Math.abs(o) > 0.2) {
@@ -278,7 +280,7 @@ export function predict(w, tau, lead = 1) {
 // 유도탄: 연두색 별인 동안은 따라오고(via 가 있으면 그 지점으로 벌어지고),
 // z≈560 에서 붉게 바뀌며 궤도를 확정한 뒤에는 끝까지 직선이다.
 const HOMING_TIME = 1.3;
-export function lockShot(w, from, { dx = 0, dy = 0, lead = 1, via = null, T1 = HOMING_TIME, r = 14 } = {}) {
+export function lockShot(w, from, { dx = 0, dy = 0, lead = 1, mode = 'curve', via = null, T1 = HOMING_TIME, r = 19 } = {}) {
   const t1 = flightTime(w, T1);
   const z0 = clamp(from.z, 450, 1000);
   const zLock = Math.min(560, z0 * 0.8);
@@ -292,7 +294,7 @@ export function lockShot(w, from, { dx = 0, dy = 0, lead = 1, via = null, T1 = H
       if (b.age >= t1) {
         locked = true;
         const tau = world.diff.lockTime;
-        const aim = predict(world, tau, lead);
+        const aim = predict(world, tau, lead, mode);
         b.vx = (aim.x + dx - b.x) / tau;
         b.vy = (aim.y + dy - b.y) / tau;
         b.vz = -b.z / tau;
@@ -313,6 +315,8 @@ const spread = (w, from, offsets, opt) => {
   for (const [dx, dy] of offsets) lockShot(w, from, { dx, dy, ...opt });
 };
 const circle = (n, R) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * TAU) * R, Math.sin((i / n) * TAU) * R]);
+// 난이도별 값
+const pick = (w, easy, normal, hard) => (w.diff.density < 0.9 ? easy : w.diff.density > 1.1 ? hard : normal);
 // 이동 방향(멈춰 있으면 무작위 방향)
 function heading(w) {
   const { vx = 0, vy = 0 } = w.player;
@@ -323,66 +327,78 @@ function heading(w) {
 }
 
 export const HUNTS = {
-  // 그물: 예상 위치를 덮는 둥근 다발
-  cage(w, from) {
-    const d = w.diff.density;
-    // 탄 간격이 판정 지름과 비슷해 안쪽은 빈틈이 없다 → 통째로 벗어나야 한다
-    const offsets = [[0, 0], ...circle(6, d < 0.9 ? 34 : 31)];
-    offsets.push(...circle(d < 0.9 ? 9 : 12, d < 0.9 ? 66 : 62));
-    if (d > 1.1) offsets.push(...circle(16, 94));
-    spread(w, from, offsets, { lead: 1 });
+  // 그물: 노린 자리를 덮는 작은 다발. 통째로 벗어나야 한다.
+  cage(w, from, mode) {
+    spread(w, from, [[0, 0], ...circle(pick(w, 4, 5, 7), pick(w, 40, 42, 48))], { mode });
   },
   // 길목: 이동 방향을 따라 늘어선 줄
-  line(w, from) {
+  line(w, from, mode) {
     const [hx, hy] = heading(w);
-    const n = amount(w, 7, 4);
-    for (const side of [-17, 17]) {
-      spread(w, from, Array.from({ length: n }, (_, i) => {
-        const k = (i - (n - 1) / 2) * 34;
-        return [hx * k - hy * side, hy * k + hx * side];
-      }), { lead: 1 });
-    }
-  },
-  // 퇴로 차단: 앞길을 가로막는 줄 + 뒤쪽 한 발
-  cut(w, from) {
-    const [hx, hy] = heading(w);
-    const n = amount(w, 5, 3);
+    const n = pick(w, 3, 4, 6);
     spread(w, from, Array.from({ length: n }, (_, i) => {
-      const k = (i - (n - 1) / 2) * 36;
-      return [hx * 40 - hy * k, hy * 40 + hx * k];
-    }), { lead: 1 });
-    spread(w, from, [[-hx * 40, -hy * 40], [0, 0]], { lead: 1 });
+      const k = (i - (n - 1) / 2) * 40;
+      return [hx * k, hy * k];
+    }), { mode });
+  },
+  // 퇴로 차단: 앞길을 가로막는 줄 + 노린 자리 한 발
+  cut(w, from, mode) {
+    const [hx, hy] = heading(w);
+    const n = pick(w, 2, 3, 5);
+    spread(w, from, Array.from({ length: n }, (_, i) => {
+      const k = (i - (n - 1) / 2) * 44;
+      return [hx * 55 - hy * k, hy * 55 + hx * k];
+    }), { mode });
+    spread(w, from, [[0, 0]], { mode: 'now' });
   },
   // 집게: 좌우 가장자리로 크게 벌어졌다가 대각선으로 파고든다
-  pincer(w, from) {
+  pincer(w, from, mode) {
     const { halfW } = w.bounds;
-    const n = amount(w, 3, 2);
+    const n = pick(w, 1, 2, 3);
     for (const side of [-1, 1]) {
       for (let i = 0; i < n; i++) {
         const k = i - (n - 1) / 2;
         lockShot(w, from, {
-          via: { x: side * halfW * 1.15, y: w.player.y + k * 110 },
-          dx: side * 17, dy: k * 36, lead: 1
+          via: { x: side * halfW * 1.15, y: w.player.y + k * 110 }, dx: side * 24, dy: k * 42, mode
         });
       }
     }
   },
   // 조준 연사: 한 발씩 이어서 따라온다. 계속 움직여야 한다.
   *stream(w, from) {
-    const n = amount(w, 7, 4);
+    const n = pick(w, 3, 5, 7);
     for (let i = 0; i < n; i++) {
-      // 번갈아 좌우로 살짝 벌려 쏜다
-      const side = [0, 26, -26, 0][i % 4];
-      const [hx, hy] = heading(w);
-      const lead = [1, 1, 1, 0.7][i % 4];
-      const src = from();
-      for (const wing of [-16, 16]) {
-        lockShot(w, src, { dx: -hy * (side + wing), dy: hx * (side + wing), lead, T1: 1.2 });
-      }
-      yield 0.15;
+      lockShot(w, from(), { mode: AIM_MODES[i % AIM_MODES.length], T1: 1.2 });
+      yield 0.2;
     }
+  },
+  // 저격: 처음부터 직선인 빠른 바늘 몇 발
+  snipe(w, from, mode) {
+    const T = 1.7;
+    const aim = predict(w, 0.8, 1, mode);
+    const n = pick(w, 2, 3, 4);
+    for (let i = 0; i < n; i++) {
+      shot(w, from, aim.x + (i - (n - 1) / 2) * 46, aim.y, T, { kind: 'needle', r: 15, color: '#ffffff' });
+    }
+  },
+  // 포격: 노린 자리에 예고 원
+  strike(w, from, mode) {
+    const aim = predict(w, 0.9, 1, mode);
+    zone(w, aim.x, aim.y, pick(w, 64, 74, 82), { warn: 1.3, active: 0.25, color: '#ff2b4e' });
+  },
+  // 관통 레이저: 노린 자리를 이동 방향에 수직으로 긋는다
+  rail(w, from, mode) {
+    const aim = predict(w, 0.95, 1, mode);
+    const [hx, hy] = heading(w);
+    crossBeam(w, aim.x, aim.y, Math.atan2(hx, -hy), { width: pick(w, 40, 48, 56), warn: 1.3, active: 0.25 });
+  },
+  // 몰이: 가려는 쪽을 장판으로 막고 지금 자리를 저격
+  pin(w, from) {
+    const [hx] = heading(w);
+    vBeam(w, w.player.x + (hx >= 0 ? 125 : -125), { width: 140, warn: 1.3, active: 0.5, color: '#ffbe0b' });
+    HUNTS.snipe(w, from, 'now');
   }
 };
+const HAZARD_HUNTS = new Set(['strike', 'rail', 'pin']);
 
 function noteWall(w, arrival) {
   const list = (walls.get(w) ?? []).filter((t) => t > w.t - 1);
@@ -391,87 +407,54 @@ function noteWall(w, arrival) {
 }
 
 // 벽이나 넓은 장판과 동시에 도착하면 피할 수 없게 되므로 그런 때는 쏘지 않는다.
-export function huntClear(w) {
-  const arrive = w.t + flightTime(w, HOMING_TIME) + w.diff.lockTime;
+export function huntClear(w, type = 'cage') {
+  const hazard = HAZARD_HUNTS.has(type);
+  const arrive = w.t + (hazard ? 1.35 : type === 'snipe' ? flightTime(w, 1.7) : flightTime(w, HOMING_TIME) + w.diff.lockTime);
+  // 추적 장판은 다른 장판이 없을 때만 (겹치면 갇힌다)
+  if (hazard && w.hazards.length > 0) return false;
   if ((walls.get(w) ?? []).some((t) => Math.abs(t - arrive - 0.3) < 0.9)) return false;
   return !w.hazards.some((h) => (h.width > 90 || h.r > 90) && Math.abs(w.t + h.warn - h.age - arrive - 0.3) < 0.8);
 }
 
-// 추적 공격을 번갈아 실행하는 층. source() 는 발사 지점.
+// 추적 공격을 번갈아 실행하는 층. source() 는 발사 지점. 조준 방식도 돌려 가며 쓴다.
 export function* huntLoop(w, source, types, { every = 1, delay = 1.2 } = {}) {
   yield delay;
   for (let i = 0; ; i++) {
-    while (!huntClear(w)) yield 0.25;
     const type = types[i % types.length];
+    while (!huntClear(w, type)) yield 0.25;
     if (type === 'stream') yield* HUNTS.stream(w, source);
-    else HUNTS[type](w, source());
+    else HUNTS[type](w, source(), AIM_MODES[(i + Math.floor(i / types.length)) % AIM_MODES.length]);
     yield w.diff.hunt * every;
   }
 }
-export const hunter = (types, opt) => (w, e) => huntLoop(w, () => muzzle(e), types, opt);
+// 조준 압박: 짧은 연사 세 번 → 휴식. 부채꼴과 작은 고리를 번갈아, 조준 방식도 섞는다.
+export function* pressureLoop(w, source, { cycle = 1.4, delay = 0.8, color = '#ff9ebb' } = {}) {
+  yield delay;
+  for (let i = 0; ; i++) {
+    while (!huntClear(w, 'snipe')) yield 0.25;
+    const ringShape = i % 3 === 2;
+    const T = w.rng.range(1.8, 2.6); // 도착 박자는 매번 다르게
+    for (let k = 0; k < 3; k++) {
+      const from = source();
+      // 압박탄은 지금 위치와 직선 예측만 쓴다(선회 읽기는 유도탄의 몫)
+      const aim = predict(w, 0.75, 1, (i + k) % 2 ? 'linear' : 'now');
+      if (ringShape) {
+        ring(w, from, { cx: aim.x, cy: aim.y, R: 62, n: amount(w, 4, 3), rot: k * 0.6, T, color, r: 13 });
+      } else {
+        const n = amount(w, 4, 2);
+        for (let j = 0; j < n; j++) {
+          shot(w, from, aim.x + (j - (n - 1) / 2) * 68, aim.y + (k - 1) * 26, T, { color, r: 13 });
+        }
+      }
+      yield 0.2;
+    }
+    yield Math.max(0.2, pace(w, cycle) - 0.6);
+  }
+}
+export const pressure = (opt) => (w, e) => pressureLoop(w, () => muzzle(e), opt);
 
-// ── 배경 탄막 층: 보스/먼 곳에서 계속 흘려보내는 읽기 쉬운 모양 ──
-// 반경은 전장 크기에 대한 비율이라 창이 줄어도 같은 모양이 유지된다.
-const unit = (w) => Math.min(w.bounds.halfW, w.bounds.halfH);
 const muzzle = (e) => ({ x: e.x, y: e.y, z: Math.max(e.z, 750) }); // 돌진 중에도 코앞에서 쏘지 않는다
-
-// 회전하는 틈을 가진 고리가 반경을 바꿔 가며 밀려온다.
-export const ringLayer = ({
-  radii = [0.35, 0.7, 1.05], n = 24, every = 0.6, T = 3.1, turn = 0.4, gapW = 1.1,
-  colors = ['#ff8fab'], delay = 0.3, kind = 'orb', r = 9
-} = {}) => function* (w, e) {
-  yield delay;
-  let gap = w.rng.range(0, TAU);
-  const dir = w.rng.sign();
-  for (let i = 0; ; i++) {
-    // 번갈아 한 번은 플레이어를 둘러싸는 고리
-    const mine = i % 2 === 1;
-    const R = radii[i % radii.length] * unit(w);
-    ring(w, muzzle(e), {
-      cx: mine ? w.player.x : 0, cy: mine ? w.player.y : 0, R: mine ? Math.max(65, R * 0.55) : R,
-      n: amount(w, mine ? Math.round(n * 0.75) : n, 8), rot: i * 0.13 * dir,
-      gapAt: gap, gapW, T, color: colors[i % colors.length], kind, r
-    });
-    gap += turn * dir;
-    yield every;
-  }
-};
-
-// 회전 나선. 갈래 수만 난이도를 탄다.
-export const spiralLayer = ({
-  arms = 3, radii = [0.2, 0.5, 0.8, 1.1], every = 0.3, T = 3.0, spin = 0.2, twist = 0.22,
-  colors = ['#c77dff'], delay = 0.3, kind = 'orb', r = 9, flip = 5, minArms = 2
-} = {}) => function* (w, e) {
-  yield delay;
-  let rot = w.rng.range(0, TAU);
-  let dir = w.rng.sign();
-  let clock = 0;
-  for (let i = 0; ; i++) {
-    spokes(w, muzzle(e), {
-      cx: w.player.x * 0.6, cy: w.player.y * 0.6, arms: amount(w, arms, minArms), radii: radii.map((k) => k * unit(w)), rot, twist: twist * dir,
-      T, color: colors[i % colors.length], kind, r
-    });
-    rot += spin * dir;
-    clock += every;
-    if (clock >= flip) { clock = 0; dir = -dir; }
-    yield every;
-  }
-};
-
-// 꽃이 번갈아 비틀리며 피어난다.
-export const flowerLayer = ({
-  R = 1.05, petals = [5, 6], n = 36, every = 0.9, T = 3.1, colors = ['#ffbe0b'], delay = 0.5, kind = 'orb', r = 9
-} = {}) => function* (w, e) {
-  yield delay;
-  for (let i = 0; ; i++) {
-    const mine = i % 2 === 1;
-    flower(w, muzzle(e), {
-      cx: mine ? w.player.x : 0, cy: mine ? w.player.y : 0, R: R * unit(w) * (mine ? 0.6 : 1), petals: petals[i % petals.length], n: amount(w, n, 12), rot: i * 0.45,
-      T, color: colors[i % colors.length], kind, r
-    });
-    yield every;
-  }
-};
+export const hunter = (types, opt) => (w, e) => huntLoop(w, () => muzzle(e), types, opt);
 
 // ── 장판 / 레이저 (플레이어 평면). 선 레이저의 발사음은 엔진이 낸다. ──
 const warnTime = (w, warn) => warn / Math.sqrt(w.diff.bulletSpeed);

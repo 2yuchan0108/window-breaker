@@ -4,8 +4,6 @@ import {
   amount, pace, farFrom, safeX, safeY, ring, wall, lattice, flower, crossBeam, vBeam, hBeam
 } from './patterns.js';
 
-const AMBIENT = ['#7fb8ff', '#b79cff', '#ff8fab'];
-
 // 적 편성. list 항목 = [type, fx, fy, 추가옵션, 앞 항목 뒤 지연]
 function* wave(w, list, timeout = 9) {
   const spawned = [];
@@ -14,64 +12,50 @@ function* wave(w, list, timeout = 9) {
     spawned.push(w.spawnEnemy(type, { x: 0, y: 0, z: 1600, fx, fy, ...opt }));
   }
   let t = 0;
-  let next = 0.3;
-  let k = 0;
-  yield (dt) => {
-    t += dt;
-    // 웨이브 배경 탄막: 먼 곳에서 틈 있는 고리가 천천히 밀려온다
-    if (t >= next) {
-      next += 0.85 / Math.pow(w.diff.density, 0.45);
-      const mine = k % 2 === 1;
-      ring(w, farFrom(), {
-        cx: mine ? w.player.x : 0, cy: mine ? w.player.y : 0,
-        R: Math.min(w.bounds.halfW, w.bounds.halfH) * [0.45, 0.8, 1.15][k % 3], n: amount(w, 24 + 4 * w.stageIndex, 8),
-        gapAt: k * 0.7, gapW: 1.2, rot: k * 0.11, T: 3.2, color: AMBIENT[w.stageIndex], r: 8
-      });
-      k++;
-    }
-    return t >= timeout || spawned.every((e) => e.dead);
-  };
+  yield (dt) => (t += dt) >= timeout || spawned.every((e) => e.dead);
   yield 0.8;
 }
 
 const row = (type, n, fy, delay = 0.25, opt = {}) =>
   Array.from({ length: n }, (_, i) => [type, n === 1 ? 0 : -0.7 + (1.4 * i) / (n - 1), fy, opt, i ? delay : 0]);
 
-// ── 탄막 구간(적 없이 피하기) ──
+// ── 탄막 구간(적 없이 피하기). 웨이브 추적 공격이 함께 날아온다. ──
+// 틈 벽은 한 번에 한 장만
 function* gates(w, count, color) {
   let gx = safeX(w);
   let gy = safeY(w);
   for (let i = 0; i < count; i++) {
-    wall(w, { gapX: gx, gapY: gy, gapR: 110, T: 2.8, color });
+    wall(w, { gapX: gx, gapY: gy, gapR: 130, T: 2.7, color });
     gx = (gx + safeX(w) * 2) / 3;
     gy = (gy + safeY(w) * 2) / 3;
-    yield pace(w, 1.5);
+    yield 3.1;
   }
-  yield 2.2;
+  yield 0.8;
 }
 
+// 플레이어를 둘러싸는 고리: 틈 방향이 돌아간다
 function* tunnelRings(w, count, color) {
   let gap = w.rng.range(0, TAU);
   for (let i = 0; i < count; i++) {
-    ring(w, farFrom(), { cx: w.player.x * 0.8, cy: w.player.y * 0.8, R: 70 + (i % 3) * 70, n: amount(w, 18 + (i % 3) * 8), gapAt: gap, T: 2.6, color });
-    gap += 0.6;
-    yield pace(w, 0.6);
+    ring(w, farFrom(), { cx: w.player.x, cy: w.player.y, R: 85 + (i % 2) * 70, n: amount(w, 12 + (i % 2) * 6), gapAt: gap, T: 2.6, color });
+    gap += 0.9;
+    yield pace(w, 0.8);
   }
   yield 2.0;
 }
 
 function* checker(w, count, color) {
   for (let i = 0; i < count; i++) {
-    lattice(w, { parity: i % 2, cell: 125, T: 2.8, color });
-    yield pace(w, 1.4);
+    lattice(w, { parity: i % 2, T: 2.8, color });
+    yield pace(w, 1.6);
   }
   yield 2.0;
 }
 
 function* blooms(w, count, color) {
   for (let i = 0; i < count; i++) {
-    flower(w, farFrom(), { cx: w.player.x, cy: w.player.y, R: 170, petals: 6, n: amount(w, 40), rot: i * 0.5, color });
-    yield pace(w, 1.0);
+    flower(w, farFrom(), { cx: w.player.x, cy: w.player.y, R: 170, petals: 6, n: amount(w, 24), rot: i * 0.5, color });
+    yield pace(w, 1.1);
   }
   yield 2.0;
 }
@@ -158,9 +142,9 @@ function* stage3(w) {
 
 export const STAGES = [
   { title: 'STAGE 1', name: '부팅 섹터', music: 'stage1', bossMusic: 'boss', boss: 'gatekeeper', waves: stage1,
-    hunts: ['cage', 'line', 'stream'], huntEvery: 1.1 },
+    hunts: ['cage', 'snipe', 'strike', 'line'], huntEvery: 1.15 },
   { title: 'STAGE 2', name: '메모리 협곡', music: 'stage2', bossMusic: 'boss', boss: 'compressor', waves: stage2,
-    hunts: ['cage', 'stream', 'pincer', 'line'], huntEvery: 1 },
+    hunts: ['cage', 'rail', 'pincer', 'stream', 'strike'], huntEvery: 1 },
   { title: 'STAGE 3', name: '커널 코어', music: 'stage3', bossMusic: 'finalBoss', boss: 'root', waves: stage3,
-    hunts: ['cage', 'pincer', 'cut', 'stream'], huntEvery: 1 }
+    hunts: ['cage', 'pin', 'cut', 'strike', 'pincer'], huntEvery: 0.95 }
 ];

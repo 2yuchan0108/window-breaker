@@ -3,7 +3,7 @@ import { clamp } from '../core/shared.js';
 import { createScript } from './script.js';
 import { calmWindow } from './boss.js';
 import { STAGES } from './stages.js';
-import { trackMotion, huntLoop, farFrom } from './patterns.js';
+import { trackMotion, huntLoop, pressureLoop, farFrom } from './patterns.js';
 
 // 웨이브 중 추적 공격은 살아 있는 적에게서 나간다.
 function waveSource(world) {
@@ -26,8 +26,9 @@ function* campaign(world, start, flow) {
     if (s === start) for (let i = 0; i < s * 2; i++) world.spawnItem('power', (i - 1.5) * 40, 100, 500);
     yield 2.5;
     flow.hunt = createScript(huntLoop(world, () => waveSource(world), stage.hunts, { every: stage.huntEvery, delay: 3 }));
+    flow.press = createScript(pressureLoop(world, () => waveSource(world), { cycle: 1.6 - s * 0.1, delay: 3 }));
     yield* stage.waves(world);
-    flow.hunt = null;
+    flow.hunt = flow.press = null;
 
     let t = 0;
     yield (dt) => (t += dt) > 6 || world.enemies.every((e) => e.dead);
@@ -57,7 +58,7 @@ function* campaign(world, start, flow) {
 // 엔진은 첫 update 때 director 를 만든다(그때 world.startStage 가 설정돼 있다).
 export function createDirector(world, { startStage = 0 } = {}) {
   let script = null;
-  const flow = { hunt: null };
+  const flow = { hunt: null, press: null };
   // 게임이 끝나면(패배 포함) 창을 반드시 원상복구한다.
   world.on('state', () => calmWindow(world));
   return {
@@ -70,6 +71,7 @@ export function createDirector(world, { startStage = 0 } = {}) {
       trackMotion(world, dt);
       script.update(dt);
       flow.hunt?.update(dt);
+      flow.press?.update(dt);
     }
   };
 }

@@ -3,8 +3,7 @@ import { TAU } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import {
   amount, pace, farFrom, safeX, safeY, aimed, ring, wall, flower, spokes, lattice, curve,
-  retarget, beam, crossBeam, zone,
-  ringLayer, spiralLayer, flowerLayer, hunter
+  retarget, beam, crossBeam, zone, hunter, pressure
 } from '../patterns.js';
 
 let serial = 0;
@@ -25,9 +24,9 @@ function* sudoFlower(w, e) {
   for (;;) {
     for (let i = 0; i < 3; i++) {
       flower(w, e, {
-        cx: i === 1 ? w.player.x : 0, cy: i === 1 ? w.player.y : 0,
-        R: Math.min(260, w.bounds.halfH * 0.95) - i * 30, petals: 5 + i, n: amount(w, 36),
-        rot, T: 2.6, color: ['#ff006e', '#ff5d8f', '#ffbe0b'][i]
+        cx: w.player.x, cy: w.player.y,
+        R: 230 - i * 55, petals: 5 + i, n: amount(w, 22 - i * 3),
+        rot, T: 2.6, r: 11, color: ['#ff006e', '#ff5d8f', '#ffbe0b'][i]
       });
       rot += 0.4;
       yield pace(w, 0.75);
@@ -40,10 +39,10 @@ function* sudoCurves(w, e) {
   yield 3.0;
   for (;;) {
     const p = w.player;
-    const n = amount(w, 5);
+    const n = amount(w, 4, 2);
     for (let i = 0; i < n; i++) {
       const s = i % 2 ? 1 : -1;
-      curve(w, e, p.x + s * i * 14, p.y, { ax: s * 280, ay: (i - n / 2) * 40, T: 2.3, color: '#ffffff' });
+      curve(w, e, p.x + s * i * 14, p.y, { ax: s * 280, ay: (i - n / 2) * 40, T: 2.3, color: '#ffffff', r: 13 });
       yield 0.14;
     }
     yield pace(w, 2.6);
@@ -80,10 +79,10 @@ function* watchdogBarrage(w, e) {
   yield 2.5;
   let parity = 0;
   for (;;) {
-    lattice(w, { parity, cell: 130, T: 3.0, color: '#8338ec' });
+    lattice(w, { parity, T: 3.0, color: '#8338ec' });
     parity ^= 1;
     yield pace(w, 2.2);
-    if (!e.invulnerable) ring(w, e, { R: 160, n: amount(w, 20), gapAt: w.rng.range(0, TAU), T: 2.4, color: '#ff006e' });
+    if (!e.invulnerable) ring(w, e, { cx: w.player.x, cy: w.player.y, R: 130, n: amount(w, 14), gapAt: w.rng.range(0, TAU), T: 2.4, color: '#ff006e' });
     yield pace(w, 1.0);
   }
 }
@@ -125,7 +124,7 @@ function* killProcess(w, e) {
     yield 0.8;
     const gap = w.rng.range(0, TAU);
     for (let i = 0; i < 3; i++) {
-      ring(w, e, { R: 90 + i * 90, n: amount(w, 16 + i * 8), gapAt: gap + i * 0.4, T: 2.4, color: '#3a86ff' });
+      ring(w, e, { cx: w.player.x, cy: w.player.y, R: 80 + i * 80, n: amount(w, 10 + i * 4), gapAt: gap + i * 0.9, T: 2.4, color: '#3a86ff', r: 11 });
       yield 0.3;
     }
     yield 1.6;
@@ -138,13 +137,16 @@ function* panicSpiral(w, e) {
   let rot = 0;
   let dir = 1;
   for (;;) {
-    for (let i = 0; i < amount(w, 14); i++) {
-      spokes(w, e, { cx: w.player.x * 0.5, cy: w.player.y * 0.5, arms: Math.min(6, amount(w, 4, 3)), radii: [100, 220], rot, twist: 0.3 * dir, T: 2.4, color: '#ff006e', r: 9 });
-      rot += 0.15 * dir;
-      yield 0.24;
+    for (let i = 0; i < amount(w, 12); i++) {
+      spokes(w, e, {
+        cx: w.player.x * 0.6, cy: w.player.y * 0.6, arms: 4, radii: [90, 230], rot, twist: 0.35 * dir,
+        T: 2.4, color: '#ff006e', r: 11
+      });
+      rot += 0.17 * dir;
+      yield 0.26;
     }
     dir = -dir;
-    yield 2.6;
+    yield 2.4;
   }
 }
 
@@ -183,31 +185,22 @@ export default createBoss({
   score: 60000,
   phases: [
     {
-      name: '권한 상승 「SUDO」', hp: 1150, time: 40, scripts: [
-        sudoFlower, sudoCurves, hunter(['pincer', 'cage']),
-        spiralLayer({ arms: 3, radii: [0.3, 0.7, 1.1], every: 0.33, colors: ['#8338ec', '#b79cff'] })
-      ],
+      name: '권한 상승 「SUDO」', hp: 1150, time: 40,
+      scripts: [pressure({ cycle: 2.0 }), sudoFlower, sudoCurves, hunter(['pincer', 'cage', 'strike'])],
       enter(w) { windowCmd(w, 'wander', { radius: 70, speed: 0.8, duration: 40 }); }
     },
     {
       name: '감시 데몬 「WATCHDOG」', hint: '감시 창을 먼저 파괴하라', hp: 700, time: 48,
-      scripts: [
-        watchdog, watchdogBarrage, hunter(['stream', 'line']),
-        ringLayer({ radii: [0.4, 0.75, 1.1], n: 28, every: 0.65, colors: ['#ff006e', '#ff5d8f'], delay: 1.2 })
-      ],
+      scripts: [pressure({ cycle: 0.95 }), watchdog, watchdogBarrage, hunter(['rail', 'line', 'cage'], { every: 1.1 })],
       enter(w) { windowCmd(w, 'resize', { width: 900, height: 700, duration: 1.0 }); }
     },
-    { name: '강제 종료 「KILL -9」', hint: '팝업이 열리는 자리를 피하라', hp: 1200, time: 40, scripts: [
-      killProcess, hunter(['cage', 'cut']),
-      spiralLayer({ arms: 4, radii: [0.25, 0.65, 1.05], every: 0.3, colors: ['#3a86ff', '#8ecae6'], delay: 0.8, minArms: 3 })
-    ] },
+    {
+      name: '강제 종료 「KILL -9」', hint: '팝업이 열리는 자리를 피하라', hp: 1200, time: 40,
+      scripts: [pressure({ cycle: 0.9 }), killProcess, hunter(['cage', 'cut', 'snipe'])]
+    },
     {
       name: '커널 패닉 「KERNEL PANIC」', hint: '마지막 발악', hp: 1400, time: 50,
-      scripts: [
-        panicSpiral, panicEvents, hunter(['cage', 'pincer', 'line', 'stream'], { every: 0.85 }),
-        flowerLayer({ petals: [5, 7, 9], n: 35, every: 1.35, colors: ['#ffbe0b', '#fb5607', '#8338ec'] }),
-        ringLayer({ radii: [1.2, 1.45], n: 29, every: 1.3, turn: 0.3, colors: ['#3a86ff'], delay: 1, kind: 'star' })
-      ],
+      scripts: [pressure({ cycle: 2.6 }), panicSpiral, panicEvents, hunter(['cage', 'pincer', 'strike', 'stream', 'pin'], { every: 0.85 })],
       enter(w) {
         windowCmd(w, 'resize', { width: 860, height: 680, duration: 1.0 });
         windowCmd(w, 'wander', { radius: 140, speed: 1.3, duration: 50 });

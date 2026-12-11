@@ -244,3 +244,43 @@ for (const difficulty of DIFFS) {
     assert.ok(worst < 6, `marker error ${worst.toFixed(1)}px`);
   });
 }
+
+// 탄 수 회귀 방지: 위협은 조준/유도/장판에서 나온다. 화면을 탄으로 덮지 않는다.
+const BUDGET = {
+  easy: { waves: 40, boss: 55, max: 150 },
+  normal: { waves: 45, boss: 65, max: 150 },
+  hard: { waves: 60, boss: 80, max: 220 }
+};
+for (const difficulty of DIFFS) {
+  test(`탄 수 상한: ${difficulty}`, { skip: !hasEngine }, async () => {
+    const { createWorld } = await import('../src/core/world.js');
+    const limit = BUDGET[difficulty];
+    for (let stage = 0; stage < 3; stage++) {
+      const w = createWorld({ difficulty, seed: 12345, content });
+      w.startStage = stage;
+      w.god = true;
+      const acc = new Map();
+      for (let i = 0; i < 60 * 600 && w.state === 'playing' && (i < 5 || w.stageIndex === stage); i++) {
+        const t = w.boss ?? w.enemies.find((e) => !e.dead);
+        w.update(DT, {
+          moveX: Math.max(-1, Math.min(1, ((t?.x ?? 0) - w.player.x) / 60)),
+          moveY: Math.max(-1, Math.min(1, ((t?.y ?? 100) - w.player.y) / 60)),
+          fire: true
+        });
+        const key = w.boss ? `boss p${w.boss.phase}` : 'waves';
+        const n = w.bullets.filter((b) => b.z > 0).length;
+        const a = acc.get(key) ?? { sum: 0, frames: 0, max: 0 };
+        a.sum += n;
+        a.frames++;
+        a.max = Math.max(a.max, n);
+        acc.set(key, a);
+      }
+      for (const [key, a] of acc) {
+        const avg = a.sum / a.frames;
+        const cap = key === 'waves' ? limit.waves : limit.boss;
+        assert.ok(avg <= cap, `S${stage + 1} ${key} 평균 ${avg.toFixed(0)} > ${cap}`);
+        assert.ok(a.max <= limit.max, `S${stage + 1} ${key} 최대 ${a.max} > ${limit.max}`);
+      }
+    }
+  });
+}

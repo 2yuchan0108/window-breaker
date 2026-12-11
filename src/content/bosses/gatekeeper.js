@@ -2,50 +2,35 @@
 import { TAU, lerp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import {
-  amount, pace, farFrom, safeX, safeY, aimed, ring, wall, spokes, curve, zone, vBeam, hBeam,
-  ringLayer, hunter
+  amount, pace, farFrom, safeX, safeY, aimed, ring, wall, spokes, curve, zone, vBeam, hBeam, hunter, pressure
 } from '../patterns.js';
 
-// 1) 조준 산탄 + 틈 있는 동심원
+// 1) 출입 검문: 플레이어를 둘러싸는 두 겹 고리(틈이 있다) → 숨 고르기
 function* accessDenied(w, e) {
   yield 0.6;
   for (;;) {
-    for (let i = 0; i < 3; i++) {
-      aimed(w, e, { n: amount(w, 3), spacing: 85, T: 2.1, color: '#ff4d8d' });
-      yield pace(w, 0.55);
-    }
-    yield 0.5;
     const gap = w.rng.range(0, TAU);
-    ring(w, e, { cx: w.player.x, cy: w.player.y, R: 85, n: amount(w, 20), gapAt: gap, T: 2.6, color: '#ffd166' });
-    yield 0.35;
-    ring(w, e, { R: 240, n: amount(w, 30), gapAt: gap + 0.5, T: 2.6, color: '#ffb703' });
-    yield pace(w, 1.6);
+    const p = w.player;
+    ring(w, e, { cx: p.x, cy: p.y, R: 90, n: amount(w, 13), gapAt: gap, T: 2.4, color: '#ffd166', r: 11 });
+    yield 0.5;
+    ring(w, e, { cx: p.x, cy: p.y, R: 190, n: amount(w, 22), gapAt: gap + 1.2, T: 2.4, color: '#ffb703', r: 11 });
+    yield 0.6;
+    for (let i = 0; i < 2; i++) {
+      aimed(w, e, { n: amount(w, 3), spacing: 85, T: 1.9, color: '#ff4d8d', r: 12 });
+      yield pace(w, 0.5);
+    }
+    yield pace(w, 1.0);
   }
 }
 
-// 벽 간격: 벽 장수가 곧 탄 수라서 난이도별로 따로 정한다
-const wallGap = (w) => (w.diff.density > 1.1 ? 1.6 : w.diff.density < 0.9 ? 3.2 : 2.9);
-
-// 2) 포트 스캔: 틈이 조금씩 옮겨가는 벽 → 차례로 훑는 레이저
+// 2) 포트 스캔: 틈 벽 한 장 → 차례로 훑는 레이저
 function* portScan(w, e) {
   yield 0.8;
   for (;;) {
-    let gx = safeX(w);
-    let gy = safeY(w) * 0.6;
-    for (let i = 0; i < (w.diff.density > 1.1 ? 4 : 3); i++) {
-      wall(w, { gapX: gx, gapY: gy, gapR: 110, T: 2.8, color: '#8ecae6' });
-      gx = lerp(gx, safeX(w), 0.7);
-      gy = lerp(gy, safeY(w), 0.5);
-      yield wallGap(w);
-    }
-    yield 1.4;
-    // 벽이 지나간 뒤: 레이저 사이로 회전 고리
-    let gap = w.rng.range(0, TAU);
-    for (let i = 0; i < 6; i++) {
-      ring(w, e, { cx: w.player.x, cy: w.player.y, R: 60 + (i % 3) * 75, n: amount(w, 24), gapAt: gap, T: 2.8, color: '#bde0fe', r: 9 });
-      gap += 0.45;
-      yield 0.3;
-    }
+    wall(w, { gapX: safeX(w), gapY: safeY(w) * 0.6, gapR: 125, T: 2.7, color: '#8ecae6' });
+    yield 1.5;
+    ring(w, e, { cx: w.player.x, cy: w.player.y, R: 200, n: amount(w, 18), gapAt: w.rng.range(0, TAU), T: 2.8, color: '#bde0fe' });
+    yield 1.7;
     const dir = w.rng.sign();
     const vertical = w.rng() < 0.6;
     for (let i = 0; i < 5; i++) {
@@ -54,8 +39,11 @@ function* portScan(w, e) {
       else hBeam(w, k * w.bounds.halfH, { width: 60, warn: 1.0, active: 0.3 });
       yield 0.42;
     }
-    aimed(w, e, { n: amount(w, 3), T: 2.0, color: '#ffffff' });
-    yield 1.8;
+    for (let i = 0; i < 3; i++) {
+      aimed(w, e, { n: amount(w, 3), spacing: 75, T: 1.9, color: '#ffffff', r: 12 });
+      yield pace(w, 0.4);
+    }
+    yield 1.0;
   }
 }
 
@@ -65,13 +53,13 @@ function* lockdownSpiral(w, e) {
   let dir = 1;
   for (;;) {
     const base = w.rng.range(0, TAU);
-    const beats = amount(w, 16);
+    const beats = amount(w, 12);
     for (let i = 0; i < beats; i++) {
       spokes(w, e, {
-        arms: 3, radii: [80, 170, 270], rot: base + i * 0.17 * dir, T: 2.4,
-        color: i % 2 ? '#ff4d8d' : '#ff8fab'
+        cx: w.player.x * 0.5, cy: w.player.y * 0.5, arms: 3, radii: [80, 220], rot: base + i * 0.22 * dir,
+        T: 2.4, color: i % 2 ? '#ff4d8d' : '#ff8fab', r: 11
       });
-      yield 3.4 / beats;
+      yield 3.0 / beats;
     }
     dir = -dir;
     yield 1.0;
@@ -87,20 +75,13 @@ function* lockdownSpiral(w, e) {
     w.emit('shake', { power: 16, duration: 0.5 });
     w.emit('sfx', { name: 'bigExplode' });
     windowCmd(w, 'shake', { power: 18, duration: 0.5 });
-    ring(w, { x: tx, y: ty, z: 700 }, { cx: tx, cy: ty, R: 260, n: amount(w, 20), T: 2.0, color: '#ffd166' });
+    ring(w, { x: tx, y: ty, z: 700 }, { cx: tx, cy: ty, R: 240, n: amount(w, 14), T: 2.0, color: '#ffd166' });
     yield 0.3;
     e.data.override = null;
-    yield 1.6;
-  }
-}
-
-function* lockdownSide(w) {
-  yield 3;
-  for (;;) {
-    const p = w.player;
-    curve(w, farFrom(-200, 0), p.x, p.y, { ax: -260, T: 2.6, color: '#ffffff' });
-    curve(w, farFrom(200, 0), p.x, p.y, { ax: 260, T: 2.6, color: '#ffffff' });
-    yield pace(w, 2.3);
+    yield 1.4;
+    curve(w, farFrom(-200, 0), w.player.x, w.player.y, { ax: -260, T: 2.4, color: '#ffffff', r: 13 });
+    curve(w, farFrom(200, 0), w.player.x, w.player.y, { ax: 260, T: 2.4, color: '#ffffff', r: 13 });
+    yield 0.8;
   }
 }
 
@@ -112,20 +93,18 @@ export default createBoss({
   r: 100,
   score: 20000,
   phases: [
-    { name: '접근 거부 「ACCESS DENIED」', hp: 750, time: 38, scripts: [
-      accessDenied, hunter(['cage', 'stream']),
-      ringLayer({ radii: [0.45, 0.8, 1.15], n: 25, every: 0.48, colors: ['#ff8fab', '#ffc2d1'] })
-    ] },
     {
-      name: '포트 스캔 「PORT SCAN」', hint: '벽의 틈을 찾아라', hp: 750, time: 38, scripts: [portScan, hunter(['line', 'cage'])],
+      name: '접근 거부 「ACCESS DENIED」', hp: 750, time: 38,
+      scripts: [pressure({ cycle: 1.0 }), accessDenied, hunter(['cage', 'strike', 'snipe'], { every: 1.1 })]
+    },
+    {
+      name: '포트 스캔 「PORT SCAN」', hint: '벽의 틈을 찾아라', hp: 750, time: 38,
+      scripts: [pressure({ cycle: 1.8 }), portScan, hunter(['line', 'cage'])],
       enter(w) { windowCmd(w, 'resize', { width: 1120, height: 760, duration: 1.2 }); }
     },
     {
       name: '완전 봉쇄 「LOCKDOWN」', hint: '붉은 원에서 벗어나라', hp: 850, time: 42,
-      scripts: [
-        lockdownSpiral, lockdownSide, hunter(['pincer', 'cage']),
-        ringLayer({ radii: [0.55, 1.15, 0.85], n: 26, every: 0.52, turn: -0.5, colors: ['#ffd166'], delay: 2 })
-      ],
+      scripts: [pressure({ cycle: 1.15 }), lockdownSpiral, hunter(['pincer', 'cage', 'rail'])],
       enter(w) { windowCmd(w, 'shake', { power: 14, duration: 1.0 }); }
     }
   ]
