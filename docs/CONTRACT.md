@@ -19,7 +19,7 @@ world 필드/메서드:
 - `rng` (shared.createRng), `t`, `time`(=t), `diff` (content.DIFFICULTIES[difficulty])
 - `bounds`, `setBounds(halfW, halfH)`  (플레이어를 즉시 안으로 clamp)
 - `state`: 'playing' | 'gameover' | 'clear'
-- `update(dt, input)` — dt 고정 1/60. input = `{moveX,moveY(-1..1), fire, focus, bombPressed, dashPressed}`
+- `update(dt, input)` — dt 고정 1/60. input = `{moveX,moveY(-1..1), fire, focus, bombPressed, dashPressed, aim?}` (aim = `src/core/aim.js` 가 만든 마우스 조준점 `{x,y,z,target}`)
 - `player`: `{x,y,vx,vy,hp,maxHp,bombs,power(1..5),overdrive(0..1),overdriveTime,invuln,dashTime,dashCooldown,focus,hitR,grazeR,firing,alive}`
 - `bullets` (적 탄), `shots` (아군 탄), `enemies`, `hazards`, `items` : 배열. 죽은 객체는 update 끝에서 제거.
 - `boss`: 현재 보스 enemy 또는 null

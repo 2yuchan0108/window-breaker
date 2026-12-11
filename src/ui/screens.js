@@ -56,15 +56,16 @@ export function howto() {
     <div class="howto">
       <dl>
         ${row(['WASD', '방향키'], '이동')}
-        ${row(['Space', 'J', 'Z'], '정면 사격')}
+        ${row(['마우스'], '조준')}
+        ${row(['왼쪽 클릭'], '사격 (누르고 있기)')}
         ${row(['Shift'], '정밀 이동 · 판정점 표시')}
-        ${row(['K', 'X'], '폭탄 (탄 소거)')}
-        ${row(['L', 'C'], '대시 (잠깐 무적)')}
+        ${row(['Space'], '대시 (잠깐 무적)')}
+        ${row(['E'], '폭탄 (탄 소거)')}
         ${row(['Esc', 'P'], '일시정지')}
         <dt class="pad">게임패드</dt><dd class="pad">스틱 이동 · A 사격 · B 폭탄 · X 대시 · RB 정밀</dd>
       </dl>
       <ul>
-        <li><i class="ico reticle"></i><span><b>레티클</b>이 연두색이 되면 정면의 적에게 맞습니다.</span></li>
+        <li><i class="ico reticle"></i><span><b>레티클</b>을 적에게 올리면 연두색이 되고, 그 적을 향해 쏩니다.</span></li>
         <li><i class="ico marker"></i><span><b>착탄 마커</b>: 줄어드는 원이 겹치는 순간 탄이 닿습니다. 노란 눈금이 뜨면 비키세요.</span></li>
         <li><i class="ico graze"></i><span>탄을 스치면(<b>그레이즈</b>) 점수와 오버드라이브가 찹니다.</span></li>
         <li><i class="ico zone"></i><span>점선 <b>장판·레이저</b>는 안쪽이 다 차면 발사됩니다.</span></li>

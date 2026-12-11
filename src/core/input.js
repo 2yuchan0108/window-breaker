@@ -1,14 +1,13 @@
-// 키보드 + 게임패드 입력. e.code 를 쓰므로 한글 입력기 상태에서도 동작한다.
+// 키보드 + 마우스(조준/사격) + 게임패드 입력. e.code 를 쓰므로 한글 입력기 상태에서도 동작한다.
 
 const KEYS = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
-  fire: ['Space', 'KeyJ', 'KeyZ'],
   focus: ['ShiftLeft', 'ShiftRight'],
-  bomb: ['KeyK', 'KeyX'],
-  dash: ['KeyL', 'KeyC'],
+  bomb: ['KeyE'],
+  dash: ['Space'],
   pause: ['Escape', 'KeyP']
 };
 
@@ -30,6 +29,8 @@ export function createInput(target = window) {
   let bombLatch = false;
   let dashLatch = false;
   let pauseLatch = false;
+  let pointer = null; // 마지막 커서 위치 (창 좌표)
+  let mouseFire = false;
   // null = 아직 모름. 처음 읽을 때 이미 눌려 있던 버튼은 새 입력으로 치지 않는다.
   let padBomb = null;
   let padDash = null;
@@ -50,8 +51,16 @@ export function createInput(target = window) {
     held.delete(e.code);
   }
 
+  function onPointer(e) {
+    pointer = { x: e.clientX, y: e.clientY };
+    // 제목 줄(창 끌기, 닫기 버튼)을 누른 것은 사격이 아니다
+    if (e.type === 'pointerdown') mouseFire = e.button === 0 && !e.target?.closest?.('#titlebar');
+    else if (!(e.buttons & 1)) mouseFire = false;
+  }
+
   function reset() {
     held.clear();
+    mouseFire = false;
     bombLatch = dashLatch = pauseLatch = false;
     padBomb = padDash = padPause = null;
   }
@@ -60,12 +69,15 @@ export function createInput(target = window) {
   target.addEventListener('keydown', onKeyDown, true);
   target.addEventListener('keyup', onKeyUp, true);
   target.addEventListener('blur', reset);
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+    target.addEventListener(type, onPointer, true);
+  }
 
   function sample() {
     const pad = readPad();
     let moveX = (down('right') ? 1 : 0) - (down('left') ? 1 : 0);
     let moveY = (down('down') ? 1 : 0) - (down('up') ? 1 : 0);
-    let fire = down('fire');
+    let fire = mouseFire;
     let focus = down('focus');
     let bombPressed = bombLatch;
     let dashPressed = dashLatch;
@@ -96,7 +108,8 @@ export function createInput(target = window) {
     return {
       moveX: Math.max(-1, Math.min(1, moveX)),
       moveY: Math.max(-1, Math.min(1, moveY)),
-      fire, focus, bombPressed, dashPressed
+      fire, focus, bombPressed, dashPressed,
+      ...(pointer && { pointer })
     };
   }
 

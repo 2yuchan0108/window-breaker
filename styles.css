@@ -478,3 +478,6 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .logo span::after { animation: none; }
 }
+
+/* 플레이 중에는 레티클이 커서 역할 */
+body.playing #game, body.playing #ui { cursor: none; }

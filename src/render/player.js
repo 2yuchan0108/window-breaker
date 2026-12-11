@@ -8,6 +8,7 @@ const SHOT_R = 14; // 조준 정렬 판정에 쓰는 대략적인 샷 반경
 export function findTarget(world) {
   const p = world.player;
   if (!p) return null;
+  if (world.aim) return world.aim.target && !world.aim.target.dead ? world.aim.target : null;
   let best = null;
   for (const e of world.enemies ?? []) {
     if (e.dead || !(e.z > 10)) continue;
@@ -48,14 +49,20 @@ export function createPlayerView() {
     const target = findTarget(world);
     lock = target ? Math.min(1, lock + dt * 8) : Math.max(0, lock - dt * 6);
     const color = target ? '#d8ff5e' : '#5ff4ff';
-    const endZ = target ? target.z : VIEW.Z_FAR;
+    const aim = world.aim;
+    const endZ = aim ? aim.z : target ? target.z : VIEW.Z_FAR;
+    // 조준선은 기체에서 조준점까지 이어진다 (마우스가 없으면 정면)
+    const along = (z) => {
+      const k = aim ? z / endZ : 0;
+      return project(p.x + (aim ? (aim.x - p.x) * k : 0), p.y + (aim ? (aim.y - p.y) * k : 0), z, view);
+    };
 
     // 깊이 방향 점선 조준선: 일정한 월드 간격이라 거리감이 읽힌다
     ctx.lineCap = 'round';
     const flow = (t * 240) % 110;
     for (let z = 60 + flow; z < endZ; z += 110) {
-      const a = project(p.x, p.y, z, view);
-      const b = project(p.x, p.y, Math.min(endZ, z + 48), view);
+      const a = along(z);
+      const b = along(Math.min(endZ, z + 48));
       ctx.strokeStyle = rgba(color, (target ? 0.55 : 0.3) * (1 - (z / VIEW.Z_FAR) * 0.6));
       ctx.lineWidth = Math.max(0.8, 2.6 * a.s);
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
@@ -64,7 +71,7 @@ export function createPlayerView() {
     ctx.lineWidth = 1;
     for (const z of [220, 620]) {
       if (z > endZ - 80) continue;
-      const q = project(p.x, p.y, z, view);
+      const q = along(z);
       const s = 30 * q.s;
       ctx.strokeStyle = rgba(color, 0.35);
       ctx.beginPath();
@@ -78,7 +85,7 @@ export function createPlayerView() {
       ctx.stroke();
     }
 
-    const q = project(p.x, p.y, target ? target.z : 900, view);
+    const q = aim ? project(aim.x, aim.y, aim.z, view) : project(p.x, p.y, target ? target.z : 900, view);
     const r = Math.max(9, 30 * q.s);
     ctx.strokeStyle = rgba(color, target ? 0.95 : 0.6);
     ctx.lineWidth = 1.6;

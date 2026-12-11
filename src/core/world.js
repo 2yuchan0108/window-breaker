@@ -468,9 +468,18 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
   }
 
   function addShot(kind, x, vx, damage) {
+    const vz = kind === 'homing' ? TUNE.homingSpeed : TUNE.shotSpeed;
+    let vy = 0;
+    const aim = world.aim;
+    if (aim) {
+      // 조준점에서 모이도록 기울인다. vx 는 샷마다의 퍼짐으로 더해진다.
+      const time = Math.max(120, aim.z) / vz;
+      vx += (aim.x - x) / time;
+      vy = (aim.y - player.y) / time;
+    }
     world.shots.push({
       kind, x, y: player.y, z: 0, prevZ: -30,
-      vx, vy: 0, vz: kind === 'homing' ? TUNE.homingSpeed : TUNE.shotSpeed,
+      vx, vy, vz,
       power: damage * (player.overdriveTime > 0 ? TUNE.odDamage : 1),
       r: SHOT_R[kind], age: 0, dead: false
     });
@@ -823,6 +832,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
   // ---------------------------------------------------------------- 루프
 
   function update(dt, input = {}) {
+    world.aim = input?.aim ?? null;
     // main.js 가 startStage 를 설정하고 이벤트를 구독한 뒤에 director 를 만든다.
     director ??= content.createDirector(world);
     world.t += dt;

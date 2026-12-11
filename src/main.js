@@ -2,6 +2,7 @@
 import { VIEW } from './core/shared.js';
 import { createWorld } from './core/world.js';
 import { createInput } from './core/input.js';
+import { aimFromScreen } from './core/aim.js';
 import * as content from './content/index.js';
 import { createRenderer } from './render/renderer.js';
 import { createUI } from './ui/ui.js';
@@ -75,7 +76,14 @@ function start(d, opts = {}) {
   hitstop = 0;
   acc = 0;
   ui.hide();
+  input.reset(); // 메뉴에서 누른 Space 가 시작하자마자 대시가 되지 않게
+  setCursorHidden(true);
   resize();
+}
+
+// 플레이 중에는 조준 레티클이 커서를 대신한다
+function setCursorHidden(hidden) {
+  document.body.classList.toggle('playing', hidden);
 }
 
 function finish(state) {
@@ -89,6 +97,7 @@ function finish(state) {
   endTimer = setTimeout(() => {
     if (world !== ended) return;
     windowFx.reset();
+    setCursorHidden(false);
     const result = {
       score: ended.score, difficulty, stats: ended.stats, graze: ended.graze,
       hiCombo: ended.hiCombo, hiScore: hi[difficulty], isNewRecord
@@ -102,6 +111,7 @@ function setPaused(p) {
   if (!world || world.state !== 'playing') return;
   paused = p;
   windowFx.pause(p);
+  setCursorHidden(!p);
   input.reset();
   if (p) ui.showPause();
   else { ui.hide(); audio.resume(); }
@@ -112,6 +122,7 @@ function toTitle() {
   world = null;
   paused = false;
   windowFx.reset();
+  setCursorHidden(false);
   audio.music('title');
   ui.showTitle({ hiScores: loadHi() });
 }
@@ -160,6 +171,9 @@ function frame(now) {
       while (acc >= STEP) {
         const sampled = input.sample();
         if (ui.getSettings().autoFire) sampled.fire = true;
+        if (sampled.pointer) {
+          sampled.aim = aimFromScreen(world, sampled.pointer.x, sampled.pointer.y, window.innerWidth, window.innerHeight);
+        }
         world.update(STEP, query.has('autoplay') ? botInput(world) : sampled);
         acc -= STEP;
       }

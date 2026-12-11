@@ -1,3 +1,5 @@
+import { aimFromScreen } from '../src/core/aim.js';
+import { project } from '../src/core/shared.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, TUNE } from '../src/core/world.js';
@@ -284,11 +286,11 @@ test('input: 키 상태와 한 번만 소비되는 눌림', () => {
 
   key('keydown', 'KeyD');
   key('keydown', 'ArrowUp');
-  key('keydown', 'KeyJ');
-  key('keydown', 'KeyK');
+  handlers.pointerdown({ type: 'pointerdown', button: 0, buttons: 1, clientX: 10, clientY: 20 });
+  key('keydown', 'KeyE');
   key('keydown', 'Escape');
   let s = input.sample();
-  assert.deepEqual(s, { moveX: 1, moveY: -1, fire: true, focus: false, bombPressed: true, dashPressed: false });
+  assert.deepEqual(s, { moveX: 1, moveY: -1, fire: true, focus: false, bombPressed: true, dashPressed: false, pointer: { x: 10, y: 20 } });
   s = input.sample();
   assert.equal(s.bombPressed, false);
   assert.equal(input.consumePause(), true);
@@ -296,8 +298,22 @@ test('input: 키 상태와 한 번만 소비되는 눌림', () => {
 
   key('keyup', 'KeyD');
   assert.equal(input.sample().moveX, 0);
-  key('keydown', 'KeyL', { repeat: true });
+  key('keydown', 'Space', { repeat: true });
   assert.equal(input.sample().dashPressed, false);
   handlers.blur();
   assert.equal(input.sample().fire, false);
+});
+
+test('마우스 조준: 커서 위의 적을 잡고, 샷이 그 적을 향해 날아가 맞힌다', () => {
+  const { world } = setup();
+  world.setBounds(444, 324);
+  const enemy = world.spawnEnemy('dummy', { x: 250, y: -150, z: 700, hp: 1e6 });
+  const view = { cx: 480, cy: 360, camX: world.player.x * VIEW.CAM_FOLLOW, camY: world.player.y * VIEW.CAM_FOLLOW };
+  const q = project(enemy.x, enemy.y, enemy.z, view);
+  const aim = aimFromScreen(world, q.x, q.y, 960, 720);
+  assert.equal(aim.target, enemy);
+  run(world, 1.5, { fire: true, aim });
+  assert.ok(enemy.hp < 1e6, '조준한 적이 맞아야 한다');
+  const empty = aimFromScreen(world, 5, 5, 960, 720);
+  assert.equal(empty.target, null);
 });

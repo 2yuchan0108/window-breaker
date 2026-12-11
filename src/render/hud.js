@@ -275,7 +275,7 @@ export function createHud() {
     // 공간이 남으면 가운데에 조작 힌트 (시작 직후만)
     if ((world.t ?? 99) < 8 && W - lw - rw > 330) {
       ctx.globalAlpha = clamp(8 - (world.t ?? 8), 0, 1) * 0.75;
-      label(ctx, 'Shift 정밀 · K 폭탄 · L 대시 · Esc 일시정지', (lw + 12 + W - rw - 12) / 2, H - 16, '#cfe6f5', 'center');
+      label(ctx, 'Space 대시 · E 폭탄 · Shift 정밀 · Esc 정지', (lw + 12 + W - rw - 12) / 2, H - 16, '#cfe6f5', 'center');
       ctx.globalAlpha = 1;
     }
   }
