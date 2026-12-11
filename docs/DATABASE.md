@@ -36,3 +36,16 @@
 
 ## 담당
 큰 작업이므로 콘텐츠, 그래픽/UI, 창/사운드 에이전트에게 나눠 맡기고, 리드가 공통 규칙과 통합·확인을 한다.
+
+## 확정 (사용자: "인덱스로 하자")
+- 몹에서 락(Lock)을 빼고 **인덱스** `index` 로: 내 위치를 "색인"해 두었다가, 잠시 뒤 **내가 지나온 자리들을 한꺼번에 공격**한다(예고 후).
+- 나머지는 위 설계안 그대로.
+
+## 모듈 약속
+- 포탈 `memory`(잠금) 자리를 `database`(열림)로. 구역 'database', 네 구역을 모두 깨면 승리. 중간 저장은 기존 방식. 예전 저장값도 동작해야 한다.
+- 엔진(구현 완료, src/core·src/main.js 수정 금지): `player.confused`(초, 좌우 반전), 장판 `{shape:'rect',x,y,w,h}`(x,y 중심), `world.query={text,left}`, `world.erased=[{x,y,w,h}]`(화면 중심 기준 좌상단, 창 모양에서 실제로 도려냄), `world.hudHidden={vitals,reticle,score,power}`.
+- 원복(필수): `confused=0, query=null, erased=[], hudHidden=null` — 보스 처치, 페이즈 전환, 구역 이동, 게임 종료.
+- 공정성: 지워진 영역은 이동 가능 영역을 가리지 않게(가장자리 위주), 조준선을 지워도 커서 위치는 알 수 있어야 한다.
+- 보스 피해 상한(src/content/boss.js, PHASE_MIN)은 유지. 백업 복원은 상한 계산(d.lastHp)과 맞아야 한다.
+- sprite: `dupe, index, nullobj, injector, syringe, boss_deadlock, boss_backup, backupdisk, boss_drop` / sfx: `query, delete, inject, restore` / music: `database`
+- NULL 은 `e.data.reveal`(0~1)로 보이는 정도를 정한다(조준 대상이 되면 드러남). 중복 데이터는 `e.data.pair`.

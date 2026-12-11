@@ -422,3 +422,22 @@ test('바람은 플레이어를 민다', () => {
   run(world, 1, {});
   assert.ok(world.player.x - x > 80);
 });
+
+test('좌우 반전, 사각 장판, 지워진 영역 배치', async () => {
+  const { erasedLayout } = await import('../src/core/erased.js');
+  const { world } = setup();
+  world.setBounds(444, 324);
+  run(world, 2, {});
+  world.player.confused = 1;
+  const x = world.player.x;
+  run(world, 0.5, { moveX: 1 });
+  assert.ok(world.player.x < x, '반대로 움직인다');
+  run(world, 1, {});
+  const hp = world.player.hp;
+  world.spawnHazard({ shape: 'rect', x: world.player.x, y: world.player.y, w: 100, h: 100, warn: 0.1, active: 0.2 });
+  run(world, 0.4, {});
+  assert.equal(world.player.hp, hp - 1);
+  const layout = erasedLayout([{ x: -100, y: -50, w: 200, h: 100 }], 960, 720);
+  const area = layout.pieces.reduce((sum, p) => sum + p.dst.w * p.dst.h, 0);
+  assert.equal(area, 960 * 720 - 200 * 100);
+});

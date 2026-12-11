@@ -93,6 +93,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     dashTime: 0, dashCooldown: 0, bombTime: 0,
     dashLock: 0, bombLock: 0, // 남은 시간 동안 대시/폭탄 사용 불가
     heat: 0, overheat: 0,     // 과열 구역에서의 총 온도(0~1)와 사격 불가 시간
+    confused: 0,              // 남은 시간 동안 좌우 조작이 반대
     focus: false, hitR: TUNE.hitR, grazeR: TUNE.grazeR,
     firing: false, alive: true
   };
@@ -132,6 +133,9 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     wind: null,     // {x, y} 플레이어를 미는 바람 (단위/초)
     tilt: 0,        // 화면 기울기(라디안) — 그리기와 조작 변환용
     darkness: 0,    // 0~1, 커서 주변만 보이는 어둠
+    query: null,    // 화면에 띄울 쿼리 {text, left(남은 초)}
+    erased: [],     // 지워진 화면 영역 [{x,y,w,h}] (게임 창 중심 기준 좌상단 좌표)
+    hudHidden: null, // 지워진 HUD {vitals, reticle, score, power}
     split: null,    // 창 분할 {x, y, gap} (게임 창 중심 기준 화면 좌표, 선이 없는 축은 null)
     checkpoint: null, // 이어하기로 시작할 때의 중간 저장 (콘텐츠가 읽는다)
     splitWindow,
@@ -455,7 +459,8 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     }
     if (!p.alive) return;
 
-    let mx = clamp(input.moveX || 0, -1, 1);
+    p.confused = Math.max(0, p.confused - dt);
+    let mx = clamp(input.moveX || 0, -1, 1) * (p.confused > 0 ? -1 : 1);
     let my = clamp(input.moveY || 0, -1, 1);
     const len = Math.hypot(mx, my);
     if (len > 1) {
@@ -846,7 +851,10 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
       if (!wasFiring && h.shape === 'line') sfx('laser', 0.08);
       if (!p.alive) continue;
       let inside;
-      if (h.shape === 'line') {
+      if (h.shape === 'rect') {
+        // x,y 중심, w,h 크기
+        inside = Math.abs(p.x - h.x) < h.w / 2 && Math.abs(p.y - h.y) < h.h / 2;
+      } else if (h.shape === 'line') {
         const rr = h.width / 2 + p.hitR;
         inside = segmentDist2(p.x, p.y, h.x1, h.y1, h.x2, h.y2) < rr * rr;
       } else {
