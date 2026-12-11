@@ -49,6 +49,7 @@ const ui = createUI(document.getElementById('ui'), {
 function applySettings(s) {
   audio.setVolume(s.sfxVolume, s.musicVolume);
   windowFx.setEnabled(s.windowFx);
+  input.setSensitivity(0.4 + s.mouseSense * 2);
 }
 
 function resize() {
@@ -81,10 +82,40 @@ function start(d, opts = {}) {
   resize();
 }
 
-// 플레이 중에는 조준 레티클이 커서를 대신한다
+// 플레이 중에는 조준 레티클이 커서를 대신하고, 마우스를 창에 잠근다.
+// 원시 입력(unadjustedMovement)이어야 창이 움직여도 조준점이 튀지 않는다.
+let wantLock = false;
+let locking = false;  // 요청 중에 또 요청하면 서로 취소된다
+let hadLock = false;  // 실제로 잠겼다가 풀린 경우만 일시정지
+function lockMouse() {
+  if (query.has('autoplay') || document.pointerLockElement || locking) return;
+  // 잠글 수 없으면(사용자 동작이 아닐 때 등) 일반 커서 조준으로 동작하고, 다음 클릭에 다시 시도한다
+  locking = true;
+  canvas.requestPointerLock({ unadjustedMovement: true })
+    .catch(() => {})
+    .finally(() => { locking = false; });
+}
+
 function setCursorHidden(hidden) {
   document.body.classList.toggle('playing', hidden);
+  wantLock = hidden;
+  if (hidden) lockMouse();
+  else document.exitPointerLock();
 }
+
+document.addEventListener('pointerlockchange', () => {
+  // Esc 등으로 잠금이 풀리면 일시정지
+  const locked = !!document.pointerLockElement;
+  if (!locked && hadLock && wantLock) setPaused(true);
+  hadLock = locked;
+});
+window.addEventListener('pointerdown', (e) => {
+  if (wantLock && !e.target.closest?.('#titlebar')) lockMouse();
+});
+// Esc 직후에는 잠시 잠금이 거부되므로, 다음 키 입력(이동 등) 때 다시 시도한다
+window.addEventListener('keydown', (e) => {
+  if (wantLock && e.code !== 'Escape') lockMouse();
+});
 
 function finish(state) {
   const ended = world;
@@ -172,7 +203,7 @@ function frame(now) {
         const sampled = input.sample();
         if (ui.getSettings().autoFire) sampled.fire = true;
         if (sampled.pointer) {
-          sampled.aim = aimFromScreen(world, sampled.pointer.x, sampled.pointer.y, window.innerWidth, window.innerHeight);
+          sampled.aim = aimFromScreen(world, sampled.pointer.x, sampled.pointer.y, window.innerWidth, window.innerHeight, world.aim?.target);
         }
         world.update(STEP, query.has('autoplay') ? botInput(world) : sampled);
         acc -= STEP;

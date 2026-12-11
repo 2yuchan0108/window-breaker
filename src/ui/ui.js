@@ -210,7 +210,13 @@ export function createUI(root, handlers = {}) {
     }
   });
 
+  // 메뉴가 뜰 때 커서 밑에 있던 항목이 저절로 선택되지 않게, 실제로 움직인 뒤에만 반응한다
+  let rest = null;
   root.addEventListener('mousemove', (e) => {
+    const screen = e.target.closest('section') ?? root.firstElementChild;
+    if (!rest || rest.screen !== screen) rest = { screen, x: e.screenX, y: e.screenY, moved: false };
+    rest.moved ||= Math.hypot(e.screenX - rest.x, e.screenY - rest.y) > 8;
+    if (!rest.moved) return;
     const el = e.target.closest('[data-nav]');
     if (el) select(el);
   });

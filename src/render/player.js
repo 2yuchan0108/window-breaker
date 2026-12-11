@@ -85,7 +85,9 @@ export function createPlayerView() {
       ctx.stroke();
     }
 
-    const q = aim ? project(aim.x, aim.y, aim.z, view) : project(p.x, p.y, target ? target.z : 900, view);
+    // 적을 잡았을 때 레티클은 적 위에, 빈 곳이면 조준점에
+    const held = aim?.target;
+    const q = held ? project(held.x, held.y, held.z, view) : aim ? project(aim.x, aim.y, aim.z, view) : project(p.x, p.y, target ? target.z : 900, view);
     const r = Math.max(9, 30 * q.s);
     ctx.strokeStyle = rgba(color, target ? 0.95 : 0.6);
     ctx.lineWidth = 1.6;

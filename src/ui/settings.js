@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS = {
   musicVolume: 0.6,
   windowFx: true,
   autoFire: false,
+  mouseSense: 0.5,
   screenShake: true
 };
 

@@ -547,6 +547,8 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
       const e = list[i];
       if (e.dead) continue;
       e.prevZ = e.z;
+      const fromX = e.x;
+      const fromY = e.y;
       e.age += dt;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       content.ENEMY_TYPES[e.type]?.update?.(e, dt, world);
@@ -554,6 +556,9 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
       e.x += e.vx * dt;
       e.y += e.vy * dt;
       e.z += e.vz * dt;
+      e.velX = (e.x - fromX) / dt;
+      e.velY = (e.y - fromY) / dt;
+      e.velZ = (e.z - e.prevZ) / dt;
 
       if (!e.isBoss) {
         if (e.hp <= 0) {

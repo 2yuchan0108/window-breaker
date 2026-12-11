@@ -31,6 +31,7 @@ export function createInput(target = window) {
   let pauseLatch = false;
   let pointer = null; // 마지막 커서 위치 (창 좌표)
   let mouseFire = false;
+  let sensitivity = 1.4;
   // null = 아직 모름. 처음 읽을 때 이미 눌려 있던 버튼은 새 입력으로 치지 않는다.
   let padBomb = null;
   let padDash = null;
@@ -51,8 +52,23 @@ export function createInput(target = window) {
     held.delete(e.code);
   }
 
+  const inside = (v, max) => Math.max(0, Math.min(max ?? Infinity, v));
+
   function onPointer(e) {
-    pointer = { x: e.clientX, y: e.clientY };
+    if (globalThis.document?.pointerLockElement) {
+      // 마우스 잠금: 창이 움직여도 영향이 없도록 마우스가 움직인 양만 더한다
+      const w = globalThis.innerWidth;
+      const h = globalThis.innerHeight;
+      pointer ??= { x: w / 2, y: h / 2 };
+      if (e.type === 'pointermove') {
+        pointer = {
+          x: inside(pointer.x + e.movementX * sensitivity, w),
+          y: inside(pointer.y + e.movementY * sensitivity, h)
+        };
+      }
+    } else {
+      pointer = { x: e.clientX, y: e.clientY };
+    }
     // 제목 줄(창 끌기, 닫기 버튼)을 누른 것은 사격이 아니다
     if (e.type === 'pointerdown') mouseFire = e.button === 0 && !e.target?.closest?.('#titlebar');
     else if (!(e.buttons & 1)) mouseFire = false;
@@ -109,7 +125,8 @@ export function createInput(target = window) {
       moveX: Math.max(-1, Math.min(1, moveX)),
       moveY: Math.max(-1, Math.min(1, moveY)),
       fire, focus, bombPressed, dashPressed,
-      ...(pointer && { pointer })
+      // 창이 줄어들면 조준점도 창 안으로
+      ...(pointer && { pointer: { x: inside(pointer.x, globalThis.innerWidth), y: inside(pointer.y, globalThis.innerHeight) } })
     };
   }
 
@@ -125,5 +142,7 @@ export function createInput(target = window) {
     return pressed;
   }
 
-  return { sample, consumePause, reset };
+  const setSensitivity = (value) => { sensitivity = value; };
+
+  return { sample, consumePause, reset, setSensitivity };
 }

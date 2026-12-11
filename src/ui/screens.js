@@ -97,6 +97,7 @@ export function options({ settings }) {
     <div class="menu options">
       ${slider('sfxVolume', '효과음', 'data-default')}
       ${slider('musicVolume', '배경음악')}
+      ${slider('mouseSense', '마우스 감도')}
       ${toggle('windowFx', '창 효과', '창 흔들림·이동·크기 변화, 보조 창')}
       ${toggle('screenShake', '화면 흔들림', '게임 화면 안의 흔들림')}
       ${toggle('autoFire', '자동 사격', '누르지 않아도 계속 발사')}

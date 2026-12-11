@@ -317,3 +317,15 @@ test('마우스 조준: 커서 위의 적을 잡고, 샷이 그 적을 향해 �
   const empty = aimFromScreen(world, 5, 5, 960, 720);
   assert.equal(empty.target, null);
 });
+
+test('마우스 조준: 잡은 적은 조금 벗어나도 유지하고 움직임을 앞질러 조준한다', () => {
+  const { world } = setup();
+  world.setBounds(444, 324);
+  const enemy = world.spawnEnemy('dummy', { x: 0, y: 0, z: 700, hp: 1e6, vx: 200 });
+  run(world, 0.1, {});
+  const q = project(enemy.x, enemy.y, enemy.z, { cx: 480, cy: 360, camX: world.player.x * VIEW.CAM_FOLLOW, camY: world.player.y * VIEW.CAM_FOLLOW });
+  const aim = aimFromScreen(world, q.x, q.y, 960, 720);
+  assert.ok(aim.x > enemy.x + 20, '진행 방향 앞을 조준한다');
+  assert.equal(aimFromScreen(world, q.x + 70, q.y, 960, 720).target, null);
+  assert.equal(aimFromScreen(world, q.x + 70, q.y, 960, 720, enemy).target, enemy);
+});
