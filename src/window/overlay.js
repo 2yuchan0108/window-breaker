@@ -1,4 +1,5 @@
 // 창형 객체 화면: idiot(웃는 얼굴 + X) / bomb(논리 폭탄) / ransom(타이머 + 포인트 게이지)
+// ad(스팸의 가짜 광고) / video(패러디 영상 플레이어)
 // 보여 주기만 한다. 클릭 판정은 게임이 한다.
 (() => {
   'use strict';
@@ -66,7 +67,40 @@
     <g fill="none" stroke="#7df9ff" stroke-width="2"><circle r="11"/><path d="M-17 0H-7M7 0H17M0 -17V-7M0 7V17"/></g>
     <circle r="2" fill="#fff"/>`;
 
-  const TITLES = { idiot: 'IDIOT', bomb: '논리 폭탄', ransom: 'RANSOMWARE' };
+  const TITLES = { idiot: 'IDIOT', bomb: '논리 폭탄', ransom: 'RANSOMWARE', ad: 'SPAM 광고', video: 'YOUTOOB' };
+
+  // 게임 속 농담 광고. 실제 상표·링크·결제 문구는 쓰지 않는다. [큰 글, 작은 글, 가짜 버튼, 색, 그림]
+  const ADS = [
+    ['회피 3일 완성!', '당신도 안 맞을 수 있습니다 (아마도)', '수강하는 척', '#4de1ff',
+      '<path d="M-26 8 L2 -22 L-2 -4 L24 -8 L-6 24 L0 6 Z" fill="#4de1ff"/>'],
+    ['근처의 웜이 기다려요', '꿈틀꿈틀… 지금 당신의 회선 위에', '못 본 척하기', '#ff6bb5',
+      '<path d="M0 24 C-34 2 -22 -28 0 -10 C22 -28 34 2 0 24 Z" fill="#ff6bb5"/>'],
+    ['1,000,000번째 탄 당첨!', '경품: 유도탄 1발 (반품 불가)', '안 받을래요', '#ffe14d',
+      '<path d="M0 -27 L8 -8 L28 -7 L12 6 L18 26 L0 14 L-18 26 L-12 6 L-28 -7 L-8 -8 Z" fill="#ffe14d"/>'],
+    ['탄막 청소기 E-1000', 'E 키 한 번에 화면이 반짝!', '광고를 믿어 보기', '#4dffb0',
+      '<circle r="9" fill="#4dffb0"/><circle r="18" fill="none" stroke="#4dffb0" stroke-width="4"/><circle r="27" fill="none" stroke="#4dffb0" stroke-width="2" stroke-dasharray="6 6"/>'],
+    ['대시 근육 키우기', '하루 5분, Space 만 누르세요', '운동은 내일부터', '#ff9a3d',
+      '<g fill="#ff9a3d"><rect x="-28" y="-16" width="11" height="32"/><rect x="17" y="-16" width="11" height="32"/><rect x="-20" y="-5" width="40" height="10"/></g>'],
+    ['신작: 창 부수기 2', '출시일: 이 광고가 닫히는 날', '기대하는 척', '#b36bff',
+      '<g fill="none" stroke="#b36bff" stroke-width="4"><rect x="-26" y="-22" width="52" height="42"/><path d="M-26 -11H26M-4 -11L4 2L-6 8L2 20"/></g>']
+  ];
+
+  const VIDEO_SCENE = `
+    <rect x="-160" y="-45" width="320" height="90" fill="#0b0f24"/>
+    <g stroke="#2a3566" stroke-width="1" fill="none"><path d="M-160 18H160M-160 32H160M-40 4L-120 45M0 4V45M40 4L120 45"/></g>
+    <circle cx="92" cy="-18" r="14" fill="#ffb02e"/>
+    <g fill="#7df9ff"><path d="M-14 26 L0 -6 L14 26 L0 19 Z"/></g>
+    <g fill="#ff4d8d"><circle cx="-74" cy="-14" r="7"/><circle cx="-48" cy="2" r="5"/><circle cx="42" cy="-24" r="6"/><circle cx="66" cy="14" r="4"/></g>`;
+
+  const VIDEO_ICONS = {
+    play: '',
+    buffering: '<circle r="19" fill="none" stroke="#ffffff33" stroke-width="6"/><path d="M0 -19 A19 19 0 0 1 19 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>',
+    rewind: '<path d="M-2 -17 L-30 0 L-2 17 Z M28 -17 L0 0 L28 17 Z" fill="#fff"/>',
+    adding: '<path d="M0 -24 L7 -8 L24 -6 L11 6 L15 23 L0 14 L-15 23 L-11 6 L-24 -6 L-7 -8 Z" fill="#ffe14d" stroke="#5a4200" stroke-width="2"/>'
+  };
+  const VIDEO_STATUS = {
+    play: '재생 중', buffering: '버퍼링…', rewind: '되감는 중', adding: '즐겨찾기에 저장 중! 쏘면 취소'
+  };
 
   function head(title) {
     const node = el('header');
@@ -110,15 +144,46 @@
     );
   }
 
+  function buildAd(msg, body) {
+    const [headline, sub, button, color, art] = ADS[msg.variant] ?? ADS[0];
+    panel.style.setProperty('--accent', color);
+    const text = el('div', 'headline', headline);
+    body.append(
+      el('div', 'tag', '게임 속 가짜 광고'),
+      svg('-30 -30 60 60', art),
+      text,
+      el('div', 'sub', sub),
+      el('div', 'fake', button)
+    );
+  }
+
+  function buildVideo(msg, body) {
+    const screen = el('div', 'screen');
+    screen.append(svg('-160 -45 320 90', VIDEO_SCENE));
+    if (VIDEO_ICONS[msg.state]) {
+      const icon = svg('-30 -30 60 60', VIDEO_ICONS[msg.state]);
+      icon.classList.add('icon');
+      screen.append(icon);
+    }
+    const seek = el('div', 'seek');
+    seek.append((parts.seek = el('span')));
+    parts.status = el('div', 'status');
+    parts.list = el('div', 'favorites');
+    body.append(screen, seek, parts.status, parts.list);
+  }
+
   function build(msg) {
     parts = {};
     panel.className = `${msg.kind} ${msg.state}`;
     panel.style.width = `${msg.w}px`;
     panel.style.height = `${msg.h}px`;
+    panel.style.removeProperty('--accent');
     const body = el('div', 'body');
     panel.replaceChildren(head(TITLES[msg.kind]), body);
     if (msg.kind === 'idiot') buildIdiot(msg, body);
     else if (msg.kind === 'bomb') buildBomb(msg, body);
+    else if (msg.kind === 'ad') buildAd(msg, body);
+    else if (msg.kind === 'video') buildVideo(msg, body);
     else buildRansom(body);
   }
 
@@ -135,7 +200,16 @@
   };
 
   function update(msg) {
-    if (msg.kind === 'idiot') {
+    if (msg.kind === 'ad') return;
+    if (msg.kind === 'video') {
+      parts.seek.style.transform = `scaleX(${msg.progress})`;
+      parts.status.textContent = VIDEO_STATUS[msg.state] ?? '';
+      const names = msg.favorites ?? [];
+      parts.list.replaceChildren(
+        el('b', '', '★ 즐겨찾기'),
+        ...(names.length ? names.map((name) => el('span', '', name)) : [el('em', '', '비어 있음')])
+      );
+    } else if (msg.kind === 'idiot') {
       parts.count.textContent = msg.hitsLeft > 0 ? `X 를 ${msg.hitsLeft}번 더` : '펑!';
       parts.pips.forEach((p, i) => p.classList.toggle('on', i < msg.hitsLeft));
     } else if (msg.kind === 'bomb') {
@@ -200,7 +274,8 @@
     if (msg.type === 'boom') return boom();
     if (msg.type !== 'state' || exploded || !TITLES[msg.kind]) return;
     // 모양이 달라지는 값이 바뀔 때만 다시 만든다
-    const look = `${msg.kind}:${msg.w}x${msg.h}:${msg.kind === 'bomb' ? `${msg.state}:${msg.targetType}` : ''}`;
+    const variety = { bomb: `${msg.state}:${msg.targetType}`, ad: msg.variant, video: msg.state }[msg.kind] ?? '';
+    const look = `${msg.kind}:${msg.w}x${msg.h}:${variety}`;
     if (look !== built) {
       built = look;
       build(msg);

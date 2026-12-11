@@ -101,6 +101,33 @@ svg { display: block; margin: 0 auto; }
 .gauge span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform .15s ease-out; }
 .status { margin-top: 6px; font-size: 12px; line-height: 18px; color: var(--accent); }
 
+/* 스팸 광고: 색(--accent)은 overlay.js 가 광고마다 정한다 */
+#panel.ad { --accent: #4de1ff; }
+.ad .tag { position: absolute; right: 6px; top: 4px; font-size: 9px; opacity: .6; }
+.ad svg { height: 38px; margin-top: 8px; }
+.headline { margin-top: 2px; font-size: 17px; font-weight: bold; line-height: 22px; color: var(--accent); white-space: nowrap; }
+.sub { font-size: 11px; line-height: 16px; white-space: nowrap; }
+.fake { display: inline-block; margin-top: 4px; padding: 1px 12px; font-size: 11px; line-height: 16px; border: 1px solid var(--accent); color: var(--accent); }
+
+/* 패러디 영상 플레이어 */
+#panel.video { --accent: #ff8a3d; }
+#panel.video.buffering { --accent: #9aa8c8; }
+#panel.video.rewind { --accent: #4de1ff; }
+#panel.video.adding { --accent: #ffe14d; }
+.screen { position: relative; height: 90px; overflow: hidden; }
+.screen > svg { width: 100%; height: 100%; }
+.screen > svg.icon { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; }
+.video.buffering .screen > svg:first-child, .video.adding .screen > svg:first-child { opacity: .45; }
+.video.buffering svg.icon { animation: turn 1.1s linear infinite; }
+.video.rewind .screen > svg:first-child { animation: scrub .5s linear infinite; }
+.seek { height: 6px; background: rgba(255,255,255,.14); }
+.seek span { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+.video .status { margin-top: 3px; }
+.favorites { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 3px 5px; padding: 2px 8px 0; font-size: 11px; line-height: 16px; height: 56px; overflow: hidden; }
+.favorites b { width: 100%; font-size: 10px; line-height: 14px; opacity: .75; }
+.favorites span { padding: 0 6px; border: 1px solid var(--accent); white-space: nowrap; }
+.favorites em { font-style: normal; opacity: .45; }
+
 /* 조준점 */
 .reticle { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; z-index: 3; }
 
@@ -115,6 +142,8 @@ svg { display: block; margin: 0 auto; }
 .shard { position: absolute; width: 14px; height: 14px; clip-path: polygon(50% 0, 100% 100%, 0 70%); }
 #panel.gone { animation: leave .2s ease-in forwards; }
 
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes scrub { 50% { transform: translateX(-9px) skewX(8deg); } }
 @keyframes pop { from { transform: scale(.7); opacity: 0; } }
 @keyframes leave { to { transform: scale(1.15); opacity: 0; } }
 @keyframes sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) translateY(2px); } }

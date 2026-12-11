@@ -20,7 +20,7 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
 
   const usable = (e) => e.shown && !e.win.isDestroyed();
 
-  // 랜섬웨어 창은 게임 창 바깥 위쪽이 기본. 위에 자리가 없으면 게임 화면을 덜 가리게 옆으로 보낸다.
+  // 랜섬웨어/영상 창은 게임 창 바깥 위쪽이 기본. 위에 자리가 없으면 게임 화면을 덜 가리게 옆으로 보낸다.
   function besideMain(e, m, wa, pw, ph, y) {
     const z = getZoom();
     if (clamp(y, wa.y, wa.y + wa.height - ph) + ph - m.y <= 44 * z) {
@@ -35,6 +35,16 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
 
   /** 패널(창에서 투명 여백을 뺀 부분)의 화면 좌상단. workArea 안으로 맞춘다. */
   function targetOf(e) {
+    const { kind, x, y, w, h } = e.data;
+    if (kind !== 'ad') return follow(e);
+    // 광고창은 처음 뜬 자리에 고정한다 (게임 창이 흔들리거나 옮겨져도 그대로)
+    const key = `${x},${y},${w},${h},${getZoom()}`;
+    if (e.pin?.key !== key) e.pin = { key, at: follow(e) };
+    return e.pin.at;
+  }
+
+  // 게임 창을 따라가는 위치
+  function follow(e) {
     const m = getMainBounds();
     const wa = screen.getDisplayMatching(m).workArea;
     const z = getZoom();
@@ -43,7 +53,10 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
     const ph = h * z;
     let px = m.x + m.width / 2 + x * z - pw / 2;
     let py = m.y + m.height / 2 + y * z - ph / 2;
-    if (kind === 'ransom') [px, py] = besideMain(e, m, wa, pw, ph, py) ?? [px, py];
+    // 영상 창은 게임 창 위쪽에 두려는 경우에만 옆으로 피한다
+    if (kind === 'ransom' || (kind === 'video' && y * z < -m.height / 2)) {
+      [px, py] = besideMain(e, m, wa, pw, ph, py) ?? [px, py];
+    }
     return [clamp(px, wa.x, wa.x + wa.width - pw), clamp(py, wa.y, wa.y + wa.height - ph)];
   }
 
@@ -159,6 +172,10 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
       push(e);
       e.shown = true;
       e.win.showInactive();
+      // 광고창이 눌러야 하는 창(idiot)이나 중요한 창을 덮지 않게 한다
+      if (e.data.kind === 'ad') {
+        for (const other of live.values()) if (other.data.kind !== 'ad' && usable(other)) other.win.moveTop();
+      }
       wake();
     });
     e.win.on('closed', () => {
