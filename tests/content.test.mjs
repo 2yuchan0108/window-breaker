@@ -9,7 +9,7 @@ import * as content from '../src/content/index.js';
 const DT = 1 / 60;
 const DIFFS = ['easy', 'normal', 'hard'];
 const ZONE_BOSSES = ['RANSOMWARE', 'WORM QUEEN', 'ZERO-DAY'];
-const NET_BOSSES = ['MULTITASK', 'YOUTUBE', 'DDoS'];
+const NET_BOSSES = ['MULTITASK', 'Youtube', 'DDoS'];
 const ALL_BOSSES = ['GATEKEEPER', 'COMPRESSOR', 'ROOT', ...ZONE_BOSSES, ...NET_BOSSES];
 
 // 계약에 있는 API 만 가진 최소 world. 판정은 하지 않고, 적은 일정 피해를 계속 받는다.
@@ -798,7 +798,7 @@ test('네트워크 먼저: 포탈로 들어가 두 구역을 모두 깨야 승�
   }
   assert.equal(w.state, 'clear');
   assert.deepEqual(zones, ['terminal', 'network', 'terminal', 'virus', 'terminal']);
-  assert.deepEqual(bosses, ['MULTITASK', 'YOUTUBE', 'DDoS', ...ZONE_BOSSES]);
+  assert.deepEqual(bosses, ['MULTITASK', 'Youtube', 'DDoS', ...ZONE_BOSSES]);
   assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'ransom', 'video']);
   assert.ok(slowed, '웜 감속');
   calm(w);
@@ -1060,7 +1060,7 @@ test('중간 저장에서 이어하기: 구역 중간이면 그 보스 앞 웨�
     assert.equal(w.portals.some((p) => !p.cleared && !p.locked), false);
   }
   assert.equal(w.state, 'clear');
-  assert.deepEqual(bosses, ['YOUTUBE', 'DDoS']);
+  assert.deepEqual(bosses, ['Youtube', 'DDoS']);
   assert.ok(waveTime > 30, `보스 앞 웨이브 ${waveTime.toFixed(0)}초`);
   assert.deepEqual([...zones], ['network', 'terminal']);
 });
