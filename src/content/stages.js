@@ -4,6 +4,8 @@ import {
   amount, pace, farFrom, safeX, safeY, ring, wall, lattice, flower, crossBeam, vBeam, hBeam
 } from './patterns.js';
 
+const AMBIENT = ['#7fb8ff', '#b79cff', '#ff8fab'];
+
 // 적 편성. list 항목 = [type, fx, fy, 추가옵션, 앞 항목 뒤 지연]
 function* wave(w, list, timeout = 9) {
   const spawned = [];
@@ -12,7 +14,21 @@ function* wave(w, list, timeout = 9) {
     spawned.push(w.spawnEnemy(type, { x: 0, y: 0, z: 1600, fx, fy, ...opt }));
   }
   let t = 0;
-  yield (dt) => (t += dt) >= timeout || spawned.every((e) => e.dead);
+  let next = 0.3;
+  let k = 0;
+  yield (dt) => {
+    t += dt;
+    // 웨이브 배경 탄막: 먼 곳에서 틈 있는 고리가 천천히 밀려온다
+    if (t >= next) {
+      next += 0.85 / Math.pow(w.diff.density, 0.45);
+      ring(w, farFrom(), {
+        R: Math.min(w.bounds.halfW, w.bounds.halfH) * [0.45, 0.8, 1.15][k % 3], n: amount(w, 24 + 4 * w.stageIndex, 8),
+        gapAt: k * 0.7, gapW: 1.2, rot: k * 0.11, T: 3.2, color: AMBIENT[w.stageIndex], r: 8
+      });
+      k++;
+    }
+    return t >= timeout || spawned.every((e) => e.dead);
+  };
   yield 0.8;
 }
 

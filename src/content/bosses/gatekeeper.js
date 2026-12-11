@@ -2,7 +2,8 @@
 import { TAU, lerp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import {
-  amount, pace, farFrom, safeX, safeY, aimed, ring, wall, spokes, curve, zone, vBeam, hBeam
+  amount, pace, farFrom, safeX, safeY, aimed, ring, wall, spokes, curve, zone, vBeam, hBeam,
+  ringLayer, spiralLayer
 } from '../patterns.js';
 
 // 1) 조준 산탄 + 틈 있는 동심원
@@ -22,19 +23,29 @@ function* accessDenied(w, e) {
   }
 }
 
+// 벽 간격: 벽 장수가 곧 탄 수라서 난이도별로 따로 정한다
+const wallGap = (w) => (w.diff.density > 1.1 ? 1.6 : w.diff.density < 0.9 ? 3.2 : 2.9);
+
 // 2) 포트 스캔: 틈이 조금씩 옮겨가는 벽 → 차례로 훑는 레이저
 function* portScan(w, e) {
   yield 0.8;
   for (;;) {
     let gx = safeX(w);
     let gy = safeY(w) * 0.6;
-    for (let i = 0; i < 3; i++) {
-      wall(w, { gapX: gx, gapY: gy, gapR: 105, T: 2.8, color: '#8ecae6' });
+    for (let i = 0; i < (w.diff.density > 1.1 ? 4 : 3); i++) {
+      wall(w, { gapX: gx, gapY: gy, gapR: 110, T: 2.8, color: '#8ecae6' });
       gx = lerp(gx, safeX(w), 0.7);
       gy = lerp(gy, safeY(w), 0.5);
-      yield pace(w, 1.35);
+      yield wallGap(w);
     }
-    yield 2.0;
+    yield 1.4;
+    // 벽이 지나간 뒤: 레이저 사이로 회전 고리
+    let gap = w.rng.range(0, TAU);
+    for (let i = 0; i < 6; i++) {
+      ring(w, e, { R: 90 + (i % 3) * 90, n: amount(w, 24), gapAt: gap, T: 2.8, color: '#bde0fe', r: 9 });
+      gap += 0.45;
+      yield 0.3;
+    }
     const dir = w.rng.sign();
     const vertical = w.rng() < 0.6;
     for (let i = 0; i < 5; i++) {
@@ -101,14 +112,20 @@ export default createBoss({
   r: 100,
   score: 20000,
   phases: [
-    { name: '접근 거부 「ACCESS DENIED」', hp: 750, time: 38, scripts: [accessDenied] },
+    { name: '접근 거부 「ACCESS DENIED」', hp: 750, time: 38, scripts: [
+      accessDenied,
+      ringLayer({ radii: [0.45, 0.8, 1.15], n: 25, every: 0.48, colors: ['#ff8fab', '#ffc2d1'] })
+    ] },
     {
       name: '포트 스캔 「PORT SCAN」', hint: '벽의 틈을 찾아라', hp: 750, time: 38, scripts: [portScan],
       enter(w) { windowCmd(w, 'resize', { width: 1120, height: 760, duration: 1.2 }); }
     },
     {
       name: '완전 봉쇄 「LOCKDOWN」', hint: '붉은 원에서 벗어나라', hp: 850, time: 42,
-      scripts: [lockdownSpiral, lockdownSide],
+      scripts: [
+        lockdownSpiral, lockdownSide,
+        ringLayer({ radii: [0.55, 1.15, 0.85], n: 26, every: 0.52, turn: -0.5, colors: ['#ffd166'], delay: 2 })
+      ],
       enter(w) { windowCmd(w, 'shake', { power: 14, duration: 1.0 }); }
     }
   ]

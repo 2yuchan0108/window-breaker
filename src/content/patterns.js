@@ -6,7 +6,7 @@ import { VIEW, TAU, lerp } from '../core/shared.js';
 
 export const flightTime = (w, T) => T / w.diff.bulletSpeed;
 export const amount = (w, n, min = 1) => Math.max(min, Math.round(n * w.diff.density));
-export const pace = (w, sec) => sec / Math.sqrt(w.diff.density); // 발사 간격
+export const pace = (w, sec) => sec / Math.pow(w.diff.density, 0.25); // 발사 간격
 export const farFrom = (x = 0, y = 0) => ({ x, y, z: VIEW.Z_FAR });
 
 // 창이 560×480 까지 줄어도 닿을 수 있는 중앙 영역(틈 위치용).
@@ -67,12 +67,16 @@ export function spokes(w, from, { cx = 0, cy = 0, arms = 4, radii = [90, 180, 27
   }
 }
 
+const WALL_MAX = 170;
+
 // 틈이 있는 벽. 틈은 (gapX,gapY) 중심의 원. 정면에서 통째로 밀려온다.
 // 탄이 크고 촘촘해서 큰 틈이 정답이고, 탄 사이를 비집는 건 고수의 선택.
 export function wall(w, { gapX = 0, gapY = 0, gapR = 95, spacing = 52, T = 2.8, filter = null, ...opt } = {}) {
   const { halfW, halfH } = w.bounds;
-  const hole = gapR / Math.sqrt(w.diff.density);
-  const step = spacing / Math.pow(w.diff.density, 0.3);
+  const hole = gapR / Math.pow(w.diff.density, 0.3);
+  // 창이 커져도 한 장이 WALL_MAX 발 안팎을 넘지 않게 간격을 벌린다
+  const step = Math.max(spacing / Math.pow(w.diff.density, 0.3), Math.sqrt((4 * halfW * halfH) / (WALL_MAX * Math.sqrt(w.diff.density))));
+  const r = Math.min(26, Math.max(20, step * 0.42));
   const nx = Math.ceil((halfW * 2) / step);
   const ny = Math.ceil((halfH * 2) / step);
   for (let i = 0; i <= nx; i++) {
@@ -81,7 +85,7 @@ export function wall(w, { gapX = 0, gapY = 0, gapR = 95, spacing = 52, T = 2.8, 
       const y = -halfH + (j / ny) * halfH * 2;
       if (Math.hypot(x - gapX, y - gapY) < hole) continue;
       if (filter && !filter(x, y)) continue;
-      shot(w, farFrom(x, y), x, y, T, { r: 22, ...opt });
+      shot(w, farFrom(x, y), x, y, T, { r, ...opt });
     }
   }
 }
@@ -206,6 +210,64 @@ export function floorMine(w, from, tx, ty, { T = 2.4, hold = 2.5, color = '#ff9f
     }
   });
 }
+
+// ── 배경 탄막 층: 보스/먼 곳에서 계속 흘려보내는 읽기 쉬운 모양 ──
+// 반경은 전장 크기에 대한 비율이라 창이 줄어도 같은 모양이 유지된다.
+const unit = (w) => Math.min(w.bounds.halfW, w.bounds.halfH);
+const muzzle = (e) => ({ x: e.x, y: e.y, z: Math.max(e.z, 750) }); // 돌진 중에도 코앞에서 쏘지 않는다
+
+// 회전하는 틈을 가진 고리가 반경을 바꿔 가며 밀려온다.
+export const ringLayer = ({
+  radii = [0.35, 0.7, 1.05], n = 24, every = 0.6, T = 3.1, turn = 0.4, gapW = 1.1,
+  colors = ['#ff8fab'], delay = 0.3, kind = 'orb', r = 9
+} = {}) => function* (w, e) {
+  yield delay;
+  let gap = w.rng.range(0, TAU);
+  const dir = w.rng.sign();
+  for (let i = 0; ; i++) {
+    ring(w, muzzle(e), {
+      R: radii[i % radii.length] * unit(w), n: amount(w, n, 8), rot: i * 0.13 * dir,
+      gapAt: gap, gapW, T, color: colors[i % colors.length], kind, r
+    });
+    gap += turn * dir;
+    yield every;
+  }
+};
+
+// 회전 나선. 갈래 수만 난이도를 탄다.
+export const spiralLayer = ({
+  arms = 3, radii = [0.2, 0.5, 0.8, 1.1], every = 0.3, T = 3.0, spin = 0.2, twist = 0.22,
+  colors = ['#c77dff'], delay = 0.3, kind = 'orb', r = 9, flip = 5, minArms = 2
+} = {}) => function* (w, e) {
+  yield delay;
+  let rot = w.rng.range(0, TAU);
+  let dir = w.rng.sign();
+  let clock = 0;
+  for (let i = 0; ; i++) {
+    spokes(w, muzzle(e), {
+      arms: amount(w, arms, minArms), radii: radii.map((k) => k * unit(w)), rot, twist: twist * dir,
+      T, color: colors[i % colors.length], kind, r
+    });
+    rot += spin * dir;
+    clock += every;
+    if (clock >= flip) { clock = 0; dir = -dir; }
+    yield every;
+  }
+};
+
+// 꽃이 번갈아 비틀리며 피어난다.
+export const flowerLayer = ({
+  R = 1.05, petals = [5, 6], n = 36, every = 0.9, T = 3.1, colors = ['#ffbe0b'], delay = 0.5, kind = 'orb', r = 9
+} = {}) => function* (w, e) {
+  yield delay;
+  for (let i = 0; ; i++) {
+    flower(w, muzzle(e), {
+      R: R * unit(w), petals: petals[i % petals.length], n: amount(w, n, 12), rot: i * 0.45,
+      T, color: colors[i % colors.length], kind, r
+    });
+    yield every;
+  }
+};
 
 // ── 장판 / 레이저 (플레이어 평면). 선 레이저의 발사음은 엔진이 낸다. ──
 const warnTime = (w, warn) => warn / Math.sqrt(w.diff.bulletSpeed);

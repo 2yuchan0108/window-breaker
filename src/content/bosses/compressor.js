@@ -3,7 +3,8 @@ import { TAU, lerp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import {
   amount, pace, farFrom, safeX, safeY, aimed, ring, wall, swirl, retarget, splitShot,
-  floorMine, zone, beam
+  floorMine, zone, beam,
+  ringLayer, spiralLayer, flowerLayer
 } from '../patterns.js';
 
 const press = (w, width, height, duration = 1.0) => {
@@ -20,7 +21,7 @@ function* squeeze(w, e) {
     const outer = Math.min(w.bounds.halfW, w.bounds.halfH) + 40;
     for (let i = 0; i < 5; i++) {
       ring(w, farFrom(), {
-        R: lerp(outer, 70, i / 4), n: amount(w, 30 - i * 4), gapAt: gap, gapW: 1.1,
+        R: lerp(outer, 70, i / 4), n: amount(w, 38 - i * 6), gapAt: gap, gapW: 1.1,
         T: 2.5, color: '#9d4edd'
       });
       gap += 0.35 * dir;
@@ -130,16 +131,28 @@ export default createBoss({
   score: 30000,
   phases: [
     {
-      name: '압축률 50% 「SQUEEZE」', hp: 900, time: 36, scripts: [squeeze],
+      name: '압축률 50% 「SQUEEZE」', hp: 900, time: 36, scripts: [
+        squeeze,
+        spiralLayer({ arms: 3, radii: [0.25, 0.6, 0.95, 1.3], every: 0.29, colors: ['#c77dff', '#e0aaff'] })
+      ],
       enter(w) { press(w, 800, 660, 1.6); }
     },
-    { name: '유압 프레스 「HYDRAULIC PRESS」', hint: '압착판 사이로', hp: 900, time: 38, scripts: [hydraulic] },
+    { name: '유압 프레스 「HYDRAULIC PRESS」', hint: '압착판 사이로', hp: 900, time: 38, scripts: [
+      hydraulic,
+      spiralLayer({ arms: 3, radii: [0.18, 0.52, 0.86, 1.2], every: 0.26, spin: 0.17, T: 3.2, colors: ['#e0aaff'], delay: 1.4, minArms: 3 })
+    ] },
     {
-      name: '단편화 「FRAGMENTATION」', hint: '남아 있는 기뢰를 조심', hp: 900, time: 36, scripts: [fragmentation],
+      name: '단편화 「FRAGMENTATION」', hint: '남아 있는 기뢰를 조심', hp: 900, time: 36, scripts: [
+        fragmentation,
+        flowerLayer({ petals: [4, 8], n: 38, every: 0.82, colors: ['#9d4edd', '#c77dff'] })
+      ],
       enter(w) { press(w, 760, 600); }
     },
     {
-      name: '무손실 압축 「SINGULARITY」', hp: 1050, time: 40, scripts: [singularity],
+      name: '무손실 압축 「SINGULARITY」', hp: 1050, time: 40, scripts: [
+        singularity,
+        ringLayer({ radii: [0.4, 0.75, 1.1, 1.45], n: 34, every: 0.55, turn: 0.55, colors: ['#ff4d8d', '#c77dff'], delay: 2 })
+      ],
       enter(w) { press(w, 560, 480, 2.0); }
     }
   ]
