@@ -2,6 +2,8 @@
 import { VIEW, TAU, clamp, project } from '../core/shared.js';
 import { mix, rgba, polyPath, pathPoints, FONT_MONO } from './util.js';
 import { drawGlow } from './sprites.js';
+import { paint, circle, eye } from './spritekit.js';
+import { sprites4, MOB_COLORS } from './sprites4.js';
 
 const palCache = new Map();
 
@@ -22,34 +24,6 @@ function palette(color, flash) {
   if (palCache.size > 200) palCache.clear();
   palCache.set(key, p);
   return p;
-}
-
-// 채우고 테두리
-function paint(g, fill, stroke, lw) {
-  g.fillStyle = fill;
-  g.fill();
-  if (stroke) {
-    g.strokeStyle = stroke;
-    g.lineWidth = lw;
-    g.stroke();
-  }
-}
-
-function circle(g, x, y, r, fill, stroke, lw) {
-  g.beginPath();
-  g.arc(x, y, Math.max(0, r), 0, TAU);
-  paint(g, fill, stroke, lw);
-}
-
-// 플레이어를 바라보는 눈
-function eye(g, x, y, r, P, look, iris = P.c) {
-  circle(g, x, y, r, P.k, P.l, Math.max(1, r * 0.14));
-  const ix = x + look.x * r * 0.34;
-  const iy = y + look.y * r * 0.34;
-  circle(g, ix, iy, r * 0.56, iris);
-  circle(g, ix + look.x * r * 0.08, iy + look.y * r * 0.08, r * 0.26, P.k);
-  circle(g, ix - r * 0.2, iy - r * 0.2, r * 0.15, P.w);
-  drawGlow(g, iris, ix, iy, r * 1.5, 0.35);
 }
 
 const sprites = {
@@ -498,8 +472,19 @@ const sprites = {
   }
 };
 
+Object.assign(sprites, sprites4);
+
 const look = { x: 0, y: 0 };
 const glowState = new WeakMap();
+
+// 창 속 그림이나 방향 표시에 쓰는 정지 아이콘
+export function drawIcon(ctx, name, x, y, R, age, color = MOB_COLORS[name] ?? '#ff6a9a') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineJoin = 'round';
+  (sprites[name] ?? sprites.virus)(ctx, R, age, palette(color, 0), { data: {} }, { x: 0, y: 0.4 });
+  ctx.restore();
+}
 
 // 연사 중에는 hitFlash(0.08s)가 빠르게 켜졌다 꺼진다. 그대로 쓰면 깜빡이므로 천천히 사그라들게 한다.
 function flashLevel(e, t) {
@@ -528,16 +513,20 @@ export function drawEnemy(ctx, e, view, player, t) {
   let alpha = e.isBoss ? 1 : 1 - clamp((z - 500) / VIEW.Z_FAR, 0, 0.4);
   if (age < 0.35) alpha *= age / 0.35;
   if (z < 0) alpha *= clamp(1 + z / 180, 0.15, 1);
+  // 모습을 감추는 보스: 완전히 사라지지 않고 흔적은 남는다
+  const veil = clamp(e.alpha ?? e.data?.alpha ?? (e.data?.hidden ? 0.1 : 1), 0, 1);
+  alpha *= veil;
 
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.globalAlpha = alpha;
   ctx.lineJoin = 'round';
   // 배경과 분리되는 어두운 후광
-  drawGlow(ctx, '#000000', 0, 0, R * 1.7, 0.5);
+  if (veil > 0.5) drawGlow(ctx, '#000000', 0, 0, R * 1.7, 0.5);
   const draw = sprites[e.sprite] ?? sprites[e.type] ?? sprites.drone;
   draw(ctx, R, age, P, e, look);
   ctx.restore();
+  if (veil < 0.5) return;
 
   ctx.save();
   ctx.translate(p.x, p.y);
