@@ -9,6 +9,8 @@ import { drawItem } from './items.js';
 import { createParticles } from './particles.js';
 import { createOverlay } from './overlay.js';
 import { createHud } from './hud.js';
+import { createPortalView } from './portals.js';
+import { createTransition } from './transition.js';
 import { loadSettings } from '../ui/settings.js';
 
 const BUCKETS = 72;
@@ -42,6 +44,8 @@ export function createRenderer(canvas) {
   const particles = createParticles();
   const overlay = createOverlay();
   const hud = createHud();
+  const portals = createPortalView();
+  const transition = createTransition();
   const depth = createLayers();
   const base = { dpr: 1, ox: 0, oy: 0 };
   const view = { cx: VIEW.W / 2, cy: VIEW.H / 2, camX: 0, camY: 0 };
@@ -83,13 +87,20 @@ export function createRenderer(canvas) {
     overlay.reset();
     playerView.reset();
     hud.reset();
-    background.setStage(world.startStage ?? 0);
+    portals.reset();
+    transition.reset();
+    background.setStage(world.startStage ?? 0, world.zone);
     const mine = (fn) => (data) => { if (current === world) fn(data ?? {}); };
     unsubscribe = [
       world.on?.('fx', mine((d) => particles.emit(d))),
       world.on?.('shake', mine((d) => overlay.shake(d))),
       world.on?.('flash', mine((d) => overlay.flash(d))),
-      world.on?.('banner', mine((d) => overlay.banner(d)))
+      world.on?.('banner', mine((d) => overlay.banner(d))),
+      // 창/사운드와 같은 신호로 화면 연출을 맞춘다
+      world.on?.('sfx', mine((d) => {
+        if (d.name === 'locked') portals.deny(world);
+        else if (d.name === 'glitch') transition.glitch();
+      }))
     ].filter((f) => typeof f === 'function');
   }
 
@@ -113,8 +124,10 @@ export function createRenderer(canvas) {
     view.camX = (p.x ?? 0) * VIEW.CAM_FOLLOW;
     view.camY = (p.y ?? 0) * VIEW.CAM_FOLLOW;
 
-    background.setStage(world.stageIndex ?? 0);
-    background.update(dt, (p.overdriveTime ?? 0) > 0 ? 1.8 : world.boss ? 0.75 : 1);
+    transition.update(dt, world);
+    portals.update(dt);
+    background.setStage(world.stageIndex ?? 0, world.zone);
+    background.update(dt, ((p.overdriveTime ?? 0) > 0 ? 1.8 : world.boss ? 0.75 : 1) * transition.speed());
     particles.update(dt);
     overlay.update(dt, world);
     playerView.update(dt, p);
@@ -132,6 +145,8 @@ export function createRenderer(canvas) {
 
     const hazards = world.hazards ?? [];
     for (const h of hazards) if (!h.dead) drawHazardWarn(ctx, h, view, t);
+
+    portals.draw(ctx, world, view, t);
 
     depth.fill('enemy', world.enemies);
     depth.fill('shot', world.shots);
@@ -151,6 +166,7 @@ export function createRenderer(canvas) {
     base.ox = 0;
     base.oy = 0;
     applyBase();
+    transition.draw(ctx, canvas, base.dpr, W, H, loadSettings().screenShake);
     overlay.drawScreen(ctx, world, W, H);
     overlay.drawCracks(ctx, W, H);
     hud.draw(ctx, world, view, W, H, dt, t);

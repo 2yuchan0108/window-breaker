@@ -2,12 +2,22 @@
 import { VIEW, TAU, clamp, project, createRng } from '../core/shared.js';
 import { mix, rgba, polyPath, FONT_MONO } from './util.js';
 import { drawGlow } from './sprites.js';
+import { createTerminalLayer, createVirusLayer } from './zones.js';
 
 export const THEMES = [
   { name: '부팅 섹터', top: '#030b1c', mid: '#06203a', line: '#2fd6e6', accent: '#4b8bff', star: '#bfefff', core: '#1c7fb8' },
   { name: '메모리 협곡', top: '#12071f', mid: '#2a0f33', line: '#ffa44a', accent: '#a86bff', star: '#ffe3c2', core: '#a8541f' },
-  { name: '커널 코어', top: '#150308', mid: '#330915', line: '#ff4668', accent: '#ff9a3d', star: '#ffd0d8', core: '#a3163a' }
+  { name: '커널 코어', top: '#150308', mid: '#330915', line: '#ff4668', accent: '#ff9a3d', star: '#ffd0d8', core: '#a3163a' },
+  { name: '터미널', top: '#010703', mid: '#04200f', line: '#2bff84', accent: '#b6ff5e', star: '#8dffbb', core: '#0f7a3c' },
+  { name: '바이러스 구역', top: '#0a0314', mid: '#1d0830', line: '#ff3ea5', accent: '#7dff5e', star: '#e8c8ff', core: '#571a86' }
 ];
+
+const TERMINAL = 3;
+const VIRUS = 4;
+
+// world.zone 이 있으면 구역 배경, 없으면 스테이지 배경
+export const themeIndex = (stageIndex, zone) =>
+  zone === 'virus' ? VIRUS : zone === 'terminal' ? TERMINAL : clamp(stageIndex | 0, 0, TERMINAL);
 
 const STAR_COUNT = 230;
 const DEPTH = VIEW.Z_FAR * 1.5;
@@ -28,10 +38,14 @@ export function createBackground() {
   let to = THEMES[0];
   let blend = 1;
   let pal = THEMES[0];
+  let fromStage = 0;
+  const terminal = createTerminalLayer();
+  const virus = createVirusLayer();
 
-  function setStage(i) {
-    const s = clamp(i | 0, 0, THEMES.length - 1);
+  function setStage(i, zone) {
+    const s = themeIndex(i, zone);
     if (s === stage) return;
+    fromStage = stage;
     from = pal;
     to = THEMES[s];
     stage = s;
@@ -65,14 +79,14 @@ export function createBackground() {
     drawGlow(ctx, pal.core, vx, vy, Math.min(w, h) * 0.33 * pulse, 0.75);
   }
 
-  function drawStars(ctx, view, w, h) {
+  function drawStars(ctx, view, w, h, strength = 1) {
     ctx.strokeStyle = pal.star;
     ctx.lineCap = 'round';
     for (const s of stars) {
       const p = project(s.x, s.y, s.z, view);
       if (p.x < 0 || p.x > w || p.y < 0 || p.y > h) continue;
       const q = project(s.x, s.y, s.z + 28, view);
-      ctx.globalAlpha = s.b * clamp(1 - s.z / DEPTH, 0.08, 0.8);
+      ctx.globalAlpha = strength * s.b * clamp(1 - s.z / DEPTH, 0.08, 0.8);
       ctx.lineWidth = Math.max(0.6, p.s * 2);
       ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(p.x, p.y); ctx.stroke();
     }
@@ -203,14 +217,17 @@ export function createBackground() {
     const layer = (i, alpha) => {
       if (alpha <= 0.01) return;
       ctx.globalAlpha = alpha;
-      if (i === 0) drawBoxTunnel(ctx, view, HW, HH, true);
+      if (i === TERMINAL) terminal.draw(ctx, view, w, h, scroll, time, alpha);
+      else if (i === VIRUS) virus.draw(ctx, view, w, h, scroll, time, alpha);
+      else if (i === 0) drawBoxTunnel(ctx, view, HW, HH, true);
       else if (i === 1) { drawBoxTunnel(ctx, view, HW, HH, false); drawCanyon(ctx, view, HW, HH); }
       else drawCoreTunnel(ctx, view, Math.hypot(HW, HH) * 0.86);
       ctx.globalAlpha = 1;
     };
-    if (blend < 1) layer(Math.max(0, THEMES.indexOf(from)), 1 - blend);
+    if (blend < 1) layer(fromStage, 1 - blend);
     layer(stage, blend);
-    drawStars(ctx, view, w, h);
+    // 터미널/바이러스 구역에서는 별을 옅게
+    drawStars(ctx, view, w, h, stage >= TERMINAL ? 0.4 : 1);
   }
 
   return { setStage, update, draw, get palette() { return pal; } };
