@@ -1,0 +1,174 @@
+// 계약의 모든 효과음. gap = 같은 소리를 다시 낼 수 있는 최소 간격(초), low = 붐빌 때 생략 가능
+import { midiHz } from './synth.js';
+
+// 짧은 음표 나열 [midi, 시작, 길이]
+function notes(s, out, t, list, opts) {
+  for (const [m, at, dur] of list) s.tone(out, t + at, { f0: midiHz(m), dur, ...opts });
+}
+
+export const SFX = {
+  shoot: {
+    gap: 0.075, low: true,
+    play(s, o, t) {
+      s.tone(o, t, { type: 'square', f0: 880 + Math.random() * 60, f1: 240, dur: 0.065, gain: 0.045, filter: { f0: 3200 } });
+    }
+  },
+  hit: {
+    gap: 0.045, low: true,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.045, gain: 0.12, type: 'bandpass', f0: 2600, q: 1.5 });
+      s.tone(o, t, { type: 'triangle', f0: 420, f1: 180, dur: 0.05, gain: 0.08 });
+    }
+  },
+  explode: {
+    gap: 0.06,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.34, gain: 0.34, f0: 3500, f1: 180 });
+      s.tone(o, t, { type: 'sine', f0: 170, f1: 40, dur: 0.28, gain: 0.3 });
+    }
+  },
+  bigExplode: {
+    gap: 0.12,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.95, gain: 0.5, f0: 4200, f1: 90 });
+      s.noise(o, t + 0.09, { dur: 0.6, gain: 0.28, f0: 1400, f1: 80 });
+      s.tone(o, t, { type: 'sine', f0: 120, f1: 28, dur: 0.8, gain: 0.5 });
+      s.tone(o, t, { type: 'sawtooth', f0: 90, f1: 30, dur: 0.5, gain: 0.14, filter: { f0: 600 } });
+    }
+  },
+  graze: {
+    gap: 0.065, low: true,
+    play(s, o, t) {
+      s.tone(o, t, { type: 'sine', f0: 2300 + Math.random() * 500, f1: 3600, dur: 0.055, gain: 0.07 });
+      s.noise(o, t, { dur: 0.04, gain: 0.03, type: 'highpass', f0: 6000 });
+    }
+  },
+  playerHit: {
+    gap: 0.15,
+    play(s, o, t) {
+      s.tone(o, t, { type: 'sawtooth', f0: 520, f1: 55, dur: 0.42, gain: 0.3, filter: { f0: 2400, f1: 300 } });
+      s.tone(o, t, { type: 'square', f0: 388, f1: 49, dur: 0.42, gain: 0.14 });
+      s.noise(o, t, { dur: 0.25, gain: 0.35, f0: 5000, f1: 300 });
+    }
+  },
+  bomb: {
+    gap: 0.3,
+    play(s, o, t) {
+      s.tone(o, t, { type: 'sine', f0: 60, f1: 900, dur: 0.18, gain: 0.25, attack: 0.1 });
+      s.noise(o, t + 0.12, { dur: 1.1, gain: 0.45, type: 'lowpass', f0: 8000, f1: 120 });
+      s.tone(o, t + 0.12, { type: 'sine', f0: 140, f1: 30, dur: 0.9, gain: 0.5 });
+      notes(s, o, t + 0.12, [[84, 0, 0.5], [79, 0.04, 0.5], [72, 0.08, 0.6]], { type: 'triangle', gain: 0.08 });
+    }
+  },
+  dash: {
+    gap: 0.1,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.2, gain: 0.26, attack: 0.03, type: 'bandpass', f0: 600, f1: 4200, q: 2.5 });
+      s.tone(o, t, { type: 'triangle', f0: 220, f1: 700, dur: 0.14, gain: 0.08 });
+    }
+  },
+  item: {
+    gap: 0.05,
+    play(s, o, t) {
+      notes(s, o, t, [[83, 0, 0.07], [88, 0.055, 0.12]], { type: 'square', gain: 0.07, filter: { f0: 5000 } });
+    }
+  },
+  power: {
+    gap: 0.1,
+    play(s, o, t) {
+      notes(s, o, t, [[67, 0, 0.1], [71, 0.06, 0.1], [74, 0.12, 0.1], [79, 0.18, 0.28]], { type: 'square', gain: 0.1, filter: { f0: 4000 } });
+    }
+  },
+  warn: {
+    gap: 0.25,
+    play(s, o, t) {
+      for (let i = 0; i < 2; i++) {
+        s.tone(o, t + i * 0.17, { type: 'square', f0: 740, dur: 0.11, gain: 0.12, filter: { f0: 2600 } });
+        s.tone(o, t + i * 0.17, { type: 'square', f0: 523, dur: 0.11, gain: 0.08, filter: { f0: 2600 } });
+      }
+    }
+  },
+  laser: {
+    gap: 0.12,
+    play(s, o, t) {
+      s.tone(o, t, { type: 'sawtooth', f0: 1300, f1: 220, dur: 0.38, gain: 0.14, filter: { type: 'bandpass', f0: 2400, f1: 700, q: 2 }, vibrato: { rate: 42, depth: 90 } });
+      s.noise(o, t, { dur: 0.32, gain: 0.14, type: 'highpass', f0: 2500 });
+      s.tone(o, t, { type: 'sine', f0: 110, f1: 80, dur: 0.35, gain: 0.2 });
+    }
+  },
+  bossIntro: {
+    gap: 1,
+    play(s, o, t) {
+      for (const [m, d] of [[33, -9], [33, 9], [40, 0], [45, 5]]) {
+        s.tone(o, t, { type: 'sawtooth', f0: midiHz(m), dur: 2.1, gain: 0.13, attack: 0.5, detune: d, filter: { f0: 160, f1: 1800 } });
+      }
+      s.noise(o, t, { dur: 1.5, gain: 0.2, attack: 1.2, type: 'bandpass', f0: 200, f1: 3000, q: 1.5 });
+      s.tone(o, t + 1.45, { type: 'sine', f0: 90, f1: 28, dur: 0.9, gain: 0.55 });
+    }
+  },
+  bossPhase: {
+    gap: 0.5,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.5, gain: 0.3, f0: 6000, f1: 200 });
+      s.tone(o, t, { type: 'sine', f0: 100, f1: 35, dur: 0.55, gain: 0.45 });
+      notes(s, o, t + 0.1, [[57, 0, 0.18], [63, 0.1, 0.18], [69, 0.2, 0.45]], { type: 'sawtooth', gain: 0.12, filter: { f0: 3000 } });
+    }
+  },
+  bossDie: {
+    gap: 1,
+    play(s, o, t) {
+      for (let i = 0; i < 7; i++) {
+        s.noise(o, t + i * 0.16, { dur: 0.3, gain: 0.26, f0: 3000 + Math.random() * 2000, f1: 150 });
+        s.tone(o, t + i * 0.16, { f0: 180 - i * 14, f1: 40, dur: 0.22, gain: 0.24 });
+      }
+      s.noise(o, t + 1.15, { dur: 1.8, gain: 0.55, f0: 7000, f1: 60 });
+      s.tone(o, t + 1.15, { f0: 110, f1: 22, dur: 1.6, gain: 0.55 });
+    }
+  },
+  overdrive: {
+    gap: 0.5,
+    play(s, o, t) {
+      s.tone(o, t, { type: 'sawtooth', f0: 110, f1: 880, dur: 0.5, gain: 0.14, attack: 0.1, filter: { f0: 500, f1: 6000 } });
+      notes(s, o, t + 0.15, [[69, 0, 0.1], [76, 0.07, 0.1], [81, 0.14, 0.1], [88, 0.21, 0.5]], { type: 'square', gain: 0.09, filter: { f0: 5000 } });
+    }
+  },
+  gameover: {
+    gap: 1,
+    play(s, o, t) {
+      notes(s, o, t + 0.2, [[64, 0, 0.3], [60, 0.28, 0.3], [57, 0.56, 0.3], [52, 0.84, 1.1]], { type: 'triangle', gain: 0.24 });
+      notes(s, o, t + 0.2, [[40, 0.84, 1.3]], { type: 'sawtooth', gain: 0.12, filter: { f0: 500 } });
+    }
+  },
+  clear: {
+    gap: 1,
+    play(s, o, t) {
+      notes(s, o, t, [[67, 0, 0.14], [72, 0.12, 0.14], [76, 0.24, 0.14], [79, 0.36, 0.3], [76, 0.62, 0.14], [79, 0.74, 0.9]], { type: 'square', gain: 0.11, filter: { f0: 3800 } });
+      notes(s, o, t + 0.74, [[48, 0, 1], [60, 0, 1], [64, 0, 1], [72, 0, 1]], { type: 'triangle', gain: 0.11 });
+    }
+  },
+  select: {
+    gap: 0.04,
+    play(s, o, t) {
+      notes(s, o, t, [[76, 0, 0.045], [83, 0.035, 0.07]], { type: 'square', gain: 0.07, filter: { f0: 4500 } });
+    }
+  },
+  window: {
+    gap: 0.12,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.28, gain: 0.2, attack: 0.08, type: 'bandpass', f0: 300, f1: 2200, q: 3 });
+      s.tone(o, t, { type: 'triangle', f0: 180, f1: 520, dur: 0.22, gain: 0.14 });
+      s.tone(o, t + 0.2, { type: 'square', f0: 1040, dur: 0.05, gain: 0.05 });
+    }
+  },
+  shatter: {
+    gap: 0.1,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.3, gain: 0.34, type: 'highpass', f0: 2800 });
+      for (let i = 0; i < 9; i++) {
+        const at = t + Math.random() * 0.28;
+        s.tone(o, at, { type: 'triangle', f0: 1800 + Math.random() * 4200, dur: 0.05 + Math.random() * 0.14, gain: 0.07 });
+      }
+      s.tone(o, t, { f0: 200, f1: 60, dur: 0.18, gain: 0.24 });
+    }
+  }
+};

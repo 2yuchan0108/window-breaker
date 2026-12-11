@@ -1,0 +1,203 @@
+// BGM: 베이스 + 드럼 + 아르페지오 + 리드(+패드)를 16분음표 단위로 미리 예약한다.
+import { midiHz } from './synth.js';
+
+const MIN = [0, 3, 7];
+const MAJ = [0, 4, 7];
+const DIM = [0, 3, 6];
+const SUS = [0, 5, 7];
+
+// bass: x 근음, o 옥타브, 5 5도 / drums: x 세게, - 약하게
+// chords: 한 마디에 하나 [근음 반음, 화음]
+// lead: 4마디짜리 두 벌. 각 음은 [16분 위치(0..63), 근음 기준 반음, 길이]
+export const TRACKS = {
+  title: {
+    bpm: 92, root: 45, pad: 0.05, arpGain: 0.05, leadType: 'triangle', leadGain: 0.12,
+    chords: [[0, MIN], [-4, MAJ], [3, MAJ], [-2, SUS]],
+    bass: 'x.......x.....5.',
+    kick: 'x.......x.......',
+    snare: '........-.......',
+    hat: '..-...-...-...-.',
+    arp: [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 4, 3, 2, 1],
+    lead: [
+      [[0, 24, 6], [8, 31, 4], [16, 27, 8], [32, 26, 6], [40, 22, 4], [48, 24, 12]],
+      [[0, 31, 4], [6, 29, 2], [8, 27, 8], [20, 24, 8], [32, 29, 6], [40, 27, 4], [48, 26, 14]]
+    ]
+  },
+  stage1: {
+    bpm: 128, root: 45, arpGain: 0.042, leadType: 'square', leadGain: 0.075,
+    chords: [[0, MIN], [0, MIN], [-4, MAJ], [-2, MAJ]],
+    bass: 'x.xox.xox.xox.5o',
+    kick: 'x...x...x...x...',
+    snare: '....x.......x...',
+    hat: '..x...x...x...x-',
+    arp: [0, 2, 3, 2, 1, 3, 4, 3, 0, 2, 3, 2, 1, 3, 4, 5],
+    lead: [
+      [[0, 24, 3], [4, 27, 3], [8, 31, 6], [16, 29, 3], [20, 27, 3], [24, 24, 6], [32, 27, 3], [36, 31, 3], [40, 32, 6], [48, 31, 4], [54, 29, 2], [56, 26, 8]],
+      [[0, 36, 6], [8, 34, 2], [10, 31, 6], [16, 36, 4], [22, 38, 2], [24, 39, 8], [32, 36, 4], [38, 32, 6], [48, 34, 3], [52, 31, 3], [56, 29, 4], [60, 26, 4]]
+    ]
+  },
+  stage2: {
+    bpm: 136, root: 40, arpGain: 0.04, leadType: 'sawtooth', leadGain: 0.065,
+    chords: [[0, MIN], [1, MAJ], [0, MIN], [-2, MIN]],
+    bass: 'xx.x.xo.xx.x.o5.',
+    kick: 'x..x..x...x..x..',
+    snare: '....x.......x..-',
+    hat: 'x-x-x-x-x-x-x-xx',
+    arp: [0, 3, 1, 3, 2, 3, 1, 3, 0, 4, 1, 4, 2, 4, 5, 4],
+    lead: [
+      [[0, 24, 8], [10, 25, 2], [12, 24, 4], [16, 29, 8], [26, 25, 6], [32, 31, 6], [40, 27, 6], [48, 22, 4], [52, 26, 4], [56, 29, 8]],
+      [[0, 36, 3], [3, 37, 3], [6, 36, 2], [8, 31, 8], [16, 37, 3], [19, 36, 3], [22, 32, 2], [24, 29, 8], [32, 36, 4], [38, 39, 4], [44, 43, 4], [48, 41, 6], [56, 37, 8]]
+    ]
+  },
+  stage3: {
+    bpm: 146, root: 38, arpGain: 0.042, leadType: 'sawtooth', leadGain: 0.065,
+    chords: [[0, MIN], [-4, MAJ], [5, MIN], [-5, MAJ]],
+    bass: 'xxoxxxoxxxoxx5o5',
+    kick: 'x...x...x...x.x.',
+    snare: '....x.......x...',
+    hat: '--x---x---x---x-',
+    arp: [3, 2, 1, 0, 4, 3, 2, 1, 5, 4, 3, 2, 4, 3, 2, 1],
+    lead: [
+      [[0, 36, 4], [4, 31, 2], [6, 36, 2], [8, 39, 6], [16, 36, 4], [22, 32, 4], [28, 36, 4], [32, 41, 6], [40, 39, 2], [42, 36, 6], [48, 35, 8], [56, 31, 4], [60, 35, 4]],
+      [[0, 43, 8], [8, 41, 2], [10, 39, 2], [12, 38, 4], [16, 39, 8], [24, 36, 8], [32, 41, 4], [36, 44, 4], [40, 48, 8], [48, 47, 6], [54, 43, 2], [56, 50, 8]]
+    ]
+  },
+  boss: {
+    bpm: 156, root: 36, pad: 0.028, arpGain: 0.042, leadType: 'square', leadGain: 0.07,
+    chords: [[0, MIN], [0, MIN], [1, MAJ], [6, DIM]],
+    bass: 'xx.xxx.xxx.xo.o.',
+    kick: 'x.x.x...x.x.x..x',
+    snare: '....x.......x...',
+    hat: 'x-x-x-x-x-x-x-x-',
+    arp: [0, 3, 0, 4, 0, 3, 0, 5, 0, 3, 0, 4, 2, 3, 4, 5],
+    lead: [
+      [[0, 36, 2], [3, 36, 2], [6, 39, 2], [8, 36, 6], [16, 43, 4], [20, 42, 4], [24, 39, 8], [32, 37, 2], [35, 37, 2], [38, 41, 2], [40, 44, 8], [48, 42, 6], [56, 45, 8]],
+      [[0, 48, 6], [8, 46, 2], [10, 43, 6], [16, 48, 2], [18, 49, 2], [20, 48, 2], [22, 46, 2], [24, 43, 8], [32, 49, 6], [40, 44, 6], [48, 54, 4], [52, 51, 4], [56, 48, 4], [60, 45, 4]]
+    ]
+  },
+  finalBoss: {
+    bpm: 168, root: 37, pad: 0.032, arpGain: 0.044, leadType: 'sawtooth', leadGain: 0.065,
+    chords: [[0, MIN], [-4, MAJ], [1, MAJ], [-5, MAJ]],
+    bass: 'xxoxxoxxxxoxx5o5',
+    kick: 'x.x.x.x.x.x.x.xx',
+    snare: '....x.......x.--',
+    hat: '-x-x-x-x-x-x-x-x',
+    arp: [0, 1, 2, 3, 4, 5, 4, 3, 2, 3, 4, 5, 6, 5, 4, 3],
+    lead: [
+      [[0, 36, 6], [6, 39, 6], [12, 43, 4], [16, 44, 8], [24, 39, 8], [32, 37, 6], [38, 41, 6], [44, 44, 4], [48, 43, 8], [56, 47, 8]],
+      [[0, 48, 3], [3, 51, 3], [6, 48, 2], [8, 55, 8], [16, 56, 4], [20, 55, 4], [24, 51, 8], [32, 53, 3], [35, 56, 3], [38, 53, 2], [40, 49, 8], [48, 55, 4], [52, 54, 4], [56, 59, 8]]
+    ]
+  }
+};
+
+function chordNote(chord, i) {
+  const [base, shape] = chord;
+  return base + shape[i % shape.length] + 12 * Math.floor(i / shape.length);
+}
+
+/** out 은 이 곡 전용 GainNode. scheduleUntil(t) 가 그 시각까지의 음을 예약한다. */
+export function createSong(synth, out, name) {
+  const track = TRACKS[name];
+  const { ctx } = synth;
+  const stepSec = 60 / track.bpm / 4;
+
+  // 리드/아르페지오용 점8분 딜레이
+  const echo = ctx.createDelay(1);
+  const feedback = ctx.createGain();
+  const damp = ctx.createBiquadFilter();
+  echo.delayTime.value = stepSec * 3;
+  feedback.gain.value = 0.28;
+  damp.type = 'lowpass';
+  damp.frequency.value = 2600;
+  echo.connect(damp).connect(feedback).connect(echo);
+  damp.connect(out);
+  const wet = ctx.createGain();
+  wet.connect(out);
+  wet.connect(echo);
+
+  let step = 0;
+  let nextTime = ctx.currentTime + 0.06;
+
+  function drums(t, s, bar) {
+    const fill = bar % 8 === 7 && s >= 12;
+    if (track.kick[s] !== '.' && !fill) {
+      synth.tone(out, t, { f0: 150, f1: 44, dur: 0.15, gain: 0.42, attack: 0.002 });
+    }
+    const snare = fill ? 'x' : track.snare[s];
+    if (snare !== '.') {
+      const g = snare === 'x' ? 1 : 0.45;
+      synth.noise(out, t, { dur: 0.13, gain: 0.2 * g, type: 'highpass', f0: 1500 });
+      synth.tone(out, t, { type: 'triangle', f0: fill ? 330 - (s - 12) * 40 : 200, f1: 110, dur: 0.09, gain: 0.14 * g });
+    }
+    if (track.hat[s] !== '.') {
+      synth.noise(out, t, { dur: 0.035, gain: track.hat[s] === 'x' ? 0.075 : 0.038, type: 'highpass', f0: 8000 });
+    }
+  }
+
+  function playStep(t) {
+    const s = step % 16;
+    const bar = Math.floor(step / 16);
+    const chord = track.chords[bar % track.chords.length];
+    const section = Math.floor(bar / 4) % 4; // 0 반주 · 1 리드A · 2 리드A+옥타브 아르페지오 · 3 리드B
+
+    drums(t, s, bar);
+
+    const b = track.bass[s];
+    if (b !== '.') {
+      const semi = chord[0] + (b === 'o' ? 12 : b === '5' ? 7 : 0);
+      synth.tone(out, t, {
+        type: 'sawtooth', f0: midiHz(track.root + semi - (track.root > 41 ? 12 : 0)),
+        dur: stepSec * (track.bpm < 100 ? 5 : 1.5), gain: 0.2, filter: { f0: 1100, f1: 180, q: 4 }
+      });
+    }
+
+    const a = track.arp[s];
+    if (a !== undefined && (track.bpm >= 100 || s % 2 === 0)) {
+      synth.tone(wet, t, {
+        type: 'square', f0: midiHz(track.root + 24 + chordNote(chord, a) + (section === 2 ? 12 : 0)),
+        dur: stepSec * 0.9, gain: track.arpGain, filter: { f0: 3000 }
+      });
+    }
+
+    if (track.pad && s === 0) {
+      for (let i = 0; i < 3; i++) {
+        synth.tone(out, t, {
+          type: 'sawtooth', f0: midiHz(track.root + 12 + chordNote(chord, i)), dur: stepSec * 16,
+          gain: track.pad, attack: stepSec * 4, detune: (i - 1) * 7, filter: { f0: 900 }
+        });
+      }
+    }
+
+    if (section > 0) {
+      const phrase = track.lead[section === 3 ? 1 : 0];
+      const at = step % 64;
+      for (const [pos, semi, len] of phrase) {
+        if (pos !== at) continue;
+        const note = {
+          type: track.leadType, f0: midiHz(track.root + semi), dur: stepSec * len * 0.95,
+          gain: track.leadGain, attack: 0.012, filter: { f0: 3400 }, vibrato: { rate: 5.5, depth: 12 }
+        };
+        synth.tone(wet, t, note);
+        synth.tone(wet, t, { ...note, gain: note.gain * 0.5, detune: 11 });
+      }
+    }
+  }
+
+  return {
+    scheduleUntil(limit) {
+      // 타이머가 밀렸으면 놓친 박자를 몰아서 내지 말고 지금부터 이어 간다
+      if (nextTime < ctx.currentTime - 0.05) nextTime = ctx.currentTime + 0.03;
+      while (nextTime < limit) {
+        playStep(nextTime);
+        nextTime += stepSec;
+        step++;
+      }
+    },
+    dispose() {
+      feedback.disconnect();
+      echo.disconnect();
+      wet.disconnect();
+      out.disconnect();
+    }
+  };
+}
