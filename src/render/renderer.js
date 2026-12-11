@@ -17,6 +17,7 @@ import { createSplitFx, largestPiece } from './split.js';
 import { createNetFx } from './netfx.js';
 import { createTimeFx } from './timefx.js';
 import { createHwFx } from './hwfx.js';
+import { createDbFx, safeArea } from './dbfx.js';
 import { loadSettings } from '../ui/settings.js';
 
 const BUCKETS = 72;
@@ -63,6 +64,7 @@ export function createRenderer(canvas) {
   const netFx = createNetFx();
   const timeFx = createTimeFx();
   const hwFx = createHwFx();
+  const dbFx = createDbFx();
   const depth = createLayers();
   const base = { dpr: 1, ox: 0, oy: 0, tilt: 0, margin: 0, m: [1, 0, 0, 1, 0, 0] };
   const view = { cx: VIEW.W / 2, cy: VIEW.H / 2, camX: 0, camY: 0 };
@@ -160,6 +162,7 @@ export function createRenderer(canvas) {
     document.body.classList.remove('split');
     timeFx.reset();
     hwFx.reset();
+    dbFx.reset();
     background.setStage(world.startStage ?? 0, world.zone);
     const mine = (fn) => (data) => { if (current === world) fn(data ?? {}); };
     unsubscribe = [
@@ -244,6 +247,7 @@ export function createRenderer(canvas) {
     hud.update(dt, world);
 
     hwFx.update(dt, world);
+    dbFx.update(dt, world);
 
     const shake = overlay.shakeOffset(loadSettings().screenShake && dt > 0);
     const tilt = Number.isFinite(world.tilt) ? world.tilt : 0;
@@ -265,9 +269,10 @@ export function createRenderer(canvas) {
     depth.fill('item', world.items);
     depth.fill('bullet', world.bullets);
 
-    playerView.drawAim(ctx, world, view, t, dt);
+    const noReticle = !!world.hudHidden?.reticle;
+    if (!noReticle) playerView.drawAim(ctx, world, view, t, dt);
     drawDepth(world, BUCKETS - 1, depth.split + 1, t);
-    playerView.drawLock(ctx, world, view);
+    if (!noReticle) playerView.drawLock(ctx, world, view);
     for (const h of hazards) if (!h.dead) drawHazardFire(ctx, h, view, t);
     playerView.draw(ctx, world, view, t);
     drawImpactMarkers(ctx, world, view, t); // 기체에 가려지지 않게 위에
@@ -302,12 +307,14 @@ export function createRenderer(canvas) {
       setScene(0, 0, 0);
     }
     // 창이 갈라진 동안에는 보스 바와 배너를 가장 넓은 조각에 맞춘다
-    const area = largestPiece(world.split, W, H);
+    // 지워진 가장자리가 있으면 보스 바와 배너는 남은 곳에
+    const safe = safeArea(world, W, H);
+    const area = world.split ? largestPiece(world.split, W, H) : safe;
     transition.draw(ctx, surface, base.dpr, W, H, loadSettings().screenShake);
     overlay.drawScreen(ctx, world, W, H);
     timeFx.drawScreen(ctx, world, W, H, area);
     overlay.drawCracks(ctx, W, H);
-    hud.draw(ctx, world, view, W, H, dt, t);
+    hud.draw(ctx, world, view, W, H, dt, t, area);
     timeFx.drawChip(ctx, world, area);
     hwFx.drawWindChip(ctx, area, tilt);
     hwFx.drawHeatBar(ctx, world, W, H);
@@ -316,6 +323,10 @@ export function createRenderer(canvas) {
     windows.draw(ctx, world, view, W, H, t); // 창은 HUD 까지 가린다
     setScene(0, 0, 0);
     hwFx.drawHeat(ctx, world, aimAt, W);
+    dbFx.drawConfused(ctx, world, view, W, H);
+    dbFx.drawErased(ctx, world, W, H, t, !!world.overlaysInCanvas);
+    dbFx.drawQuery(ctx, world, area, !!world.boss);
+    if (noReticle) dbFx.drawCursorDot(ctx, aimAt.x, aimAt.y);
     ctx.save();
     ctx.translate(area.x, area.y);
     overlay.drawBanners(ctx, area.w, area.h);

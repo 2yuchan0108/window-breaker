@@ -6,6 +6,7 @@ import { paint, circle, eye } from './spritekit.js';
 import { sprites4, MOB_COLORS } from './sprites4.js';
 import { sprites5 } from './sprites5.js';
 import { sprites6 } from './sprites6.js';
+import { sprites7, DB_COLORS } from './sprites7.js';
 
 const palCache = new Map();
 
@@ -474,13 +475,13 @@ const sprites = {
   }
 };
 
-Object.assign(sprites, sprites4, sprites5, sprites6);
+Object.assign(sprites, sprites4, sprites5, sprites6, sprites7);
 
 const look = { x: 0, y: 0 };
 const glowState = new WeakMap();
 
 // 창 속 그림이나 방향 표시에 쓰는 정지 아이콘
-export function drawIcon(ctx, name, x, y, R, age, color = MOB_COLORS[name] ?? '#ff6a9a', data = {}) {
+export function drawIcon(ctx, name, x, y, R, age, color = MOB_COLORS[name] ?? DB_COLORS[name] ?? '#ff6a9a', data = {}) {
   ctx.save();
   ctx.translate(x, y);
   ctx.lineJoin = 'round';
@@ -506,7 +507,7 @@ export function drawEnemy(ctx, e, view, player, t) {
   const R = Math.max(3, (e.r ?? 24) * p.s) * (e.isBoss ? 1.18 : fake ? 1.45 : 1); // 보스는 존재감 있게
   const age = e.age ?? t;
   const flash = flashLevel(e, t) * (e.isBoss ? 0.26 : 0.55);
-  const P = palette(e.color ?? '#ff6a9a', flash);
+  const P = palette(e.color ?? DB_COLORS[e.sprite] ?? '#ff6a9a', flash * (e.data?.reveal ?? 1));
   const pp = project(player?.x ?? 0, player?.y ?? 0, 0, view);
   const dx = pp.x - p.x;
   const dy = pp.y - p.y;
@@ -521,17 +522,19 @@ export function drawEnemy(ctx, e, view, player, t) {
   // 모습을 감추는 보스: 완전히 사라지지 않고 흔적은 남는다
   const veil = e.hidden ? 0.1 : 1;
   alpha *= veil;
+  // NULL: 드러난 정도만큼만 (체력 바와 후광도)
+  const reveal = (e.sprite ?? e.type) === 'nullobj' ? clamp(e.data?.reveal ?? 1, 0, 1) : 1;
 
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.globalAlpha = alpha;
   ctx.lineJoin = 'round';
   // 배경과 분리되는 어두운 후광
-  if (veil > 0.5) drawGlow(ctx, '#000000', 0, 0, R * 1.7, 0.5);
+  if (veil > 0.5 && reveal > 0.6) drawGlow(ctx, '#000000', 0, 0, R * 1.7, 0.5);
   const draw = sprites[e.sprite] ?? sprites[e.type] ?? sprites.drone;
   draw(ctx, R, age, P, e, look);
   ctx.restore();
-  if (veil < 0.5) return;
+  if (veil < 0.5 || reveal < 0.4) return;
 
   ctx.save();
   ctx.translate(p.x, p.y);

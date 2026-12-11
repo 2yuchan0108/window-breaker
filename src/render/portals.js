@@ -6,7 +6,7 @@ import { padlock } from './spritekit.js';
 
 // 이름이나 색이 빠진 포탈의 기본값
 const DEFAULTS = {
-  virus: ['바이러스', '#7dff5a'], network: ['네트워크', '#4cc9f0'], hardware: ['하드웨어', '#ff9a3d'], memory: ['메모리', '#c77dff']
+  virus: ['바이러스', '#7dff5a'], network: ['네트워크', '#4cc9f0'], hardware: ['하드웨어', '#ff9a3d'], database: ['데이터베이스', '#5b9dff'], memory: ['메모리', '#c77dff']
 };
 
 export function createPortalView() {

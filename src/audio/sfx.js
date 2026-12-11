@@ -300,6 +300,41 @@ export const SFX = {
       notes(s, o, t + 0.72, [[62, 0, 0.8], [69, 0.09, 0.75], [76, 0.18, 0.75], [81, 0.3, 0.9]], { type: 'triangle', gain: 0.12 });
     }
   },
+  query: {
+    gap: 0.5,
+    play(s, o, t) {
+      // 단말에 문장이 찍히는 소리와 확인음
+      for (let i = 0; i < 6; i++) s.noise(o, t + i * 0.034, { dur: 0.016, gain: 0.14, type: 'bandpass', f0: 2400 + (i % 3) * 600, q: 3 });
+      notes(s, o, t + 0.24, [[76, 0, 0.09], [83, 0.1, 0.2]], { type: 'square', gain: 0.11, filter: { f0: 3600 } });
+    }
+  },
+  delete: {
+    gap: 0.2,
+    play(s, o, t) {
+      // 쓸려 내려가며 지워진다
+      s.noise(o, t, { dur: 0.42, gain: 0.3, type: 'bandpass', f0: 5200, f1: 160, q: 1.4 });
+      s.tone(o, t, { type: 'sawtooth', f0: 620, f1: 55, dur: 0.38, gain: 0.14, filter: { f0: 2600, f1: 200 } });
+      s.tone(o, t + 0.3, { type: 'sine', f0: 90, f1: 36, dur: 0.22, gain: 0.3 });
+    }
+  },
+  inject: {
+    gap: 0.25,
+    play(s, o, t) {
+      // 따끔, 그리고 음이 뒤틀린다
+      s.noise(o, t, { dur: 0.05, gain: 0.26, type: 'highpass', f0: 5000 });
+      s.tone(o, t + 0.03, { type: 'triangle', f0: 300, f1: 900, dur: 0.2, gain: 0.16, vibrato: { rate: 14, depth: 220 } });
+      s.tone(o, t + 0.2, { type: 'triangle', f0: 900, f1: 220, dur: 0.34, gain: 0.14, vibrato: { rate: 9, depth: 320 } });
+    }
+  },
+  restore: {
+    gap: 0.6,
+    play(s, o, t) {
+      // 테이프를 되감고 제자리를 찾는 화음
+      s.noise(o, t, { dur: 0.5, gain: 0.16, attack: 0.4, type: 'bandpass', f0: 400, f1: 3600, q: 3 });
+      s.tone(o, t, { type: 'sawtooth', f0: 90, f1: 720, dur: 0.5, gain: 0.09, attack: 0.3, filter: { f0: 2200 }, vibrato: { rate: 18, depth: 90 } });
+      notes(s, o, t + 0.48, [[67, 0, 0.4], [71, 0.06, 0.38], [74, 0.12, 0.45]], { type: 'triangle', gain: 0.13 });
+    }
+  },
   shatter: {
     gap: 0.1,
     play(s, o, t) {

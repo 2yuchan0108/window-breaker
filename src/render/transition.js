@@ -7,7 +7,7 @@ const WARP = 1.5;
 const GLITCH = 0.55;
 const GLITCH_GAP = 1.6;
 
-const PATHS = { terminal: '/home/terminal', virus: '/sector/virus', network: '/sector/network', hardware: '/sector/hardware' };
+const PATHS = { terminal: '/home/terminal', virus: '/sector/virus', network: '/sector/network', hardware: '/sector/hardware', database: '/sector/database' };
 
 export function createTransition() {
   const rng = createRng(31);
