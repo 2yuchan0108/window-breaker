@@ -33,6 +33,7 @@ export function createWindowFx(desktop) {
 
   function reset() {
     sent.clear();
+    send({ action: 'pause', paused: false });
     send({ action: 'closeAllSatellites' });
     send({ action: 'reset', duration: 0.45 });
   }
@@ -43,6 +44,9 @@ export function createWindowFx(desktop) {
       off = world.on('window', handle) ?? null;
     },
     reset,
+    pause(paused) {
+      send({ action: 'pause', paused: !!paused });
+    },
     setEnabled(value) {
       const next = !!value;
       if (enabled && !next) reset();

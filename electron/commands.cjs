@@ -72,6 +72,8 @@ function parseCommand(cmd) {
       const id = satId(cmd.id);
       return id ? { action, id, shatter: !!cmd.shatter } : null;
     }
+    case 'pause':
+      return { action, paused: !!cmd.paused };
     case 'closeAllSatellites':
       return { action };
     default:

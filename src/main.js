@@ -101,6 +101,7 @@ function finish(state) {
 function setPaused(p) {
   if (!world || world.state !== 'playing') return;
   paused = p;
+  windowFx.pause(p);
   input.reset();
   if (p) ui.showPause();
   else { ui.hide(); audio.resume(); }

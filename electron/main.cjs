@@ -23,7 +23,20 @@ if (SMOKE) {
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 }
 
-const now = () => performance.now() / 1000;
+// 창 연출용 시계. 일시정지 동안에는 멈춘다.
+let pausedAt = null;
+let pausedTotal = 0;
+const now = () => (pausedAt ?? performance.now() / 1000) - pausedTotal;
+
+function setPaused(paused) {
+  const real = performance.now() / 1000;
+  if (paused && pausedAt === null) pausedAt = real;
+  else if (!paused && pausedAt !== null) {
+    pausedTotal += real - pausedAt;
+    pausedAt = null;
+    wake();
+  }
+}
 const motion = createMotion();
 
 let win = null;
@@ -71,8 +84,8 @@ function tick() {
   const t = now();
   const dt = Math.min(0.05, t - lastTick);
   lastTick = t;
-  const animating = motion.active(t);
-  applyBounds(t);
+  const animating = pausedAt === null && motion.active(t);
+  if (pausedAt === null) applyBounds(t);
   const following = satellites.tick(dt);
   if (!animating && !following) stopLoop();
 }
@@ -115,6 +128,7 @@ function handleCommand(raw) {
   const cmd = parseCommand(raw);
   if (!cmd || !alive()) return;
   switch (cmd.action) {
+    case 'pause': setPaused(cmd.paused); return;
     case 'satellite': satellites.open(cmd); break;
     case 'satelliteState': satellites.setState(cmd); return;
     case 'closeSatellite': satellites.close(cmd.id, cmd.shatter); return;
