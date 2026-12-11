@@ -11,6 +11,10 @@ import { NETWORK_ENEMIES } from './network.js';
 import { multitask } from './bosses/multitask.js';
 import { youtube } from './bosses/youtube.js';
 import { ddos, bot } from './bosses/ddos.js';
+import { HARDWARE_ENEMIES } from './hardware.js';
+import { cpu, cpucore } from './bosses/cpu.js';
+import { gpu } from './bosses/gpu.js';
+import { power } from './bosses/power.js';
 
 export { DIFFICULTIES } from './difficulty.js';
 export { createDirector } from './director.js';
@@ -18,5 +22,6 @@ export { createDirector } from './director.js';
 export const ENEMY_TYPES = {
   ...BASIC_ENEMIES, gatekeeper, compressor, root,
   ...VIRUS_ENEMIES, cryptfile, wormbody, egg, decoy, ransomware, wormqueen, zeroday,
-  ...NETWORK_ENEMIES, bot, multitask, youtube, ddos
+  ...NETWORK_ENEMIES, bot, multitask, youtube, ddos,
+  ...HARDWARE_ENEMIES, cpucore, cpu, gpu, power
 };

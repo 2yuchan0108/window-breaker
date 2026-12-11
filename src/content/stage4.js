@@ -5,7 +5,7 @@ import { calmWindow, sweep } from './boss.js';
 import { clearOverlays } from './overlays.js';
 import { saveCheckpoint } from './checkpoint.js';
 import { huntLoop, pressureLoop, heated, ZONERS } from './patterns.js';
-import { terminalWaves, VIRUS_WAVES, NETWORK_WAVES } from './zoneWaves.js';
+import { terminalWaves, VIRUS_WAVES, NETWORK_WAVES, HARDWARE_WAVES } from './zoneWaves.js';
 
 export const ZONES = {
   virus: {
@@ -16,6 +16,11 @@ export const ZONES = {
     title: '구역 2', label: '네트워크', music: 'network', color: '#48dbfb', shot: '#9be7ff',
     bosses: ['multitask', 'youtube', 'ddos'], waves: NETWORK_WAVES, warning: '거대한 연결 감지',
     fierce: 0.6 // 추적 층 간격 배율(네트워크는 더 사납다)
+  },
+  hardware: {
+    title: '구역 3', label: '하드웨어', music: 'hardware', color: '#ff9f43', shot: '#ffc78a',
+    bosses: ['cpu', 'gpu', 'power'], waves: HARDWARE_WAVES, warning: '장치 이상 감지',
+    fierce: 0.6
   }
 };
 const OPEN_ZONES = Object.keys(ZONES);
@@ -26,7 +31,7 @@ const PORTALS = [
   { id: 'virus', label: '바이러스', color: '#7dff5a', locked: false, fx: -0.6, fy: -0.45 },
   { id: 'network', label: '네트워크', color: '#4cc9f0', locked: false, fx: 0.6, fy: -0.45 },
   { id: 'memory', label: '메모리', color: '#c77dff', locked: true, fx: -0.6, fy: 0.45 },
-  { id: 'firmware', label: '펌웨어', color: '#ffb703', locked: true, fx: 0.6, fy: 0.45 }
+  { id: 'hardware', label: '하드웨어', color: '#ffb703', locked: false, fx: 0.6, fy: 0.45 }
 ];
 
 function movePortals(w, z) {

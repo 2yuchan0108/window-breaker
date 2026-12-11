@@ -1,4 +1,4 @@
-// 스테이지 4 의 웨이브: 터미널, 구역 1 「바이러스」, 구역 2 「네트워크」. 구역마다 보스 앞에 하나씩.
+// 스테이지 4 의 웨이브: 터미널, 구역 1 「바이러스」, 2 「네트워크」, 3 「하드웨어」. 구역마다 보스 앞에 하나씩.
 // 논리 폭탄이 떠 있는 동안에는 대상 몹이 함께 나온다: 그 몹은 피해서 나머지만 골라 쏜다.
 import { VIEW } from '../core/shared.js';
 import { wave, row, gates, tunnelRings, checker, scanLines, blooms } from './stages.js';
@@ -209,5 +209,67 @@ export const NETWORK_WAVES = [
     yield* mixed(w, [['spam', -0.5, -0.4], ...row('drone', 3, 0.4, 0.4)], [{ fy: 0, dir: 1 }], 8);
     yield* traffic(w, [['shield', 0, -0.1], ['turret', -0.65, -0.3], ['spam', 0.65, -0.4], ['splitter', 0.4, 0.2], ...row('charger', 3, 0.5, 0.7, { wait: 1.6 })],
       [{ fy: -0.55, dir: -1 }, { fy: 0.2, dir: 1 }], 13);
+  }
+];
+
+// ── 하드웨어 ── 총이 달아오른다: 끊어 쏘고, 필요한 것부터 부순다.
+const batteries = (...spots) => spots.map(([fx, fy], i) => ['battery', fx, fy, {}, i ? 0.5 : 0]);
+const usbs = (n, fy) => row('usb', n, fy, 0.9, { wait: 1.0 });
+const fanAt = (fx, fy = -0.2, stay = 12) => ['fan', fx, fy, { stay }];
+
+export const HARDWARE_WAVES = [
+  // CPU 전: 부팅 → 냉각 → 배터리
+  function* (w) {
+    yield* theme(w, '전원 투입', '총이 달아오른다. 끊어 쏴라');
+    yield* wave(w, [...row('drone', 4, -0.3), ...usbs(2, 0.3)], 9);
+    yield* wave(w, [['turret', 0, -0.35], ...usbs(3, 0.15)], 10);
+
+    yield* theme(w, '냉각 팬', '바람이 밀지만 총은 식는다');
+    yield* wave(w, [fanAt(-0.75), ...row('drone', 4, 0.35, 0.4), ['sniper', 0.8, -0.6, {}, 1]], 11);
+    yield* gates(w, 3, '#a0e7ff');
+    supply(w, 'life', 'power');
+
+    yield* theme(w, '배터리 창고', '터진 자리에 전기가 남는다');
+    yield* wave(w, [...batteries([-0.55, -0.35], [0.55, -0.35], [0, 0.2]), ['charger', 0, -0.6, { wait: 1.6 }]], 11);
+    yield* tunnelRings(w, 6, '#ffe066');
+    yield* wave(w, [...batteries([-0.7, 0.3], [0.7, 0.3]), ['splitter', 0, -0.1], ...usbs(2, -0.45)], 11);
+    yield* wave(w, [fanAt(0.75), ...batteries([-0.4, 0], [0.1, -0.4]), ...row('mine', 3, 0.5, 0.4)], 11);
+  },
+  // GPU 전: USB 소켓 → 바람 골짜기 → 과전류
+  function* (w) {
+    yield* theme(w, 'USB 소켓', '두 번째가 진짜다');
+    yield* wave(w, [...usbs(4, -0.3), ['turret', 0, 0.2]], 11);
+    yield* wave(w, [...usbs(3, 0.35), ['shield', 0, -0.1], ['sniper', -0.8, -0.6]], 11);
+    supply(w, 'life', 'bomb');
+
+    yield* theme(w, '바람 골짜기', '바람의 방향이 바뀐다');
+    yield* wave(w, [fanAt(-0.75, -0.3, 8), ...batteries([0.5, -0.3], [0.2, 0.35]), ...row('drone', 3, 0.1, 0.4)], 10);
+    yield* wave(w, [fanAt(0.75, 0.2, 8), ...usbs(3, -0.4), ['splitter', -0.4, 0.1]], 10);
+    yield* gates(w, 3, '#a0e7ff');
+    supply(w, 'power');
+
+    yield* theme(w, '과전류', '장판 사이에서 쉬어 가라');
+    yield* tunnelRings(w, 2, '#ff9f43');
+    yield* wave(w, [...batteries([-0.65, -0.4], [0.65, -0.4], [-0.35, 0.3], [0.35, 0.3])], 10);
+    yield* wave(w, [['turret', -0.55, -0.2], ['turret', 0.55, -0.2], ...usbs(3, 0.45)], 11);
+  },
+  // 전원 전: 폭풍 → 합선 → 비상
+  function* (w) {
+    yield* theme(w, '냉각 폭풍', '팬을 남길지 부술지 골라라');
+    yield* wave(w, [fanAt(-0.75, -0.35), fanAt(0.75, 0.3, 7), ...row('drone', 4, 0, 0.4), ['sniper', 0, -0.75, {}, 1]], 11);
+    yield* wave(w, [fanAt(0.75, -0.3), ...usbs(4, 0.3), ['shield', -0.4, 0]], 11);
+    yield* blooms(w, 2, '#ffe066');
+    supply(w, 'life', 'power');
+
+    yield* theme(w, '합선', '연쇄 방전');
+    yield* wave(w, [...batteries([-0.7, 0], [0, -0.45], [0.7, 0], [0, 0.4]), ['turret', 0, -0.1]], 11);
+    yield* wave(w, [['splitter', -0.5, 0.1], ['splitter', 0.5, 0.1], ...batteries([-0.3, -0.4], [0.3, -0.4])], 11);
+    yield* tunnelRings(w, 7, '#ff9f43');
+    supply(w, 'life', 'bomb');
+
+    yield* theme(w, '비상 전원', '마지막 장치들');
+    yield* wave(w, [fanAt(-0.75, 0), ['shield', 0, -0.1], ['turret', 0.6, -0.35], ...usbs(3, 0.5)], 11);
+    yield* wave(w, [...batteries([-0.5, -0.3], [0.5, 0.3]), ['sniper', -0.8, -0.6], ['sniper', 0.8, -0.6, {}, 1],
+      ...row('charger', 3, 0.6, 0.7, { wait: 1.6 }), ...usbs(2, -0.45)], 13);
   }
 ];

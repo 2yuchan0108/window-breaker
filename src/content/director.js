@@ -5,7 +5,7 @@ import { calmWindow } from './boss.js';
 import { STAGES } from './stages.js';
 import { stage4 } from './stage4.js';
 import { updateOverlays, clearOverlays } from './overlays.js';
-import { restoreEffects, updateTempo } from './effects.js';
+import { restoreEffects, updateAmbient } from './effects.js';
 import { saveCheckpoint } from './checkpoint.js';
 import { trackMotion, huntLoop, pressureLoop, farFrom } from './patterns.js';
 
@@ -87,7 +87,7 @@ export function createDirector(world, { startStage = 0 } = {}) {
       flow.hunt?.update(dt);
       flow.press?.update(dt);
       flow.zone?.update(dt);
-      if (!world.state || world.state === 'playing') updateTempo(world);
+      if (!world.state || world.state === 'playing') updateAmbient(world, dt);
     }
   };
 }

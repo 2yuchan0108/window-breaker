@@ -10,7 +10,8 @@ const DT = 1 / 60;
 const DIFFS = ['easy', 'normal', 'hard'];
 const ZONE_BOSSES = ['RANSOMWARE', 'WORM QUEEN', 'ZERO-DAY'];
 const NET_BOSSES = ['MULTITASK', 'Youtube', 'DDoS'];
-const ALL_BOSSES = ['GATEKEEPER', 'COMPRESSOR', 'ROOT', ...ZONE_BOSSES, ...NET_BOSSES];
+const HW_BOSSES = ['CPU', 'GPU', 'POWER'];
+const ALL_BOSSES = ['GATEKEEPER', 'COMPRESSOR', 'ROOT', ...ZONE_BOSSES, ...NET_BOSSES, ...HW_BOSSES];
 
 // 계약에 있는 API 만 가진 최소 world. 판정은 하지 않고, 적은 일정 피해를 계속 받는다.
 function mockWorld(difficulty, { dps = 40, small = false } = {}) {
@@ -24,6 +25,7 @@ function mockWorld(difficulty, { dps = 40, small = false } = {}) {
     bullets: [], enemies: [], hazards: [], items: [], boss: null,
     overlays: [], portals: [], click: null,
     timeScale: 1, bulletTime: 1, split: null,
+    heatEnabled: false, wind: null, tilt: 0, darkness: 0,
     splitWindow(cut) { w.split = cut; },
     unsplit() { w.split = null; },
     damagePlayer() { return false; },
@@ -120,7 +122,7 @@ function trackWindow(w) {
   return log;
 }
 
-function run(w, limit = 3000) {
+function run(w, limit = 4500) {
   const seen = { bosses: new Set(), phases: new Set(), stageStart: [], maxBullets: 0 };
   let stage = -1;
   while (w.state === 'playing' && w.t < limit) {
@@ -155,7 +157,7 @@ for (const difficulty of DIFFS) {
       const seen = run(w);
       assert.equal(w.state, 'clear');
       assert.deepEqual([...seen.bosses], ALL_BOSSES);
-      assert.equal(seen.phases.size, 3 + 4 + 4 + 3 * 6);
+      assert.equal(seen.phases.size, 3 + 4 + 4 + 3 * 9);
       assert.equal(w.overlays.length, 0, '창형 객체가 남음');
       assert.ok(seen.maxBullets < 2500, `bullets ${seen.maxBullets}`);
       assert.equal(win.satellites.size, 0, '위성 창이 남음');
@@ -174,7 +176,7 @@ test('공격하지 못해도 제한시간으로 진행된다 (랜섬웨어는 �
   const later = mockWorld('normal', { dps: 0 });
   later.startStage = 3;
   later.startBoss = 1;
-  run(later, 2000);
+  run(later, 3000);
   assert.equal(later.state, 'clear');
 });
 
@@ -182,7 +184,7 @@ test('중간 스테이지 시작', () => {
   const w = mockWorld('normal');
   w.startStage = 2;
   const seen = run(w);
-  assert.deepEqual([...seen.bosses], ['ROOT', ...ZONE_BOSSES, ...NET_BOSSES]);
+  assert.deepEqual([...seen.bosses], ['ROOT', ...ZONE_BOSSES, ...NET_BOSSES, ...HW_BOSSES]);
 });
 
 test('패배하면 창을 원복하고 더 이상 창 명령을 내지 않는다', () => {
@@ -209,7 +211,7 @@ for (const difficulty of DIFFS) {
     const w = createWorld({ difficulty, seed: 7, content });
     w.god = true;
     const bosses = new Set();
-    while (w.state === 'playing' && w.t < 3000) {
+    while (w.state === 'playing' && w.t < 4500) {
       const p = w.player;
       const live = w.enemies.filter((e) => !e.invulnerable && e.z > 100);
       const target = openPortal(w) ?? live.find((e) => !e.isBoss) ?? live[0];
@@ -235,7 +237,7 @@ for (const difficulty of DIFFS) {
     const marks = new Map();
     let checked = 0;
     let worst = 0;
-    while (w.state === 'playing' && w.t < 3000) {
+    while (w.state === 'playing' && w.t < 4500) {
       const a = w.t * 1.6;
       const target = w.enemies.find((e) => !e.invulnerable && e.z > 100);
       const portal = openPortal(w);
@@ -335,7 +337,7 @@ const overlayWorld = () => createWorld({
   content: { ...content, createDirector: (w) => ({ update: (dt) => updateOverlays(w, dt) }) }
 });
 
-test('스테이지 4: 터미널 → 포탈 → 두 구역 → 복귀 → clear', () => {
+test('스테이지 4: 터미널 → 포탈 → 세 구역 → 복귀 → clear', () => {
   const w = stage4World();
   w.god = true;
   const zones = [];
@@ -345,7 +347,7 @@ test('스테이지 4: 터미널 → 포탈 → 두 구역 → 복귀 → clear',
   let sawPortals = 0;
   let sawCleared = false;
   w.on('music', ({ track }) => musics.push(track));
-  while (w.state === 'playing' && w.t < 2000) {
+  while (w.state === 'playing' && w.t < 3000) {
     const live = w.enemies.filter((e) => !e.invulnerable && e.z > 100);
     const target = openPortal(w) ?? live.find((e) => !e.isBoss && e.type !== 'wormbody') ?? w.boss ?? { x: 0, y: 80 };
     w.update(DT, { ...steer(w, target), fire: true });
@@ -357,15 +359,15 @@ test('스테이지 4: 터미널 → 포탈 → 두 구역 → 복귀 → clear',
     sawCleared ||= w.portals.some((p) => p.id === 'virus' && p.cleared);
   }
   assert.equal(w.state, 'clear');
-  assert.deepEqual(zones, ['terminal', 'virus', 'terminal', 'network', 'terminal']);
-  assert.deepEqual([...bosses], [...ZONE_BOSSES, ...NET_BOSSES]);
+  assert.deepEqual(zones, ['terminal', 'virus', 'terminal', 'network', 'terminal', 'hardware', 'terminal']);
+  assert.deepEqual([...bosses], [...ZONE_BOSSES, ...NET_BOSSES, ...HW_BOSSES]);
   assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'ransom', 'video']);
   assert.equal(sawPortals, 4);
   assert.ok(sawCleared, '완료 표시');
   assert.equal(w.overlays.length, 0);
   assert.equal(w.player.dashLock, 0);
   assert.equal(w.player.bombLock, 0);
-  for (const track of ['terminal', 'virus', 'network', 'boss', 'finalBoss']) assert.ok(musics.includes(track), track);
+  for (const track of ['terminal', 'virus', 'network', 'hardware', 'boss', 'finalBoss']) assert.ok(musics.includes(track), track);
 });
 
 test('스테이지 3 을 깨면 스테이지 4 로 이어진다', () => {
@@ -386,7 +388,7 @@ test('잠긴 포탈은 피해 없이 튕겨 내고, 열린 포탈에 들어갈 �
   w.god = true;
   until(w, () => w.portals.length === 4, () => ({ fire: true }));
   w.god = false;
-  assert.deepEqual(w.portals.map((p) => p.locked), [false, false, true, true]);
+  assert.deepEqual(w.portals.map((p) => p.locked), [false, false, true, false]);
   const locked = () => w.portals[2];
   const hp = w.player.hp;
   until(w, () => sounds.includes('locked'), () => steer(w, locked()), 20);
@@ -712,10 +714,10 @@ test('바이러스 구역에는 기존 몹도 섞여 나오고, 논리 폭탄의
   assert.ok([...bombs.values()].every(Boolean), '대상 몹 없이 뜬 폭탄');
 });
 
-for (const zone of ['virus', 'network']) test(`${zone} 구역의 보스 앞 웨이브는 구간마다 60~80초이고, 중간에 보급이 온다`, () => {
+for (const zone of ['virus', 'network', 'hardware']) test(`${zone} 구역의 보스 앞 웨이브는 구간마다 60~80초이고, 중간에 보급이 온다`, () => {
   const w = createWorld({ difficulty: 'normal', seed: 12345, content });
   w.startStage = 3;
-  w.checkpoint = { stage: 3, zone, bossIndex: 0, zonesCleared: zone === 'virus' ? ['network'] : ['virus'] };
+  w.checkpoint = { stage: 3, zone, bossIndex: 0, zonesCleared: ['virus', 'network', 'hardware'].filter((z) => z !== zone) };
   const sections = [];
   const themes = new Set();
   let current = null;
@@ -761,6 +763,10 @@ const calm = (w) => {
   assert.equal(w.bulletTime, 1, 'bulletTime');
   assert.equal(w.split, null, 'split');
   assert.ok(!w.splitPreview, 'splitPreview');
+  assert.equal(w.heatEnabled, false, 'heatEnabled');
+  assert.equal(w.wind, null, 'wind');
+  assert.equal(w.tilt, 0, 'tilt');
+  assert.equal(w.darkness, 0, 'darkness');
 };
 
 function netWorld({ boss, difficulty = 'normal', seed = 5 } = {}) {
@@ -781,7 +787,7 @@ function toPhase(boss, phase) {
   return w;
 }
 
-test('네트워크 먼저: 포탈로 들어가 두 구역을 모두 깨야 승리한다', () => {
+test('네트워크 먼저: 포탈로 들어가 세 구역을 모두 깨야 승리한다', () => {
   const w = stage4World();
   w.god = true;
   const zones = [];
@@ -789,7 +795,7 @@ test('네트워크 먼저: 포탈로 들어가 두 구역을 모두 깨야 승�
   const kinds = new Set();
   let slowed = false;
   const pick = () => w.portals.find((o) => !o.locked && !o.cleared && o.id === 'network') ?? openPortal(w);
-  while (w.state === 'playing' && w.t < 2000) {
+  while (w.state === 'playing' && w.t < 3000) {
     const live = w.enemies.filter((e) => !e.invulnerable && e.z > 100);
     const target = pick() ?? live.find((e) => !e.isBoss && e.type !== 'wormbody') ?? w.boss ?? { x: 0, y: 80 };
     w.update(DT, { ...steer(w, target), fire: true });
@@ -803,8 +809,8 @@ test('네트워크 먼저: 포탈로 들어가 두 구역을 모두 깨야 승�
     assert.ok(w.overlays.length <= 14, `창 ${w.overlays.length}`);
   }
   assert.equal(w.state, 'clear');
-  assert.deepEqual(zones, ['terminal', 'network', 'terminal', 'virus', 'terminal']);
-  assert.deepEqual(bosses, ['MULTITASK', 'Youtube', 'DDoS', ...ZONE_BOSSES]);
+  assert.deepEqual(zones, ['terminal', 'network', 'terminal', 'virus', 'terminal', 'hardware', 'terminal']);
+  assert.deepEqual(bosses, [...NET_BOSSES, ...ZONE_BOSSES, ...HW_BOSSES]);
   assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'ransom', 'video']);
   assert.ok(slowed, '웜 감속');
   calm(w);
@@ -1024,7 +1030,7 @@ test('중간 저장: 스테이지 시작, 보스를 깰 때마다, 터미널 복
   const banners = [];
   w.on('checkpoint', (c) => saves.push(c));
   w.on('banner', (b) => banners.push(b.title));
-  while (w.state === 'playing' && w.t < 3000) {
+  while (w.state === 'playing' && w.t < 4500) {
     const t = openPortal(w) ?? w.boss ?? w.enemies.find((e) => !e.dead) ?? { x: 0, y: 80 };
     w.update(DT, { ...steer(w, t), fire: true });
   }
@@ -1034,7 +1040,9 @@ test('중간 저장: 스테이지 시작, 보스를 깰 때마다, 터미널 복
     [3, null, 0, ''],
     [3, 'virus', 1, ''], [3, 'virus', 2, ''],
     [3, null, 0, 'virus'],
-    [3, 'network', 1, 'virus'], [3, 'network', 2, 'virus']
+    [3, 'network', 1, 'virus'], [3, 'network', 2, 'virus'],
+    [3, null, 0, 'virus,network'],
+    [3, 'hardware', 1, 'virus,network'], [3, 'hardware', 2, 'virus,network']
   ]);
   assert.ok(saves.every((c) => typeof c.label === 'string' && c.label));
   assert.equal(saves[5].label, '구역 「네트워크」 · 보스 2 앞');
@@ -1056,19 +1064,27 @@ test('중간 저장에서 이어하기: 구역 중간이면 그 보스 앞 웨�
   assert.equal(w.player.power, 4);
   const bosses = [];
   let waveTime = 0;
-  const zones = new Set();
-  while (w.state === 'playing' && w.t < 900) {
-    const t = w.boss ?? w.enemies.find((e) => !e.dead) ?? { x: 0, y: 80 };
+  const zones = [];
+  while (w.state === 'playing' && w.t < 2000) {
+    const t = openPortal(w) ?? w.boss ?? w.enemies.find((e) => !e.dead) ?? { x: 0, y: 80 };
     w.update(DT, { ...steer(w, t), fire: true });
-    zones.add(w.zone);
+    if (zones.at(-1) !== w.zone) zones.push(w.zone);
     if (w.boss && !bosses.includes(w.boss.name)) bosses.push(w.boss.name);
     if (!bosses.length) waveTime += DT;
-    assert.equal(w.portals.some((p) => !p.cleared && !p.locked), false);
   }
   assert.equal(w.state, 'clear');
-  assert.deepEqual(bosses, ['Youtube', 'DDoS']);
+  assert.deepEqual(bosses, ['Youtube', 'DDoS', ...HW_BOSSES]);
   assert.ok(waveTime > 30, `보스 앞 웨이브 ${waveTime.toFixed(0)}초`);
-  assert.deepEqual([...zones], ['network', 'terminal']);
+  assert.deepEqual(zones, ['network', 'terminal', 'hardware', 'terminal']);
+});
+
+test('두 구역만 있던 때의 저장도 이어진다: 하드웨어만 남는다', () => {
+  const w = resume({ stage: 3, zone: null, bossIndex: 0, zonesCleared: ['virus', 'network'] });
+  until(w, () => w.portals.length === 4, () => ({}), 10);
+  assert.deepEqual(w.portals.map((p) => [p.id, p.cleared, p.locked]), [
+    ['virus', true, false], ['network', true, false], ['memory', false, true], ['hardware', false, false]
+  ]);
+  until(w, () => w.zone === 'hardware', () => steer(w, openPortal(w) ?? { x: 0, y: 0 }), 20);
 });
 
 test('중간 저장에서 이어하기: 터미널 복귀 지점과 이전 스테이지', () => {
@@ -1092,7 +1108,7 @@ test('네트워크 구역은 바이러스 구역보다 확실히 어렵다', () 
     for (const seed of [12345, 1, 2, 3]) {
       const w = createWorld({ difficulty: 'normal', seed, content });
       w.startStage = 3;
-      w.checkpoint = { stage: 3, zone, bossIndex: 0, zonesCleared: [zone === 'virus' ? 'network' : 'virus'] };
+      w.checkpoint = { stage: 3, zone, bossIndex: 0, zonesCleared: ['virus', 'network', 'hardware'].filter((z) => z !== zone) };
       for (let i = 0; i < 60 * 900 && w.state === 'playing'; i++) {
         const p = w.player;
         p.hp = p.maxHp;
@@ -1285,4 +1301,190 @@ test('디도스: 살아 있는 봇이 본체를 지킨다', () => {
   const open = hit();
   assert.ok(guarded < open - 2, `${guarded} / ${open}`);
   assert.ok(Math.abs(open - 10) < 1e-9);
+});
+
+// ── 구역 3 「하드웨어」 ──
+function hwPhase(boss, phase) {
+  const w = stage4World({ boss });
+  w.startZone = 'hardware';
+  w.god = true;
+  until(w, () => w.boss?.phaseName);
+  for (let p = 0; p < phase; p++) {
+    w.damageEnemy(w.boss, 1e6);
+    until(w, () => w.boss.phase === p + 1 && !w.boss.invulnerable, () => ({}), 10);
+  }
+  return w;
+}
+
+// 진행 없이 전역 효과만 갱신하는 하드웨어 구역
+const hwWorld = async () => {
+  const { updateAmbient } = await import('../src/content/effects.js');
+  const w = createWorld({
+    difficulty: 'normal', seed: 4,
+    content: { ...content, createDirector: (world) => ({ update: (dt) => updateAmbient(world, dt) }) }
+  });
+  w.zone = 'hardware';
+  w.update(DT, {});
+  return w;
+};
+
+test('과열: 하드웨어 구역 안에서만 켜진다', async () => {
+  const w = await hwWorld();
+  assert.equal(w.heatEnabled, true);
+  advance(w, 4.2, { fire: true });
+  assert.ok(w.player.overheat > 0, '과열');
+  w.zone = 'terminal';
+  w.update(DT, {});
+  w.update(DT, { fire: true });
+  assert.equal(w.heatEnabled, false);
+  assert.equal(w.player.overheat, 0);
+});
+
+test('쿨링 팬: 예고 뒤 바람이 나와 탄을 밀고 총을 식힌다. 부수면 멎는다', async () => {
+  const w = await hwWorld();
+  w.player.x = 0;
+  const fan = w.spawnEnemy('fan', { x: 0, y: 0, z: 1600, fx: -0.7, fy: 0 });
+  advance(w, 1.9);
+  assert.equal(w.wind, null, '예고 중');
+  advance(w, 1.0);
+  assert.ok(w.wind.x > 0 && Math.hypot(w.wind.x, w.wind.y) <= 170);
+  const x = w.player.x;
+  w.player.heat = 0.8;
+  const bullet = w.spawnBullet({ x: 0, y: 200, z: 1500, vz: -300 });
+  const near = w.spawnBullet({ x: 0, y: 200, z: 150, vz: -300 });
+  advance(w, 0.4);
+  assert.ok(w.player.x > x + 20, '플레이어를 민다');
+  assert.ok(w.player.heat < 0.4, '식는다');
+  assert.ok(bullet.vx > 0, '탄을 민다');
+  assert.equal(near.vx, 0, '착탄 표시가 뜬 탄은 그대로');
+  w.killEnemy(fan);
+  advance(w, 0.1);
+  assert.equal(w.wind, null);
+  assert.equal(bullet.vx, 0);
+});
+
+test('배터리: 터지면 주변에 전기 장판', async () => {
+  const w = await hwWorld();
+  const battery = w.spawnEnemy('battery', { x: 0, y: 0, z: 1600, fx: 0.3, fy: 0 });
+  advance(w, 2);
+  w.killEnemy(battery);
+  assert.equal(w.hazards.length, 4);
+  assert.ok(w.hazards.every((h) => h.warn >= 0.9));
+});
+
+test('USB: 한 번에 안 꽂히고, 뒤집혀서 다시 돌진한다', async () => {
+  let thirds = 0;
+  const w = await hwWorld();
+  w.god = true;
+  for (let i = 0; i < 12; i++) {
+    const usb = w.spawnEnemy('usb', { x: 0, y: 0, z: 1600, fx: 0.4, fy: -0.2 });
+    const states = [];
+    let minZ = Infinity;
+    until(w, () => usb.dead, () => {
+      if (states.at(-1) !== usb.data.state) states.push(usb.data.state);
+      if (usb.data.state === 'try') minZ = Math.min(minZ, usb.z);
+      return {};
+    }, 15);
+    assert.ok(minZ > 200, '헛돌진은 닿지 않는다');
+    assert.deepEqual(states.slice(0, 4), ['wait', 'try', 'flip', states[3]]);
+    assert.equal(states.at(-1), 'plug');
+    thirds += usb.data.tries === 3 ? 1 : 0;
+  }
+  assert.ok(thirds > 0 && thirds < 12);
+});
+
+test('CPU: 코어 4개가 본체를 지키고, 클럭 상승은 예고 뒤 잠깐', () => {
+  const w = hwPhase(0, 0);
+  advance(w, 2);
+  const cores = () => w.enemies.filter((e) => e.type === 'cpucore' && !e.dead);
+  assert.deepEqual(cores().map((c) => c.data.name), ['ALU', 'FPU', 'CACHE', 'I/O']);
+  const hit = () => {
+    const before = w.boss.hp;
+    w.damageEnemy(w.boss, 10);
+    return before - w.boss.hp;
+  };
+  assert.ok(hit() < 7);
+  for (const c of cores()) w.killEnemy(c);
+  assert.ok(Math.abs(hit() - 10) < 1e-9);
+  const v = hwPhase(0, 1);
+  const warned = [];
+  v.on('banner', (b) => warned.push(b.title));
+  until(v, () => v.bulletTime > 1, () => ({}), 30);
+  assert.ok(warned.includes('클럭 상승'));
+  const from = v.t;
+  until(v, () => v.bulletTime === 1, () => ({}), 6);
+  assert.ok(v.t - from < 3.5);
+});
+
+test('GPU: 예고 뒤 천천히 기울고 0 으로 돌아온다', () => {
+  for (const phase of [0, 2]) {
+    const w = hwPhase(1, phase);
+    const warned = [];
+    w.on('banner', (b) => warned.push(w.tilt));
+    let prev = w.tilt;
+    let most = 0;
+    let back = false;
+    for (let i = 0; i < 60 * 25; i++) {
+      w.boss.timeLeft = 40;
+      w.update(DT, {});
+      const step = Math.abs(w.tilt - prev);
+      // 한 바퀴를 마치면 2π → 0 (같은 각도)
+      if (step < 6) assert.ok(step <= 0.6 * DT + 1e-9, `회전 속도 ${(step / DT).toFixed(2)}`);
+      most = Math.max(most, Math.abs(w.tilt));
+      back ||= most > 0.3 && w.tilt === 0;
+      prev = w.tilt;
+    }
+    assert.ok(most > (phase ? 6 : 0.3), `최대 ${most.toFixed(2)}`);
+    assert.ok(back, '원위치');
+  }
+});
+
+test('전원: 어둠은 서서히 오고 최대 1, 보스가 쓰러지면 0', () => {
+  const w = hwPhase(2, 0);
+  const a = w.darkness;
+  w.update(DT, {});
+  assert.ok(w.darkness - a <= 0.61 * DT);
+  advance(w, 2);
+  assert.ok(Math.abs(w.darkness - 0.7) < 1e-9);
+  const v = hwPhase(2, 2);
+  let most = 0;
+  for (let i = 0; i < 60 * 15; i++) {
+    v.boss.timeLeft = 40;
+    v.update(DT, {});
+    most = Math.max(most, v.darkness);
+  }
+  assert.ok(most > 0.99 && most <= 1);
+  v.killEnemy(v.boss);
+  calm(v);
+});
+
+test('하드웨어: 모든 종료 경로에서 과열·바람·기울기·어둠·클럭을 원복한다', () => {
+  const fanOn = (w) => {
+    if (!w.enemies.some((e) => e.type === 'fan' && !e.dead)) w.spawnEnemy('fan', { x: 0, y: 0, z: 1600, fx: -0.7, fy: 0 });
+    return !!w.wind;
+  };
+  const active = [
+    ['과열', 0, 0, (w) => w.heatEnabled && w.player.heat > 0.3],
+    ['바람', 0, 0, fanOn],
+    ['클럭', 0, 1, (w) => w.bulletTime > 1],
+    ['기울기', 1, 0, (w) => Math.abs(w.tilt) > 0.2],
+    ['어둠', 2, 0, (w) => w.darkness > 0.5]
+  ];
+  const ends = {
+    '페이즈 전환': (w) => w.damageEnemy(w.boss, 1e6),
+    '보스 처치': (w) => w.killEnemy(w.boss),
+    '게임오버': (w) => {
+      w.god = false;
+      w.damagePlayer(99, 'test', { force: true });
+    },
+    '승리': (w) => w.win()
+  };
+  for (const [name, boss, phase, cond] of active) {
+    for (const [end, finish] of Object.entries(ends)) {
+      const w = hwPhase(boss, phase);
+      until(w, () => cond(w), () => ({ fire: true }), 60);
+      finish(w);
+      assert.doesNotThrow(() => calm(w), `${name}/${end}`);
+    }
+  }
 });

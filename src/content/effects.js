@@ -1,4 +1,4 @@
-// 엔진의 전역 효과(감속, 탄 시간, 창 분할)를 한곳에서 원복하고 계산한다.
+// 엔진의 전역 효과(감속, 탄 시간, 창 분할, 과열, 바람, 기울기, 어둠)를 한곳에서 계산하고 원복한다.
 
 // 모든 종료 경로(보스 처치, 페이즈 전환, 구역 이동, 게임 종료)에서 호출한다.
 export function restoreEffects(w) {
@@ -6,15 +6,66 @@ export function restoreEffects(w) {
   w.bulletTime = 1;
   w.splitPreview = null;
   if (w.split) w.unsplit();
+  w.heatEnabled = false;
+  w.wind = null;
+  w.tilt = 0;
+  w.darkness = 0;
 }
 
 export const WORM_SLOW = 0.5;
+export const TILT_SPEED = 0.55;   // rad/s
+export const DARK_SPEED = 0.6;    // 1/s
+export const WIND_BULLET = 0.3;   // 바람이 적 탄을 미는 비율
+const WIND_COOL = 0.9;            // 바람 속에서 총이 식는 속도(1/s)
+const MARKER_ETA = 0.75;          // 착탄 표시가 뜬 탄은 더 밀지 않는다
 
-// 매 프레임: 네트워크 구역에 웜이 있으면 모든 것이 느려진다. 디도스의 과부하(data.lag)도 여기서 반영.
-export function updateTempo(w) {
+const toward = (from, to, step) => (Math.abs(to - from) <= step ? to : from + Math.sign(to - from) * step);
+
+// 불고 있는 팬들의 합
+function windOf(w) {
+  let x = 0;
+  let y = 0;
+  let any = false;
+  for (const e of w.enemies) {
+    if (e.type !== 'fan' || e.dead || !e.data.blowing) continue;
+    any = true;
+    x += e.data.wx;
+    y += e.data.wy;
+  }
+  if (!any) return null;
+  const k = Math.min(1, 170 / (Math.hypot(x, y) || 1));
+  return { x: x * k, y: y * k };
+}
+
+// 직선탄만 민다. 속도에 더하므로 착탄 표시는 계속 맞는다.
+function pushBullets(w) {
+  const wx = (w.wind?.x ?? 0) * WIND_BULLET;
+  const wy = (w.wind?.y ?? 0) * WIND_BULLET;
+  for (const b of w.bullets) {
+    if (b.dead || b.update || ((b.windX ?? 0) === wx && (b.windY ?? 0) === wy)) continue;
+    if (b.vz < 0 && b.z / -b.vz < MARKER_ETA) continue;
+    b.vx += wx - (b.windX ?? 0);
+    b.vy += wy - (b.windY ?? 0);
+    b.windX = wx;
+    b.windY = wy;
+  }
+}
+
+// 매 프레임: 지금의 구역과 적, 보스 상태에서 전역 효과를 정한다.
+export function updateAmbient(w, dt) {
+  // 네트워크 구역에 웜이 있으면 모든 것이 느려진다. 디도스의 과부하(data.lag)도 여기서 반영.
   let scale = 1;
   if (w.zone === 'network' && w.enemies.some((e) => e.type === 'worm' && !e.dead)) scale = WORM_SLOW;
   else if (w.boss?.data.lag) scale = w.boss.data.lag;
   if (scale < 1 && !(w.timeScale < 1)) w.emit('sfx', { name: 'lag' });
   w.timeScale = scale;
+
+  w.heatEnabled = w.zone === 'hardware';
+  w.wind = windOf(w);
+  pushBullets(w);
+  const p = w.player;
+  if (w.wind && !(p.overheat > 0) && p.heat > 0) p.heat = Math.max(0, p.heat - WIND_COOL * dt);
+
+  w.tilt = toward(w.tilt ?? 0, w.boss?.data.tilt ?? 0, TILT_SPEED * dt);
+  w.darkness = toward(w.darkness ?? 0, w.boss?.data.dark ?? 0, DARK_SPEED * dt);
 }
