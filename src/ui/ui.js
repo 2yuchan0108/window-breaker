@@ -1,0 +1,296 @@
+// 메뉴 UI (DOM): 타이틀, 일시정지, 게임오버, 클리어, 조작법, 옵션. 키보드·마우스·게임패드.
+import { loadSettings, saveSettings } from './settings.js';
+import * as screens from './screens.js';
+
+const DIFF_KEY = 'windowbreaker.difficulty';
+const END_LOCK_MS = 700; // 결과 화면: 연타하던 키로 바로 넘어가지 않게
+
+const KEY_DIRS = {
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right'
+};
+
+export function createUI(root, handlers = {}) {
+  let screen = null; // 'title' | 'pause' | 'gameover' | 'clear' | null
+  let sub = null;    // 'howto' | 'options' | null
+  let data = {};
+  let rows = [];
+  let row = 0;
+  let col = 0;
+  let lockUntil = 0;
+  let returnTo = null; // 서브 화면에서 돌아올 때 선택할 항목
+
+  const sound = () => handlers.onSound?.('select');
+
+  function lastDifficulty() {
+    const d = localStorage.getItem(DIFF_KEY);
+    return d === 'easy' || d === 'hard' ? d : 'normal';
+  }
+
+  function render() {
+    root.dataset.screen = screen ?? '';
+    const view = sub ?? screen;
+    root.innerHTML = screens[view]({ ...data, settings: loadSettings(), difficulty: lastDifficulty(), from: screen });
+
+    // [data-row] 안의 항목은 좌우로, 줄끼리는 위아래로 이동
+    rows = [];
+    const seen = new Set();
+    for (const el of root.querySelectorAll('[data-nav]')) {
+      const group = el.closest('[data-row]');
+      if (!group) rows.push([el]);
+      else if (!seen.has(group)) {
+        seen.add(group);
+        rows.push([...group.querySelectorAll('[data-nav]')]);
+      }
+    }
+
+    const wanted = returnTo ? `[data-action="${returnTo}"]` : '[data-default]';
+    returnTo = null;
+    const start = root.querySelector(wanted);
+    row = 0;
+    col = 0;
+    rows.forEach((items, i) => {
+      const j = items.indexOf(start);
+      if (j >= 0) { row = i; col = j; }
+    });
+    highlight();
+  }
+
+  const current = () => rows[row]?.[Math.min(col, rows[row].length - 1)];
+
+  function highlight() {
+    const target = current();
+    for (const items of rows) for (const el of items) el.classList.toggle('sel', el === target);
+    target?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function select(el) {
+    if (el === current()) return;
+    rows.forEach((items, i) => {
+      const j = items.indexOf(el);
+      if (j >= 0) { row = i; col = j; }
+    });
+    highlight();
+    sound();
+  }
+
+  function show(name, extra = {}, lock = 0) {
+    screen = name;
+    sub = null;
+    data = extra;
+    lockUntil = performance.now() + lock;
+    root.hidden = false;
+    root.classList.toggle('locked', lock > 0);
+    if (lock > 0) setTimeout(() => root.classList.remove('locked'), lock);
+    render();
+    startPad();
+  }
+
+  function hide() {
+    screen = null;
+    sub = null;
+    root.hidden = true;
+    root.innerHTML = '';
+    root.dataset.screen = '';
+    rows = [];
+    stopPad();
+  }
+
+  function openSub(name) {
+    sub = name;
+    render();
+  }
+
+  function back() {
+    if (sub) {
+      returnTo = sub;
+      sub = null;
+      sound();
+      render();
+    } else if (screen === 'pause') {
+      sound();
+      handlers.onResume?.();
+    } else if (screen === 'gameover' || screen === 'clear') {
+      sound();
+      handlers.onTitle?.();
+    }
+  }
+
+  function setSetting(key, value) {
+    const s = saveSettings({ [key]: value });
+    handlers.onSettings?.(s);
+    const el = root.querySelector(`[data-key="${key}"]`);
+    if (!el) return;
+    if (el.dataset.type === 'slider') {
+      const pct = Math.round(s[key] * 100);
+      el.querySelector('.fill').style.width = `${pct}%`;
+      el.querySelector('.value').textContent = `${pct}`;
+    } else {
+      el.classList.toggle('on', s[key]);
+      el.querySelector('.value').textContent = s[key] ? '켜짐' : '꺼짐';
+    }
+  }
+
+  function adjust(el, dir) {
+    const key = el.dataset.key;
+    if (el.dataset.type === 'slider') {
+      const v = Math.round((loadSettings()[key] + dir * 0.1) * 10) / 10;
+      setSetting(key, v);
+    } else {
+      setSetting(key, dir > 0);
+    }
+    sound();
+  }
+
+  function activate(el) {
+    if (!el || performance.now() < lockUntil) return;
+    if (el.dataset.type === 'toggle') {
+      setSetting(el.dataset.key, !loadSettings()[el.dataset.key]);
+      sound();
+      return;
+    }
+    const action = el.dataset.action;
+    if (!action) return;
+    sound();
+    switch (action) {
+      case 'start':
+        localStorage.setItem(DIFF_KEY, el.dataset.diff);
+        handlers.onStart?.(el.dataset.diff);
+        break;
+      case 'howto': openSub('howto'); break;
+      case 'options': openSub('options'); break;
+      case 'back': back(); break;
+      case 'resume': handlers.onResume?.(); break;
+      case 'restart': handlers.onRestart?.(); break;
+      case 'title': handlers.onTitle?.(); break;
+      case 'quit': handlers.onQuit?.(); break;
+      default: break;
+    }
+  }
+
+  function move(dir) {
+    const el = current();
+    if (!el) return;
+    if (dir === 'up' || dir === 'down') {
+      row = (row + (dir === 'up' ? -1 : 1) + rows.length) % rows.length;
+      // 난이도 줄로 돌아오면 마지막에 고른 카드로
+      const preferred = rows[row].findIndex((x) => x.classList.contains('last'));
+      if (preferred >= 0) col = preferred;
+      else col = Math.min(col, rows[row].length - 1);
+      highlight();
+      sound();
+    } else if (el.dataset.key) {
+      adjust(el, dir === 'left' ? -1 : 1);
+    } else if (rows[row].length > 1) {
+      const n = rows[row].length;
+      col = (Math.min(col, n - 1) + (dir === 'left' ? -1 : 1) + n) % n;
+      if (el.dataset.diff) {
+        for (const x of rows[row]) x.classList.toggle('last', x === rows[row][col]);
+      }
+      highlight();
+      sound();
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (!screen || e.ctrlKey || e.altKey || e.metaKey) return;
+    const dir = KEY_DIRS[e.code];
+    if (dir) {
+      e.preventDefault();
+      move(dir);
+    } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat) activate(current());
+    } else if (e.code === 'Escape' || e.code === 'Backspace' || (e.code === 'KeyP' && screen === 'pause')) {
+      e.preventDefault();
+      if (!e.repeat && performance.now() >= lockUntil) back();
+    } else if (e.code === 'Tab') {
+      e.preventDefault();
+      move(e.shiftKey ? 'up' : 'down');
+    }
+  });
+
+  root.addEventListener('mousemove', (e) => {
+    const el = e.target.closest('[data-nav]');
+    if (el) select(el);
+  });
+  // 버튼이 포커스를 가져가면 Space 가 두 번 눌린 것처럼 동작한다
+  root.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const track = e.target.closest('.track');
+    if (!track) return;
+    const el = track.closest('[data-nav]');
+    select(el);
+    const drag = (ev) => {
+      const r = track.getBoundingClientRect();
+      setSetting(el.dataset.key, Math.round(((ev.clientX - r.left) / r.width) * 20) / 20);
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', drag);
+      window.removeEventListener('mouseup', up);
+      sound();
+    };
+    window.addEventListener('mousemove', drag);
+    window.addEventListener('mouseup', up);
+    drag(e);
+  });
+  root.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-nav]');
+    if (!el || e.target.closest('.track')) return;
+    select(el);
+    activate(el);
+  });
+
+  // --- 게임패드 (메뉴가 열려 있을 때만 확인)
+  let padFrame = 0;
+  let padPrev = null;
+  let padRepeat = 0;
+
+  function readPad() {
+    const pad = [...(navigator.getGamepads?.() ?? [])].find(Boolean);
+    if (!pad) return null;
+    const b = (i) => !!pad.buttons[i]?.pressed;
+    const ax = pad.axes[0] ?? 0;
+    const ay = pad.axes[1] ?? 0;
+    return {
+      dir: b(12) || ay < -0.5 ? 'up' : b(13) || ay > 0.5 ? 'down'
+        : b(14) || ax < -0.5 ? 'left' : b(15) || ax > 0.5 ? 'right' : null,
+      a: b(0), b: b(1), start: b(9)
+    };
+  }
+
+  function pollPad(now) {
+    padFrame = requestAnimationFrame(pollPad);
+    const p = readPad();
+    if (!p) return;
+    const prev = padPrev ?? p; // 처음부터 눌려 있던 버튼은 무시
+    padPrev = p;
+    if (p.dir && (p.dir !== prev.dir || now > padRepeat)) {
+      padRepeat = now + (p.dir !== prev.dir ? 380 : 130);
+      if (prev !== p) move(p.dir);
+    }
+    if (p.a && !prev.a) activate(current());
+    else if (p.b && !prev.b) back();
+    else if (p.start && !prev.start && screen === 'pause') handlers.onResume?.();
+  }
+
+  function startPad() {
+    stopPad();
+    padFrame = requestAnimationFrame(pollPad);
+  }
+
+  function stopPad() {
+    cancelAnimationFrame(padFrame);
+    padPrev = null;
+  }
+
+  return {
+    showTitle: ({ hiScores } = {}) => show('title', { hiScores: hiScores ?? {} }),
+    showPause: () => show('pause'),
+    showGameOver: (result) => show('gameover', { result: result ?? {} }, END_LOCK_MS),
+    showClear: (result) => show('clear', { result: result ?? {} }, END_LOCK_MS),
+    hide,
+    getSettings: () => loadSettings(),
+    isOpen: () => screen !== null
+  };
+}

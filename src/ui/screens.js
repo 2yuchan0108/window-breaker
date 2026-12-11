@@ -1,0 +1,147 @@
+// 화면별 마크업. 값은 모두 숫자/고정 문구만 넣는다.
+const DIFFS = [
+  { id: 'easy', name: '쉬움', desc: '느린 탄, 넉넉한 체력', pips: 1 },
+  { id: 'normal', name: '보통', desc: '권장 난이도', pips: 2 },
+  { id: 'hard', name: '어려움', desc: '빽빽하고 빠른 탄막', pips: 3 }
+];
+
+const num = (v) => Math.max(0, Math.round(Number(v) || 0)).toLocaleString('en-US');
+
+const button = (action, text, extra = '') =>
+  `<button type="button" tabindex="-1" class="btn" data-nav data-action="${action}" ${extra}>${text}</button>`;
+
+export function title({ hiScores = {}, difficulty }) {
+  const cards = DIFFS.map((d) => `
+    <button type="button" tabindex="-1" class="card ${d.id} ${d.id === difficulty ? 'last' : ''}"
+      data-nav data-action="start" data-diff="${d.id}" ${d.id === difficulty ? 'data-default' : ''}>
+      <span class="pips">${'<i></i>'.repeat(d.pips)}</span>
+      <strong>${d.name}</strong>
+      <small>${d.desc}</small>
+      <span class="best">최고 <b>${num(hiScores[d.id])}</b></span>
+    </button>`).join('');
+  return `
+  <section class="title-screen">
+    <h1 class="logo" aria-label="WINDOW BREAKER"><span data-text="WINDOW">WINDOW</span><span data-text="BREAKER">BREAKER</span></h1>
+    <p class="tagline">당신의 바탕화면 창이 전장이 된다</p>
+    <p class="caption">난이도를 골라 시작</p>
+    <div class="cards" data-row>${cards}</div>
+    <div class="menu horizontal" data-row>
+      ${button('howto', '조작법')}${button('options', '옵션')}${button('quit', '종료')}
+    </div>
+    <p class="hint"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 확인</p>
+  </section>`;
+}
+
+export function pause() {
+  return `
+  <section class="panel narrow">
+    <h2>일시정지</h2>
+    <div class="menu">
+      ${button('resume', '계속하기', 'data-default')}
+      ${button('restart', '다시 시작')}
+      ${button('howto', '조작법')}
+      ${button('options', '옵션')}
+      ${button('title', '타이틀로')}
+      ${button('quit', '게임 종료')}
+    </div>
+    <p class="hint"><kbd>Esc</kbd> 계속하기</p>
+  </section>`;
+}
+
+export function howto() {
+  const row = (keys, text) => `<dt>${keys.map((k) => `<kbd>${k}</kbd>`).join('')}</dt><dd>${text}</dd>`;
+  return `
+  <section class="panel wide">
+    <h2>조작법</h2>
+    <div class="howto">
+      <dl>
+        ${row(['WASD', '방향키'], '이동')}
+        ${row(['Space', 'J', 'Z'], '정면 사격')}
+        ${row(['Shift'], '정밀 이동 · 판정점 표시')}
+        ${row(['K', 'X'], '폭탄 (탄 소거)')}
+        ${row(['L', 'C'], '대시 (잠깐 무적)')}
+        ${row(['Esc', 'P'], '일시정지')}
+        <dt class="pad">게임패드</dt><dd class="pad">스틱 이동 · A 사격 · B 폭탄 · X 대시 · RB 정밀</dd>
+      </dl>
+      <ul>
+        <li><i class="ico reticle"></i><span><b>레티클</b>이 연두색이 되면 정면의 적에게 맞습니다.</span></li>
+        <li><i class="ico marker"></i><span><b>착탄 마커</b>: 줄어드는 원이 겹치는 순간 탄이 닿습니다. 노란 눈금이 뜨면 비키세요.</span></li>
+        <li><i class="ico graze"></i><span>탄을 스치면(<b>그레이즈</b>) 점수와 오버드라이브가 찹니다.</span></li>
+        <li><i class="ico zone"></i><span>점선 <b>장판·레이저</b>는 안쪽이 다 차면 발사됩니다.</span></li>
+      </ul>
+    </div>
+    <div class="menu horizontal">${button('back', '돌아가기', 'data-default')}</div>
+  </section>`;
+}
+
+export function options({ settings }) {
+  const slider = (key, name, extra = '') => {
+    const pct = Math.round(settings[key] * 100);
+    return `
+    <div class="option slider" data-nav data-type="slider" data-key="${key}" ${extra}>
+      <span class="name">${name}</span>
+      <span class="track"><span class="bar"><span class="fill" style="width:${pct}%"></span></span></span>
+      <span class="value">${pct}</span>
+    </div>`;
+  };
+  const toggle = (key, name, desc) => `
+    <div class="option toggle ${settings[key] ? 'on' : ''}" data-nav data-type="toggle" data-key="${key}">
+      <span class="name">${name}<small>${desc}</small></span>
+      <span class="switch"><i></i></span>
+      <span class="value">${settings[key] ? '켜짐' : '꺼짐'}</span>
+    </div>`;
+  return `
+  <section class="panel medium">
+    <h2>옵션</h2>
+    <div class="menu options">
+      ${slider('sfxVolume', '효과음', 'data-default')}
+      ${slider('musicVolume', '배경음악')}
+      ${toggle('windowFx', '창 효과', '창 흔들림·이동·크기 변화, 보조 창')}
+      ${toggle('screenShake', '화면 흔들림', '게임 화면 안의 흔들림')}
+      ${toggle('autoFire', '자동 사격', '누르지 않아도 계속 발사')}
+    </div>
+    <div class="menu horizontal">${button('back', '돌아가기')}</div>
+  </section>`;
+}
+
+function rank(r) {
+  const s = r.stats ?? {};
+  const penalty = (s.damageTaken ?? 0) * 2 + (s.bombsUsed ?? 0);
+  return penalty <= 2 ? 'S' : penalty <= 8 ? 'A' : penalty <= 18 ? 'B' : 'C';
+}
+
+function results(r, clear) {
+  const s = r.stats ?? {};
+  const sec = Math.floor(s.timeSec ?? 0);
+  const acc = s.shotsFired > 0 ? Math.min(100, Math.round((100 * (s.hits ?? 0)) / s.shotsFired)) : 0;
+  const diff = DIFFS.find((d) => d.id === r.difficulty)?.name ?? '-';
+  const stat = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+  return `
+  <section class="panel medium result ${clear ? 'clear' : 'over'}">
+    <h2>${clear ? 'ALL CLEAR' : 'GAME OVER'}</h2>
+    <p class="subtitle">${clear ? '커널을 지켜냈다. 창은 무사하다.' : '프로세스가 응답을 멈췄습니다.'}</p>
+    <div class="score-line">
+      ${clear ? `<span class="rank rank-${rank(r)}" title="피해와 폭탄 사용이 적을수록 높다">${rank(r)}</span>` : ''}
+      <div>
+        <span class="score">${num(r.score)}</span>
+        ${r.isNewRecord ? '<span class="record">최고 기록 경신!</span>' : `<span class="best">최고 ${num(r.hiScore)}</span>`}
+      </div>
+    </div>
+    <dl class="stats">
+      ${stat('난이도', diff)}
+      ${stat('플레이 시간', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`)}
+      ${stat('처치', num(s.kills))}
+      ${stat('명중률', `${acc}%`)}
+      ${stat('그레이즈', num(r.graze))}
+      ${stat('최대 콤보', num(r.hiCombo))}
+      ${stat('폭탄 사용', num(s.bombsUsed))}
+      ${stat('받은 피해', num(s.damageTaken))}
+    </dl>
+    <div class="menu horizontal" data-row>
+      ${button('restart', '다시 도전', 'data-default')}${button('title', '타이틀로')}
+    </div>
+  </section>`;
+}
+
+export const gameover = ({ result }) => results(result, false);
+export const clear = ({ result }) => results(result, true);
