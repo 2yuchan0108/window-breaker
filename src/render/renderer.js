@@ -12,7 +12,8 @@ import { createHud } from './hud.js';
 import { createPortalView } from './portals.js';
 import { createTransition } from './transition.js';
 import { createWindowLayer } from './windows.js';
-import { createSplitView, activeSplit, largestPiece } from './split.js';
+import { createSplitFx, largestPiece } from './split.js';
+import { createNetFx } from './netfx.js';
 import { createTimeFx } from './timefx.js';
 import { loadSettings } from '../ui/settings.js';
 
@@ -44,7 +45,10 @@ function createLayers() {
 }
 
 export function createRenderer(canvas) {
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const screen = canvas.getContext('2d', { alpha: false });
+  // 지금 그리는 곳. 창이 분열된 동안에는 원래 크기의 보조 화면에 그린 뒤 조각낸다.
+  let ctx = screen;
+  let surface = canvas;
   const background = createBackground();
   const playerView = createPlayerView();
   const particles = createParticles();
@@ -53,7 +57,8 @@ export function createRenderer(canvas) {
   const portals = createPortalView();
   const transition = createTransition();
   const windows = createWindowLayer();
-  const splitView = createSplitView();
+  const splitFx = createSplitFx();
+  const netFx = createNetFx();
   const timeFx = createTimeFx();
   const depth = createLayers();
   const base = { dpr: 1, ox: 0, oy: 0 };
@@ -98,7 +103,9 @@ export function createRenderer(canvas) {
     hud.reset();
     portals.reset();
     transition.reset();
-    splitView.reset();
+    splitFx.reset();
+    netFx.reset();
+    document.body.classList.remove('split');
     timeFx.reset();
     background.setStage(world.startStage ?? 0, world.zone);
     const mine = (fn) => (data) => { if (current === world) fn(data ?? {}); };
@@ -130,6 +137,40 @@ export function createRenderer(canvas) {
 
   function render(world, dt = 0) {
     if (!world) return;
+    const layout = splitFx.layoutFor(world, W, H);
+    // 창 테두리와 제목 줄(DOM)은 분열 중에 숨긴다 (styles.css)
+    document.body.classList.toggle('split', !!layout);
+    if (!layout) {
+      renderScene(world, dt);
+      return;
+    }
+    // 게임 화면은 분열 전 크기로 그린다
+    const full = { W, H };
+    const offscreen = splitFx.target(layout, base.dpr);
+    ctx = offscreen.ctx;
+    surface = offscreen.canvas;
+    W = layout.logicalW;
+    H = layout.logicalH;
+    view.cx = W / 2;
+    view.cy = H / 2;
+    try {
+      renderScene(world, dt);
+    } finally {
+      ctx = screen;
+      surface = canvas;
+      W = full.W;
+      H = full.H;
+      view.cx = W / 2;
+      view.cy = H / 2;
+    }
+    const p = world.player ?? { x: 0, y: 0 };
+    splitFx.compose(ctx, layout, base.dpr, W, H, {
+      x: layout.logicalW / 2 + p.x * (1 - VIEW.CAM_FOLLOW),
+      y: layout.logicalH / 2 + p.y * (1 - VIEW.CAM_FOLLOW)
+    });
+  }
+
+  function renderScene(world, dt) {
     // 감속(LAG) 중에는 배경과 파티클도 느리게 흐른다
     const slow = timeFx.flowSpeed(world);
     time += dt * slow;
@@ -163,6 +204,7 @@ export function createRenderer(canvas) {
     for (const h of hazards) if (!h.dead) drawHazardWarn(ctx, h, view, t);
 
     portals.draw(ctx, world, view, t);
+    netFx.drawUnder(ctx, world, view, W, H, t, dt * slow);
 
     depth.fill('enemy', world.enemies);
     depth.fill('shot', world.shots);
@@ -178,16 +220,15 @@ export function createRenderer(canvas) {
     drawDepth(world, depth.split, 0, t);
     particles.draw(ctx, view);
     playerView.drawHitbox(ctx, world, view, t);
-    splitView.preview(ctx, world, view, W, H, t);
+    netFx.drawOver(ctx, world, view, W, H, t);
+    splitFx.preview(ctx, world, view, W, H, t);
 
     base.ox = 0;
     base.oy = 0;
     applyBase();
-    // 창이 갈라졌으면 게임 화면을 조각낸다. 그 뒤의 HUD 는 자르지 않고 넓은 조각에 맞춘다.
-    const split = activeSplit(world.split);
-    splitView.apply(ctx, canvas, split, base.dpr, W, H, dt);
-    const area = largestPiece(split, W, H);
-    transition.draw(ctx, canvas, base.dpr, W, H, loadSettings().screenShake);
+    // 창이 갈라진 동안에는 보스 바와 배너를 가장 넓은 조각에 맞춘다
+    const area = largestPiece(world.split, W, H);
+    transition.draw(ctx, surface, base.dpr, W, H, loadSettings().screenShake);
     overlay.drawScreen(ctx, world, W, H);
     timeFx.drawScreen(ctx, world, W, H, area);
     overlay.drawCracks(ctx, W, H);
@@ -231,6 +272,7 @@ export function createRenderer(canvas) {
   function renderIdle(dt = 0) {
     if (current) {
       current = null;
+      document.body.classList.remove('split');
       background.setStage(0);
     }
     idleTime += dt;

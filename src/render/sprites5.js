@@ -122,6 +122,83 @@ export const sprites5 = {
     eye(g, 0, R * 0.28, R * 0.34, P, look);
   },
 
+  // 광섬유: 빛을 뿜는 커넥터 머리. 지나온 케이블은 netfx.js 가 그린다.
+  fiber(g, R, a, P, e) {
+    const lw = lineW(R);
+    const vx = e.velX ?? 0;
+    const vy = e.velY ?? 0;
+    // 진행 방향 (+x 가 머리)
+    const heading = Math.hypot(vx, vy) > 5 ? Math.atan2(vy, vx) : e.data?.dir === 'down' ? Math.PI / 2 : -Math.PI / 2;
+    drawGlow(g, P.c, 0, 0, R * 2.1, 0.55);
+    g.save();
+    g.rotate(heading);
+    // 꼬리 케이블 가닥
+    g.lineCap = 'round';
+    for (const [off, color] of [[-0.34, '#ff6bd6'], [0, '#ffffff'], [0.34, '#7dffb0']]) {
+      g.strokeStyle = color;
+      g.lineWidth = lw * 1.4;
+      g.beginPath();
+      g.moveTo(-R * 0.6, R * off * 0.5);
+      g.quadraticCurveTo(-R * 1.1, R * off, -R * 1.6, R * off * 1.5 + Math.sin(a * 9 + off * 5) * R * 0.14);
+      g.stroke();
+    }
+    // 피복과 커넥터
+    box(g, -R * 0.72, -R * 0.44, R * 0.8, R * 0.88, P.d, P.c, lw);
+    g.fillStyle = P.c;
+    for (let i = 0; i < 3; i++) g.fillRect(-R * 0.62 + i * R * 0.22, -R * 0.44, R * 0.08, R * 0.88);
+    box(g, R * 0.08, -R * 0.56, R * 0.44, R * 1.12, P.metal, P.l, lw);
+    pathPoints(g, [R * 0.52, -R * 0.3, R * 0.98, -R * 0.2, R * 0.98, R * 0.2, R * 0.52, R * 0.3]);
+    paint(g, P.l, P.c, lw);
+    g.restore();
+    const tipX = Math.cos(heading) * R;
+    const tipY = Math.sin(heading) * R;
+    drawGlow(g, '#ffffff', tipX, tipY, R * (0.8 + Math.sin(a * 8) * 0.1), 0.9);
+    circle(g, tipX, tipY, R * 0.2, '#ffffff');
+  },
+
+  // 트위터 군집의 새: 정면에서 본 작고 성난 새 (직접 그린 모양)
+  bird(g, R, a, P, e, look) {
+    const lw = lineW(R, 0.09);
+    const charge = e.data?.state === 'charge';
+    const ready = !charge && (e.data?.warn ?? 0) > 0;
+    const flap = Math.sin(a * (charge ? 20 : 9) + (e.x ?? 0) * 0.05);
+    if (charge) drawGlow(g, '#ff3b4e', 0, 0, R * 2.4, 0.85);
+    // 날개: 돌격할 때는 뒤로 젖힌다
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      g.translate(R * 0.55, 0);
+      g.rotate(charge ? -0.75 + flap * 0.16 : flap * 0.65);
+      pathPoints(g, [0, -R * 0.24, R * 0.62, -R * 0.52, R * 1.14, -R * 0.3, R * 0.8, -R * 0.1,
+        R * 0.98, R * 0.1, R * 0.62, R * 0.12, R * 0.7, R * 0.32, 0, R * 0.24]);
+      paint(g, charge ? '#8a1830' : P.m, charge ? '#ff8a94' : P.l, lw);
+      g.restore();
+    }
+    // 머리 깃
+    for (const dx of [-0.22, 0, 0.22]) {
+      pathPoints(g, [R * (dx - 0.12), -R * 0.6, R * dx * 1.9, -R * (1.02 - Math.abs(dx)), R * (dx + 0.12), -R * 0.6]);
+      paint(g, charge ? '#ff5b6e' : P.c, null);
+    }
+    circle(g, 0, 0, R * 0.74, charge ? '#d6293f' : P.c, charge ? '#ffd0d4' : P.k, lw);
+    g.beginPath();
+    g.ellipse(0, R * 0.3, R * 0.46, R * 0.38, 0, 0, TAU);
+    paint(g, charge ? '#ff9aa4' : P.l, null);
+    for (const side of [-1, 1]) {
+      circle(g, side * R * 0.27, -R * 0.14, R * 0.22, '#ffffff', P.k, lw * 0.6);
+      circle(g, side * R * 0.27 + look.x * R * 0.08, -R * 0.12 + look.y * R * 0.08, R * 0.11, charge ? '#a0001a' : P.k);
+      // 성난 눈썹
+      g.strokeStyle = P.k;
+      g.lineWidth = lw * 1.4;
+      g.beginPath(); g.moveTo(side * R * 0.52, -R * 0.46); g.lineTo(side * R * 0.08, -R * 0.28); g.stroke();
+    }
+    const bite = charge ? R * 0.12 : 0;
+    pathPoints(g, [-R * 0.2, R * 0.08, R * 0.2, R * 0.08, 0, R * 0.32]);
+    paint(g, '#ffb02e', P.k, lw * 0.6);
+    pathPoints(g, [-R * 0.13, R * 0.24 + bite, R * 0.13, R * 0.24 + bite, 0, R * 0.44 + bite]);
+    paint(g, '#e07a10', P.k, lw * 0.6);
+    if (ready) text(g, '!', 0, -R * 1.32, R * 0.9, '#ffd45e', 900);
+  },
+
   // 감염된 봇
   bot(g, R, a, P, e, look) {
     const lw = lineW(R);

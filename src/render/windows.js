@@ -5,7 +5,6 @@ import { TAU, clamp, project, closeButton } from '../core/shared.js';
 import { rgba, polyPath, pathPoints, fitText, FONT_UI, FONT_MONO } from './util.js';
 import { drawGlow } from './sprites.js';
 import { drawIcon } from './enemies.js';
-import { pieceShift } from './split.js';
 import { drawAd, drawVideo } from './media.js';
 
 const HEAD = 36;
@@ -253,13 +252,10 @@ export function createWindowLayer() {
     ctx.fillText(text, x, y + 44);
   }
 
-  function dodgeWarning(ctx, world, view, W, H, t) {
+  function dodgeWarning(ctx, world, view, t) {
     const p = world.player;
     if (!p || p.alive === false) return;
     const q = project(p.x, p.y, 0, view);
-    const moved = pieceShift(world.split, q.x, q.y, W, H);
-    q.x += moved.dx;
-    q.y += moved.dy;
     const k = (t * 1.6) % 1;
     ctx.strokeStyle = rgba('#ff4d5e', 0.85);
     ctx.lineWidth = 2;
@@ -329,11 +325,8 @@ export function createWindowLayer() {
     for (const o of list) {
       if (o.kind === 'bomb' && (o.state === 'armed' || o.state === 'charge')) incoming = true;
       if (!inCanvas || !paint[o.kind]) continue;
-      // 창이 갈라져 있으면 그 조각과 함께 밀린다 (클릭 좌표는 갈라지기 전 좌표다)
-      const anchor = o.kind === 'idiot' ? closeButton(o) : o;
-      const moved = pieceShift(world.split, W / 2 + anchor.x, H / 2 + anchor.y, W, H);
-      let cx = W / 2 + o.x + moved.dx;
-      let cy = H / 2 + o.y + moved.dy;
+      let cx = W / 2 + o.x;
+      let cy = H / 2 + o.y;
       // 광고창은 바탕화면에 흩뿌려지는 것이라, 화면 안에 그릴 때는 안쪽으로 당겨 가리는 효과를 살린다
       if (o.kind === 'ad') {
         cx = clamp(cx, o.w / 2, W - o.w / 2);
@@ -367,11 +360,8 @@ export function createWindowLayer() {
       }
       if (o.kind === 'bomb' && (cx < 0 || cx > W || cy < 0 || cy > H)) pointer(ctx, o, cx, cy, W, H, t);
     }
-    if (incoming) dodgeWarning(ctx, world, view, W, H, t);
-    if (covered) {
-      const moved = pieceShift(world.split, W / 2 + cursor.x, H / 2 + cursor.y, W, H);
-      reticle(ctx, W / 2 + cursor.x + moved.dx, H / 2 + cursor.y + moved.dy);
-    }
+    if (incoming) dodgeWarning(ctx, world, view, t);
+    if (covered) reticle(ctx, W / 2 + cursor.x, H / 2 + cursor.y);
   }
 
   return { draw };
