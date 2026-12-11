@@ -1562,13 +1562,13 @@ test('쿼리 공정성: 문장대로만 삭제되고, 안전한 칸이 있고, �
         // 칸들은 이동 가능 영역을 정확히 덮는다
         const total = q.cells.reduce((n, c) => n + c.w * c.h, 0);
         assert.ok(Math.abs(total - w.bounds.halfW * w.bounds.halfH * 4) < 1);
-        assert.ok(w.hazards.every((h) => h.grid && h.damage === 0), '처음에는 표만 보인다');
+        assert.equal(w.hazards.length, 0, '처음에는 표만 보인다');
         const from = w.t;
-        while (!w.hazards.some((h) => !h.grid)) step();
-        assert.deepEqual(w.hazards.filter((h) => !h.grid).map(area).sort(), want.map(area).sort(), q.text);
+        while (!w.hazards.length) step();
+        assert.deepEqual(w.hazards.map(area).sort(), want.map(area).sort(), q.text);
         const safe = q.cells.find((c) => !want.includes(c));
         Object.assign(w.player, { x: safe.x, y: safe.y, vx: 0, vy: 0, invuln: 0 });
-        while (!w.hazards.some((h) => h.firing && !h.grid)) step();
+        while (!w.hazards.some((h) => h.firing)) step();
         assert.ok(w.t - from >= 2, `읽을 시간 ${(w.t - from).toFixed(2)}`);
         for (let i = 0; i < 30; i++) step();
         assert.equal(w.stats.damageTaken, 0, q.text);

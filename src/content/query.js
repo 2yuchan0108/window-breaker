@@ -1,6 +1,6 @@
 // 데이터베이스 구역의 기믹 「쿼리」: 전장이 표로 나뉘고, 문장의 조건에 맞는 칸이 삭제된다.
 // world.query = { text, left, cols, rows, cells:[{x,y,w,h,row,col,color,tint}] } (x,y 는 칸 중심, row/col 은 1부터).
-// 표는 피해 없는 rect 장판(grid, 칸 색)으로 보여 주고, 삭제될 칸은 읽을 시간이 지난 뒤에야 붉은 장판으로 예고한다.
+// 표는 렌더러가 cells 로 그리고, 삭제될 칸은 읽을 시간이 지난 뒤에야 rect 장판으로 예고한다.
 
 export const QUERY_COLORS = { 빨강: '#ff5d73', 파랑: '#4ea8ff', 노랑: '#ffd84d' };
 export const QUERY_WARN = 0.9;   // 삭제 칸 예고
@@ -89,9 +89,6 @@ export function* queryRound(w, level) {
   w.query = view;
   w.queryPending = false;
   w.emit('sfx', { name: 'query' });
-  for (const c of q.cells) {
-    w.spawnHazard({ shape: 'rect', grid: true, x: c.x, y: c.y, w: c.w, h: c.h, warn: read, active: 0, damage: 0, color: c.tint });
-  }
   let t = 0;
   let warned = false;
   let fired = false;
