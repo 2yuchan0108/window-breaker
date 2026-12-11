@@ -1,13 +1,16 @@
-// 네트워크 두 번째 보스: Youtube(패러디). 버퍼링(탄 정지), 되감기, 즐겨찾기한 공격 몰아 재생.
-import { VIEW, TAU } from '../../core/shared.js';
+// 네트워크 두 번째 보스: Youtube(패러디). 영상을 하나씩 재생하며 재생 조작(버퍼링, 되감기, 2배속)을 걸고,
+// 즐겨찾기한 공격을 몰아 재생한다.
+import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss } from '../boss.js';
 import { clearOverlays } from '../overlays.js';
+import { spawnFiber, flock } from '../network.js';
 import {
-  amount, pace, aimed, ring, flower, splitShot, zone, crossBeam, predict, pressure, halo, fierce, ZONERS, gated
+  amount, pace, aimed, ring, flower, splitShot, zone, crossBeam, hBeam, predict, pressure, fierce, huntClear, gated
 } from '../patterns.js';
 
 export const BUFFER_TIME = 1.0;
 export const REWIND_TIME = 1.2;
+export const FAST_TIME = 3.0;
 const ADD_TIME = 3.5;
 const CANCEL_DAMAGE = 90; // 추가 중에 이만큼 때리면 취소 (난이도 enemyHp 배율)
 const COLOR = '#ff3838';
@@ -36,29 +39,93 @@ export const CHANNELS = [
   { name: '감시 데몬의 레이저', play: (w) => crossBeam(w, w.player.x, w.player.y, w.rng.range(0, Math.PI), { width: 44, warn: 1.3, color: '#4cc9f0' }) }
 ];
 
-// 탄이 멈추거나 거꾸로 간다. 1초 전에 알리고, 그동안 새 탄은 쏘지 않는다.
-function* freeze(w, e, rewind) {
-  const state = rewind ? 'rewind' : 'buffering';
-  w.emit('banner', {
-    title: rewind ? '되감기 ⏪' : '버퍼링…', subtitle: rewind ? '지나간 탄이 돌아온다' : '탄이 잠시 멈춘다',
-    duration: 1.6, style: 'warning'
-  });
+const CONTROLS = {
+  buffering: { speed: 0, time: BUFFER_TIME, title: '버퍼링…', subtitle: '탄이 잠시 멈춘다', sfx: 'buffer' },
+  rewind: { speed: -1, time: REWIND_TIME, title: '되감기 ⏪', subtitle: '지나간 탄이 돌아온다', sfx: 'rewind' },
+  fast: { speed: 2, time: FAST_TIME, title: '2배속 ▶▶', subtitle: '탄이 두 배로 빨라진다', sfx: 'rewind' }
+};
+
+// 재생 조작: 1초 전에 알리고, 끝나면 반드시 원래 속도로. 멈춤/되감기 중에는 조준 층이 쉰다.
+function* control(w, e, name) {
+  const c = CONTROLS[name];
+  const state = c.speed > 0 ? 'play' : name;
+  w.emit('banner', { title: c.title, subtitle: c.subtitle, duration: 1.6, style: 'warning' });
   setVideo(w, state, 0);
   w.emit('sfx', { name: 'warn' });
-  e.data.hold = true;
+  e.data.hold = c.speed <= 0;
   yield 1.0;
-  w.bulletTime = rewind ? -1 : 0;
-  w.emit('sfx', { name: rewind ? 'rewind' : 'buffer' });
-  const length = rewind ? REWIND_TIME : BUFFER_TIME;
-  let t = 0;
-  yield (dt) => {
-    t += dt;
-    setVideo(w, state, Math.min(1, t / length));
-    return t >= length;
-  };
+  w.bulletTime = c.speed;
+  if (video(w)) video(w).speed = c.speed;
+  w.emit('sfx', { name: c.sfx });
+  // 2배속에서는 빨라진 영상(고리)이 함께 재생된다
+  if (c.speed > 1) {
+    let gap = w.rng.range(0, TAU);
+    for (let i = 0; i < 4; i++) {
+      ring(w, e, { cx: w.player.x, cy: w.player.y, R: 110, n: amount(w, 12), gapAt: gap, gapW: 1.5, T: 2.6, color: '#ffffff', r: 11 });
+      gap += 1.0;
+      yield c.time / 4;
+    }
+  } else {
+    let t = 0;
+    yield (dt) => {
+      t += dt;
+      setVideo(w, state, Math.min(1, t / c.time));
+      return t >= c.time;
+    };
+  }
   w.bulletTime = 1;
+  if (video(w)) video(w).speed = 1;
   e.data.hold = false;
   setVideo(w, 'play', 0);
+}
+
+// ── 영상들: 하나가 끝나야 다음이 나온다 ──
+const upNext = (w, title) => w.emit('banner', { title: `▶ ${title}`, subtitle: '', duration: 1.4, style: 'spell' });
+
+// 쇼츠: 화면을 위로 넘기듯 가로 띠가 아래부터 차례로 터진다. 빈 띠 하나가 정답.
+function* shorts(w) {
+  upNext(w, '쇼츠 넘기기');
+  const BANDS = 5;
+  let safe = w.rng.int(1, BANDS - 2);
+  for (let swipe = 0; swipe < 3; swipe++) {
+    const h = (w.bounds.halfH * 2) / BANDS;
+    for (let i = BANDS - 1; i >= 0; i--) {
+      if (i !== safe) hBeam(w, -w.bounds.halfH + h * (i + 0.5), { width: h - 24, warn: 1.25, active: 0.25, color: COLOR });
+      yield 0.12;
+    }
+    yield 1.35;
+    safe = clamp(safe + w.rng.sign(), 0, BANDS - 1);
+  }
+  yield 0.6;
+}
+
+// 뮤직비디오: 박자에 맞춰 틈이 돌아가는 고리
+function* musicVideo(w, e) {
+  upNext(w, '뮤직비디오');
+  let gap = w.rng.range(0, TAU);
+  const dir = w.rng.sign();
+  for (let i = 0; i < 8; i++) {
+    ring(w, e, { cx: w.player.x, cy: w.player.y, R: i % 2 ? 190 : 100, n: amount(w, i % 2 ? 22 : 14), gapAt: gap, gapW: 1.25, T: 2.3, color: i % 2 ? '#ff9f9f' : '#ffd0d0', r: 11 });
+    gap += 0.75 * dir;
+    yield 0.5;
+  }
+  yield 1.4;
+}
+
+// 라이브 방송: 채팅창의 새 떼가 몰려온다
+function* liveStream(w) {
+  upNext(w, '라이브 채팅');
+  yield* flock(w, { share: 0.65 });
+}
+
+// 스트리밍 케이블: 광섬유가 위아래에서 번갈아
+function* cables(w) {
+  upNext(w, '초고속 스트리밍');
+  for (let i = 0; i < 4; i++) {
+    spawnFiber(w, { dir: i % 2 ? 'down' : 'up', offset: i < 2 ? 0 : w.rng.range(-120, 120) });
+    yield 1.1;
+  }
+  yield 2.0;
 }
 
 // 즐겨찾기 추가: 저장되는 동안 때리면 취소된다.
@@ -99,36 +166,33 @@ function* playlist(w, e) {
   yield 1.8;
 }
 
-function* chapter(w, e, steps) {
-  yield 3.0;
+function* channel(w, e, steps) {
+  yield 1.5;
   for (let k = 0; ; k++) {
     yield* steps[k % steps.length](w, e);
-    yield pace(w, 5.0);
+    yield pace(w, 0.8);
   }
 }
 
-const buffering = (w, e) => freeze(w, e, false);
-const rewinding = (w, e) => freeze(w, e, true);
-const program = (...steps) => (w, e) => chapter(w, e, steps);
+const buffering = (w, e) => control(w, e, 'buffering');
+const rewinding = (w, e) => control(w, e, 'rewind');
+const faster = (w, e) => control(w, e, 'fast');
+const playing = (...steps) => (w, e) => channel(w, e, steps);
 
-// 멈춘 동안에는 층도 쉰다
-const live = (script) => gated('hold', script);
-const layers = (every, cycle) => [
-  live(pressure({ cycle, color: '#ff9f9f' })),
-  live(fierce(['cage', 'snipe', 'cut', 'stream'], { every, delay: 2 })),
-  fierce(ZONERS, { every: 0.8, delay: 3 }), // 장판은 탄이 멈춰도 온다
-  live(halo({ every: 1.7, color: '#ffb8b8' }))
+// 영상 사이를 메우는 얇은 층. 멈추거나 되감는 동안에는 조준을 쉰다.
+const layers = () => [
+  gated('hold', pressure({ cycle: 1.25, color: '#ff9f9f' })),
+  gated('hold', fierce(['cage', 'snipe', 'cut'], { every: 0.5, delay: 2 }))
 ];
 
-// 영상 추천: 갈 곳을 앞질러 막는 장판. 탄이 멈춘 동안에도 계속 온다.
+// 영상 추천: 갈 곳을 앞질러 막는 장판. 탄이 멈춘 동안에도 온다(새 떼가 올 때는 쉰다).
 function* recommend(w) {
   yield 2.0;
   for (let k = 0; ; k++) {
+    while (!huntClear(w, 'cage')) yield 0.25;
     const aim = predict(w, 0.9, 1, k % 3 === 2 ? 'now' : 'curve');
-    zone(w, aim.x, aim.y, 70, { warn: 1.25, color: COLOR });
-    // 세 번에 한 번은 지나갈 길까지 긋는다
-    if (k % 3 === 1) crossBeam(w, aim.x, aim.y, w.rng.range(0, Math.PI), { width: 36, warn: 1.5, color: COLOR });
-    yield pace(w, 1.15);
+    zone(w, aim.x, aim.y, 68, { warn: 1.25, color: COLOR });
+    yield pace(w, 1.5);
   }
 }
 
@@ -141,16 +205,16 @@ const base = createBoss({
   score: 45000,
   phases: [
     {
-      name: '자동 재생 「BUFFERING」', hint: '멈춘 탄 사이에 자리를 잡아라', hp: 900, time: 45,
-      scripts: [program(buffering), recommend, ...layers(0.32, 0.85)]
+      name: '자동 재생 「AUTOPLAY」', hint: '영상마다 피하는 법이 다르다', hp: 700, time: 48,
+      scripts: [playing(shorts, buffering, musicVideo, cables, buffering, liveStream), recommend, ...layers()]
     },
     {
-      name: '되감기 「REWIND」', hint: '지나간 탄도 다시 온다', hp: 950, time: 45,
-      scripts: [program(rewinding, buffering, rewinding), recommend, ...layers(0.32, 0.85)]
+      name: '재생 조작 「2×  / REWIND」', hint: '빨라지고, 되돌아온다', hp: 780, time: 48,
+      scripts: [playing(musicVideo, rewinding, faster, shorts, cables, musicVideo, rewinding, faster), recommend, ...layers()]
     },
     {
-      name: '즐겨찾기 「PLAYLIST」', hint: '추가 중일 때 때리면 취소', hp: 1000, time: 55,
-      scripts: [program(subscribe, subscribe, playlist, rewinding, subscribe, subscribe, subscribe, playlist, buffering), recommend, ...layers(0.32, 0.9)]
+      name: '즐겨찾기 「PLAYLIST」', hint: '추가 중일 때 때리면 취소', hp: 820, time: 58,
+      scripts: [playing(subscribe, subscribe, playlist, faster, subscribe, subscribe, subscribe, playlist, rewinding, liveStream), recommend, ...layers()]
     }
   ]
 });

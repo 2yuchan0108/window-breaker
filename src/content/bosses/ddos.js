@@ -1,8 +1,10 @@
-// 네트워크 최종 보스: 디도스. 바탕화면의 봇 창과 연동된 봇들이 요청을 퍼붓는다. 봇을 부술수록 약해진다.
+// 네트워크 최종 보스: 디도스. 바탕화면의 봇 창과 연동된 봇들이 보스를 지키며 회선을 막는다.
+// 규칙: 봇이 살아 있으면 본체가 덜 아프고, 회선(차선)이 열린 포트만 남기고 막힌다.
 import { VIEW, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import { setup, hover } from '../enemies.js';
-import { pace, aimed, shot, wall, safeX, safeY, predict, pressure, halo, fierce, ZONERS, huntClear } from '../patterns.js';
+import { spawnFiber, flock } from '../network.js';
+import { pace, aimed, shot, wall, vBeam, hBeam, safeX, safeY, predict, pressure, fierce, huntClear } from '../patterns.js';
 
 const COLOR = '#54a0ff';
 const LAG = 0.6;
@@ -66,38 +68,80 @@ function botnet(count, again) {
   };
 }
 
-// 본체의 요청 폭주: 살아 있는 봇이 많을수록 잦고 두껍다.
-function* flood(w, e) {
-  yield 2.0;
-  for (;;) {
-    const n = bots(w).length;
-    aimed(w, e, { n: 1 + n, spacing: 66, T: 2.1, color: COLOR, r: 12 });
-    yield pace(w, 2.2 - n * 0.4);
+export const BOT_SHIELD = 0.14; // 살아 있는 봇 하나당 본체 피해 감소
+
+// 포트 차단: 회선 다섯 줄 중 열린 포트만 남기고 모두 터진다. 열린 자리는 옆 줄로만 옮겨 간다.
+const LANES = 5;
+function* ports(w, e, count) {
+  const vertical = w.rng() < 0.65;
+  let open = w.rng.int(1, LANES - 2);
+  w.emit('banner', { title: '포트 차단', subtitle: '열린 회선으로', duration: 1.4, style: 'spell' });
+  for (let k = 0; k < count; k++) {
+    while (!huntClear(w, 'cage')) yield 0.25;
+    const half = vertical ? w.bounds.halfW : w.bounds.halfH;
+    const size = (half * 2) / LANES;
+    for (let i = 0; i < LANES; i++) {
+      if (i === open) continue;
+      const at = -half + size * (i + 0.5);
+      (vertical ? vBeam : hBeam)(w, at, { width: size - 22, warn: 1.35, active: 0.25, color: COLOR });
+    }
+    yield 1.75;
+    open = clamp(open + w.rng.sign(), 0, LANES - 1);
+    if (open === 0) open = 1;
+    else if (open === LANES - 1) open = LANES - 2;
   }
+  yield 0.5;
+}
+
+// 케이블 공격: 봇넷이 광섬유를 쏘아 올린다.
+function* cables(w, count) {
+  for (let i = 0; i < count; i++) {
+    spawnFiber(w, { dir: i % 2 ? 'down' : 'up', offset: w.rng.range(-90, 90) });
+    yield 0.9;
+  }
+  yield 2.2;
+}
+
+// 요청 폭주: 살아 있는 봇이 많을수록 두껍다.
+function* flood(w, e) {
+  const n = bots(w).length;
+  for (let i = 0; i < 4; i++) {
+    aimed(w, e, { n: 2 + n, spacing: 64, T: 2.1, color: COLOR, r: 12 });
+    yield pace(w, 0.7);
+  }
+  yield 1.2;
 }
 
 // 과부하: 서버가 버벅이며 모두 느려지고, 그 사이 벽이 밀려온다.
-function overload(every) {
+function* overload(w, e) {
+  w.emit('banner', { title: '과부하', subtitle: '서버가 버벅인다', duration: 1.6, style: 'warning' });
+  yield 0.8;
+  e.data.lag = LAG;
+  for (let i = 0; i < 2; i++) {
+    while (!huntClear(w, 'strike')) yield 0.25;
+    wall(w, { gapX: safeX(w), gapY: safeY(w), gapR: 120, T: 2.6, color: '#74b9ff' });
+    yield 2.9;
+  }
+  yield 1.0;
+  e.data.lag = 0;
+}
+
+// 공격은 하나씩 차례로: 큰 위협끼리 겹치지 않는다.
+function attack(steps) {
   return function* (w, e) {
-    yield every;
-    for (;;) {
-      w.emit('banner', { title: '과부하', subtitle: '서버가 버벅인다', duration: 1.6, style: 'warning' });
-      yield 0.8;
-      e.data.lag = LAG;
-      while (!huntClear(w, 'strike')) yield 0.25;
-      wall(w, { gapX: safeX(w), gapY: safeY(w), gapR: 120, T: 2.8, color: '#74b9ff' });
-      yield 3.0;
-      e.data.lag = 0;
-      yield every;
+    yield 2.0;
+    for (let k = 0; ; k++) {
+      yield* steps[k % steps.length](w, e);
     }
   };
 }
+const gate = (count) => (w, e) => ports(w, e, count);
+const wires = (count) => (w) => cables(w, count);
+const requestSwarm = (w) => flock(w, { share: 0.75 });
 
-const layers = (every, cycle) => [
-  pressure({ cycle, color: '#a5d8ff' }),
-  fierce(['cage', 'snipe', 'line', 'pincer'], { every, delay: 2 }),
-  fierce(ZONERS, { every: 0.9, delay: 3 }),
-  halo({ every: 2.4, color: '#a5d8ff' })
+const layers = () => [
+  pressure({ cycle: 1.5, color: '#a5d8ff' }),
+  fierce(['cage', 'snipe', 'line'], { every: 0.65, delay: 2 })
 ];
 
 const base = createBoss({
@@ -109,23 +153,29 @@ const base = createBoss({
   score: 70000,
   phases: [
     {
-      name: '요청 폭주 「FLOOD」', hint: '봇을 부수면 본체가 약해진다', hp: 650, time: 45,
-      scripts: [botnet(2, 8), flood, ...layers(0.4, 1.5)]
+      name: '요청 폭주 「FLOOD」', hint: '봇을 부수면 본체가 약해진다', hp: 420, time: 48,
+      scripts: [botnet(2, 8), attack([gate(4), flood, wires(3)]), ...layers()]
     },
     {
-      name: '봇넷 「BOTNET」', hp: 700, time: 45,
-      scripts: [botnet(3, 8), flood, overload(8), ...layers(0.4, 1.8)]
+      name: '봇넷 「BOTNET」', hint: '열린 포트를 찾아라', hp: 420, time: 48,
+      scripts: [botnet(3, 8), attack([gate(4), requestSwarm, wires(4), overload]), ...layers()]
     },
     {
-      name: '과부하 「OVERLOAD」', hint: '느려진 틈을 읽어라', hp: 750, time: 55,
-      scripts: [botnet(4, 10), flood, overload(5), ...layers(0.5, 2.2)],
-      enter(w) { windowCmd(w, 'wander', { radius: 80, speed: 1.0, duration: 55 }); }
+      name: '과부하 「OVERLOAD」', hp: 440, time: 58,
+      scripts: [botnet(4, 10), attack([overload, gate(5), requestSwarm, wires(5), flood]), ...layers()],
+      enter(w) { windowCmd(w, 'wander', { radius: 80, speed: 1.0, duration: 58 }); }
     }
   ]
 });
 
 export const ddos = {
   ...base,
+  onDamage(e, amount, w) {
+    // 봇이 요청을 대신 받아 준다(폭탄은 그대로 통한다)
+    const shield = w.player.bombTime > 0 ? 0 : Math.min(0.7, bots(w).length * BOT_SHIELD);
+    if (e.data.state === 'fight') e.hp += amount * shield;
+    base.onDamage(e, amount, w);
+  },
   update(e, dt, w) {
     base.update(e, dt, w);
     if (e.data.state !== 'fight') e.data.lag = 0;
