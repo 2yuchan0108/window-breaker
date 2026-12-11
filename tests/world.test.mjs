@@ -380,3 +380,20 @@ test('탄 배속', () => {
   run(world, 1, {});
   assert.ok(Math.abs(b.z - 600) < 25, `배속 ${b.z}`);
 });
+
+test('창 분열 배치: 조각들은 서로 떨어지고, 조각 위의 점은 원래 좌표로 되돌아온다', async () => {
+  const { splitLayout, stageToLogical } = await import('../src/core/splitLayout.js');
+  for (const split of [{ x: 40, y: null }, { x: null, y: -30 }, { x: -50, y: 20 }]) {
+    const layout = splitLayout(split, 960, 720, 1500, 810);
+    assert.equal(layout.pieces.length, (split.x === null ? 1 : 2) * (split.y === null ? 1 : 2));
+    for (const [i, a] of layout.pieces.entries()) {
+      assert.ok(a.dst.x >= 0 && a.dst.y >= 0 && a.dst.x + a.dst.w <= 1500 && a.dst.y + a.dst.h <= 810, 'stage 안');
+      for (const b of layout.pieces.slice(i + 1)) {
+        const apart = a.dst.x + a.dst.w < b.dst.x || b.dst.x + b.dst.w < a.dst.x || a.dst.y + a.dst.h < b.dst.y || b.dst.y + b.dst.h < a.dst.y;
+        assert.ok(apart, '겹치지 않는다');
+      }
+      const p = stageToLogical(layout, a.dst.x + a.dst.w / 2, a.dst.y + a.dst.h / 2);
+      assert.ok(Math.abs(p.x - (a.src.x + a.src.w / 2)) < 0.01 && Math.abs(p.y - (a.src.y + a.src.h / 2)) < 0.01);
+    }
+  }
+});

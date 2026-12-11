@@ -3,6 +3,7 @@ import { VIEW, closeButton } from './core/shared.js';
 import { createWorld } from './core/world.js';
 import { createInput } from './core/input.js';
 import { aimFromScreen } from './core/aim.js';
+import { splitLayout, stageToLogical } from './core/splitLayout.js';
 import * as content from './content/index.js';
 import { createRenderer } from './render/renderer.js';
 import { createUI } from './ui/ui.js';
@@ -39,21 +40,52 @@ function loadCheckpoint() {
     return null;
   }
 }
-// 창이 갈라져 있으면 화면 좌표를 갈라지기 전의 좌표로 되돌린다
-function unsplitPoint(point, split) {
-  if (!split) return point;
-  const fix = (v, line, size) => {
-    if (line === null) return v;
-    const at = size / 2 + line;
-    if (v < at - split.gap / 2) return v + split.gap / 2;
-    if (v > at + split.gap / 2) return v - split.gap / 2;
-    return at;
+// ── 창 분열 ──
+// 게임은 분열 직전의 크기(logical)로 계속 계산하고, 보이는 것만 조각 창들로 흩어진다.
+const SPLIT_OPEN = 0.45;
+let logical = { w: window.innerWidth, h: window.innerHeight };
+let splitAge = 0;
+let layout = null;
+
+function stageSize() {
+  // 창 효과가 꺼져 있으면 지금 창 안에서 조각을 벌린다
+  if (!desktop || !ui.getSettings().windowFx) return { w: logical.w, h: logical.h };
+  const zoom = window.outerWidth / window.innerWidth || 1;
+  return {
+    w: Math.min(1500, Math.floor(window.screen.availWidth / zoom) - 16),
+    h: Math.min(820, Math.floor(window.screen.availHeight / zoom) - 8)
   };
-  return { x: fix(point.x, split.x, window.innerWidth), y: fix(point.y, split.y, window.innerHeight) };
 }
+
+function updateSplit(dt) {
+  if (!world?.split) {
+    if (layout) endSplit();
+    return;
+  }
+  splitAge += dt;
+  const stage = stageSize();
+  const next = splitLayout(world.split, logical.w, logical.h, stage.w, stage.h, splitAge / SPLIT_OPEN);
+  layout = next;
+  world.splitView = next;
+  windowFx.setSplit?.(world.overlaysInCanvas ? null : next);
+  input.setView({
+    width: logical.w,
+    height: logical.h,
+    fromWindow: (x, y) => stageToLogical(next, x - (window.innerWidth - next.stageW) / 2, y - (window.innerHeight - next.stageH) / 2)
+  });
+}
+
+function endSplit() {
+  layout = null;
+  splitAge = 0;
+  if (world) world.splitView = null;
+  input.setView(null);
+  windowFx.setSplit?.(null);
+}
+
 function clearViews() {
   windowFx.syncOverlays?.([]);
-  windowFx.setSplit?.(null);
+  endSplit();
 }
 function loadHi() {
   try {
@@ -84,9 +116,17 @@ function applySettings(s) {
 }
 
 function resize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  let w = window.innerWidth;
+  let h = window.innerHeight;
   renderer.resize(w, h, window.devicePixelRatio || 1);
+  // 분열 중(또는 복원 중인 커진 창)에는 게임 화면 크기를 바꾸지 않는다
+  const stage = layout ? layout.stageW : 0;
+  if (world?.split || (stage && w >= stage - 2)) {
+    w = logical.w;
+    h = logical.h;
+  } else {
+    logical = { w, h };
+  }
   world?.setBounds(w / 2 - VIEW.MARGIN, h / 2 - VIEW.MARGIN);
 }
 window.addEventListener('resize', resize);
@@ -265,12 +305,11 @@ function frame(now) {
         const sampled = input.sample();
         if (ui.getSettings().autoFire) sampled.fire = true;
         if (sampled.pointer) {
-          sampled.pointer = unsplitPoint(sampled.pointer, world.split);
-          sampled.aim = aimFromScreen(world, sampled.pointer.x, sampled.pointer.y, window.innerWidth, window.innerHeight, world.aim?.target);
+          sampled.aim = aimFromScreen(world, sampled.pointer.x, sampled.pointer.y, logical.w, logical.h, world.aim?.target);
           if (sampled.clicked) {
-            sampled.click = { x: sampled.pointer.x - window.innerWidth / 2, y: sampled.pointer.y - window.innerHeight / 2 };
+            sampled.click = { x: sampled.pointer.x - logical.w / 2, y: sampled.pointer.y - logical.h / 2 };
           }
-          cursor = { x: sampled.pointer.x - window.innerWidth / 2, y: sampled.pointer.y - window.innerHeight / 2 };
+          cursor = { x: sampled.pointer.x - logical.w / 2, y: sampled.pointer.y - logical.h / 2 };
         }
         // manual: 테스트에서 건너뛴 뒤에는 실제 입력으로 조작한다
         world.update(STEP, query.has('autoplay') && !query.has('manual') ? botInput(world) : sampled);
@@ -280,7 +319,7 @@ function frame(now) {
     // 창 효과를 끄면(또는 데스크톱이 아니면) 창형 객체를 게임 화면 안에 그린다
     world.overlaysInCanvas = !desktop || !ui.getSettings().windowFx;
     if (world.state === 'playing') windowFx.syncOverlays?.(world.overlaysInCanvas ? [] : world.overlays, cursor);
-    if (world.state === 'playing') windowFx.setSplit?.(world.overlaysInCanvas ? null : world.split);
+    if (world.state === 'playing') updateSplit(dt);
     world.cursor = cursor; // 캔버스에 그린 창 위에도 조준점을 보여 주기 위해
     renderer.render(world, dt);
   }

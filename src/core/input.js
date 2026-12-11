@@ -33,6 +33,9 @@ export function createInput(target = window) {
   let mouseFire = false;
   let clickLatch = false;
   let sensitivity = 1.4;
+  let view = null; // 창 분열 중: {width, height, fromWindow(x,y)} — 원래 게임 화면 좌표계
+  const viewWidth = () => view?.width ?? globalThis.innerWidth;
+  const viewHeight = () => view?.height ?? globalThis.innerHeight;
   // null = 아직 모름. 처음 읽을 때 이미 눌려 있던 버튼은 새 입력으로 치지 않는다.
   let padBomb = null;
   let padDash = null;
@@ -58,8 +61,8 @@ export function createInput(target = window) {
   function onPointer(e) {
     if (globalThis.document?.pointerLockElement) {
       // 마우스 잠금: 창이 움직여도 영향이 없도록 마우스가 움직인 양만 더한다
-      const w = globalThis.innerWidth;
-      const h = globalThis.innerHeight;
+      const w = viewWidth();
+      const h = viewHeight();
       pointer ??= { x: w / 2, y: h / 2 };
       if (e.type === 'pointermove') {
         pointer = {
@@ -68,7 +71,7 @@ export function createInput(target = window) {
         };
       }
     } else {
-      pointer = { x: e.clientX, y: e.clientY };
+      pointer = view ? view.fromWindow(e.clientX, e.clientY) : { x: e.clientX, y: e.clientY };
     }
   }
 
@@ -138,7 +141,7 @@ export function createInput(target = window) {
       fire, focus, bombPressed, dashPressed,
       ...(clicked && { clicked }),
       // 창이 줄어들면 조준점도 창 안으로
-      ...(pointer && { pointer: { x: inside(pointer.x, globalThis.innerWidth), y: inside(pointer.y, globalThis.innerHeight) } })
+      ...(pointer && { pointer: { x: inside(pointer.x, viewWidth()), y: inside(pointer.y, viewHeight()) } })
     };
   }
 
@@ -156,5 +159,7 @@ export function createInput(target = window) {
 
   const setSensitivity = (value) => { sensitivity = value; };
 
-  return { sample, consumePause, reset, setSensitivity };
+  const setView = (value) => { view = value; };
+
+  return { sample, consumePause, reset, setSensitivity, setView };
 }
