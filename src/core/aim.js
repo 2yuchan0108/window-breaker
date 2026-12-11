@@ -14,7 +14,7 @@ export function aimFromScreen(world, sx, sy, width, height, previous = null) {
   let best = 1;
   let held = null;
   for (const e of world.enemies) {
-    if (e.dead || !(e.z > 10)) continue;
+    if (e.dead || e.hidden || !(e.z > 10)) continue; // 숨은 적은 조준이 따라가지 않는다
     const q = project(e.x, e.y, e.z, view);
     const ratio = Math.hypot(sx - q.x, sy - q.y) / (Math.max(20, e.r * q.s) + GRAB);
     if (e === previous && ratio < HOLD) held = e;
