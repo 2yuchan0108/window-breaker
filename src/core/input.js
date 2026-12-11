@@ -69,9 +69,17 @@ export function createInput(target = window) {
     } else {
       pointer = { x: e.clientX, y: e.clientY };
     }
+  }
+
+  // 누름/뗌은 mousedown/mouseup 으로만 판단한다. 마우스 잠금(원시 입력) 중의 이동 이벤트는
+  // 버튼을 누르고 있어도 buttons=0 으로 오기 때문에 믿으면 안 된다.
+  function onMouseDown(e) {
     // 제목 줄(창 끌기, 닫기 버튼)을 누른 것은 사격이 아니다
-    if (e.type === 'pointerdown') mouseFire = e.button === 0 && !e.target?.closest?.('#titlebar');
-    else if (!(e.buttons & 1)) mouseFire = false;
+    if (e.button === 0 && !e.target?.closest?.('#titlebar')) mouseFire = true;
+  }
+
+  function onMouseUp(e) {
+    if (e.button === 0) mouseFire = false;
   }
 
   function reset() {
@@ -85,9 +93,9 @@ export function createInput(target = window) {
   target.addEventListener('keydown', onKeyDown, true);
   target.addEventListener('keyup', onKeyUp, true);
   target.addEventListener('blur', reset);
-  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
-    target.addEventListener(type, onPointer, true);
-  }
+  for (const type of ['pointerdown', 'pointermove']) target.addEventListener(type, onPointer, true);
+  target.addEventListener('mousedown', onMouseDown, true);
+  target.addEventListener('mouseup', onMouseUp, true);
 
   function sample() {
     const pad = readPad();

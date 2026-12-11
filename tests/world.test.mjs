@@ -287,6 +287,7 @@ test('input: 키 상태와 한 번만 소비되는 눌림', () => {
   key('keydown', 'KeyD');
   key('keydown', 'ArrowUp');
   handlers.pointerdown({ type: 'pointerdown', button: 0, buttons: 1, clientX: 10, clientY: 20 });
+  handlers.mousedown({ button: 0 });
   key('keydown', 'KeyE');
   key('keydown', 'Escape');
   let s = input.sample();
@@ -328,4 +329,16 @@ test('마우스 조준: 잡은 적은 조금 벗어나도 유지하고 움직임
   assert.ok(aim.x > enemy.x + 20, '진행 방향 앞을 조준한다');
   assert.equal(aimFromScreen(world, q.x + 70, q.y, 960, 720).target, null);
   assert.equal(aimFromScreen(world, q.x + 70, q.y, 960, 720, enemy).target, enemy);
+});
+
+test('input: 좌클릭을 누른 채 움직여도(buttons=0) 사격이 유지된다', () => {
+  const handlers = {};
+  const input = createInput({ addEventListener: (type, fn) => { handlers[type] = fn; } });
+  handlers.mousedown({ button: 0 });
+  for (let i = 0; i < 5; i++) handlers.pointermove({ type: 'pointermove', buttons: 0, clientX: i, clientY: i });
+  assert.equal(input.sample().fire, true);
+  handlers.mouseup({ button: 2 });
+  assert.equal(input.sample().fire, true, '다른 버튼을 떼는 것은 무관');
+  handlers.mouseup({ button: 0 });
+  assert.equal(input.sample().fire, false);
 });
