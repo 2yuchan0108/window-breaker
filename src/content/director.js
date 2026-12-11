@@ -3,6 +3,8 @@ import { clamp } from '../core/shared.js';
 import { createScript } from './script.js';
 import { calmWindow } from './boss.js';
 import { STAGES } from './stages.js';
+import { stage4 } from './stage4.js';
+import { updateOverlays, clearOverlays } from './overlays.js';
 import { trackMotion, huntLoop, pressureLoop, farFrom } from './patterns.js';
 
 // 웨이브 중 추적 공격은 살아 있는 적에게서 나간다.
@@ -19,6 +21,7 @@ function* campaign(world, start, flow) {
   for (let s = start; s < STAGES.length; s++) {
     const stage = STAGES[s];
     world.stageIndex = s;
+    world.stageName = stage.name;
     calmWindow(world);
     world.emit('music', { track: stage.music });
     world.emit('banner', { title: stage.title, subtitle: stage.name, duration: 2.5, style: 'stage' });
@@ -45,12 +48,14 @@ function* campaign(world, start, flow) {
     const boss = world.spawnEnemy(stage.boss, { x: 0, y: 0, z: 1600 });
     yield () => boss.dead;
 
-    if (s < STAGES.length - 1) {
-      world.emit('banner', { title: `${stage.title} CLEAR`, subtitle: '보급품을 챙겨라', duration: 3, style: 'stage' });
-      yield 5;
-    }
+    world.emit('banner', { title: `${stage.title} CLEAR`, subtitle: '보급품을 챙겨라', duration: 3, style: 'stage' });
+    yield 5;
   }
-  yield 2.5;
+  world.stageIndex = STAGES.length;
+  calmWindow(world);
+  // 4 스테이지부터 시작하면 화력을 보충해 준다
+  if (start === STAGES.length) for (let i = 0; i < 4; i++) world.spawnItem('power', (i - 1.5) * 40, 100, 500);
+  yield* stage4(world, flow, () => waveSource(world));
   calmWindow(world);
   world.win();
 }
@@ -60,15 +65,20 @@ export function createDirector(world, { startStage = 0 } = {}) {
   let script = null;
   const flow = { hunt: null, press: null };
   // 게임이 끝나면(패배 포함) 창을 반드시 원상복구한다.
-  world.on('state', () => calmWindow(world));
+  world.on('state', () => {
+    clearOverlays(world);
+    calmWindow(world);
+  });
   return {
     update(dt) {
       if (world.state && world.state !== 'playing') return;
       if (!script) {
-        const start = clamp(Math.floor(world.startStage ?? startStage) || 0, 0, STAGES.length - 1);
+        const start = clamp(Math.floor(world.startStage ?? startStage) || 0, 0, STAGES.length);
         script = createScript(campaign(world, start, flow));
       }
       trackMotion(world, dt);
+      updateOverlays(world, dt);
+      if (world.state && world.state !== 'playing') return; // 논리 폭탄으로 쓰러졌을 수 있다
       script.update(dt);
       flow.hunt?.update(dt);
       flow.press?.update(dt);
