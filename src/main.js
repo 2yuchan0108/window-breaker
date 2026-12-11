@@ -142,7 +142,10 @@ function botInput(w) {
 }
 
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  // 먼저 예약해 두면 한 프레임에서 예외가 나도 게임이 멈추지 않는다
+  requestAnimationFrame(frame);
+  // rAF 타임스탬프는 performance.now() 보다 앞설 수 있으므로 음수를 막는다
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
 
   if (input.consumePause() && world && !ui.isOpen()) setPaused(true);
@@ -163,7 +166,6 @@ function frame(now) {
     }
     renderer.render(world, dt);
   }
-  requestAnimationFrame(frame);
 }
 
 applySettings(ui.getSettings());
@@ -172,6 +174,10 @@ if (query.has('autoplay')) {
   start(query.get('difficulty') ?? 'normal', {
     stage: Number(query.get('stage') ?? 0), god: query.has('god'), seed: 12345
   });
+  // 테스트용: 앞의 N초를 즉시 시뮬레이션해 보스 장면을 바로 확인
+  for (let i = 0; i < Number(query.get('skip') ?? 0) / STEP && world.state === 'playing'; i++) {
+    world.update(STEP, botInput(world));
+  }
 } else {
   toTitle();
 }
