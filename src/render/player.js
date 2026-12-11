@@ -9,10 +9,11 @@ const SHOT_R = 14; // 조준 정렬 판정에 쓰는 대략적인 샷 반경
 export function findTarget(world) {
   const p = world.player;
   if (!p) return null;
-  if (world.aim) return world.aim.target && !world.aim.target.dead ? world.aim.target : null;
+  // 모습을 감춘 적은 레티클로도 위치를 알려 주지 않는다
+  if (world.aim) return world.aim.target && !world.aim.target.dead && !world.aim.target.hidden ? world.aim.target : null;
   let best = null;
   for (const e of world.enemies ?? []) {
-    if (e.dead || !(e.z > 10)) continue;
+    if (e.dead || e.hidden || !(e.z > 10)) continue;
     if (Math.hypot(e.x - p.x, e.y - p.y) < (e.r ?? 24) + SHOT_R && (!best || e.z < best.z)) best = e;
   }
   return best;
@@ -87,7 +88,7 @@ export function createPlayerView() {
     }
 
     // 적을 잡았을 때 레티클은 적 위에, 빈 곳이면 조준점에
-    const held = aim?.target;
+    const held = aim?.target?.hidden ? null : aim?.target;
     const q = held ? project(held.x, held.y, held.z, view) : aim ? project(aim.x, aim.y, aim.z, view) : project(p.x, p.y, target ? target.z : 900, view);
     const r = Math.max(9, 30 * q.s);
     ctx.strokeStyle = rgba(color, target ? 0.95 : 0.6);

@@ -5,12 +5,23 @@ const DIFFS = [
   { id: 'hard', name: '어려움', desc: '빽빽하고 빠른 탄막', pips: 3 }
 ];
 
+export const STAGES = ['부팅 섹터', '메모리 협곡', '커널 코어', '터미널'];
+
+export const stageNote = (stage) => (stage > 0
+  ? `연습 모드: STAGE ${stage + 1}부터 시작하면 최고 점수가 저장되지 않습니다`
+  : 'STAGE 1부터 끝까지 · 최고 점수 기록');
+
 const num = (v) => Math.max(0, Math.round(Number(v) || 0)).toLocaleString('en-US');
 
 const button = (action, text, extra = '') =>
   `<button type="button" tabindex="-1" class="btn" data-nav data-action="${action}" ${extra}>${text}</button>`;
 
-export function title({ hiScores = {}, difficulty }) {
+export function title({ hiScores = {}, difficulty, stage = 0 }) {
+  const stages = STAGES.map((name, i) => `
+    <button type="button" tabindex="-1" class="stage ${i === stage ? 'on last' : ''}" data-nav data-action="stage" data-stage="${i}"
+      aria-pressed="${i === stage}">
+      <b>STAGE ${i + 1}</b><span>${name}</span>${i === 3 ? '<em>NEW</em>' : ''}
+    </button>`).join('');
   const cards = DIFFS.map((d) => `
     <button type="button" tabindex="-1" class="card ${d.id} ${d.id === difficulty ? 'last' : ''}"
       data-nav data-action="start" data-diff="${d.id}" ${d.id === difficulty ? 'data-default' : ''}>
@@ -23,12 +34,15 @@ export function title({ hiScores = {}, difficulty }) {
   <section class="title-screen">
     <h1 class="logo" aria-label="WINDOW BREAKER"><span data-text="WINDOW">WINDOW</span><span data-text="BREAKER">BREAKER</span></h1>
     <p class="tagline">당신의 바탕화면 창이 전장이 된다</p>
-    <p class="caption">난이도를 골라 시작</p>
+    <p class="caption">스테이지 선택</p>
+    <div class="stages" data-row>${stages}</div>
+    <p class="stage-note ${stage > 0 ? 'practice' : ''}">${stageNote(stage)}</p>
+    <p class="caption second">난이도를 골라 시작</p>
     <div class="cards" data-row>${cards}</div>
     <div class="menu horizontal" data-row>
       ${button('howto', '조작법')}${button('options', '옵션')}${button('quit', '종료')}
     </div>
-    <p class="hint"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 확인</p>
+    <p class="hint"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 확인 <kbd>1</kbd>~<kbd>4</kbd> 스테이지 <span class="pad-hint">· 패드 LB/RB</span></p>
   </section>`;
 }
 
@@ -77,7 +91,7 @@ export function howto({ tab = 0 }) {
         ${item('bomb', '<b>Danger</b> 창 속의 몹을 없애면 창이 <b>논리 폭탄</b>이 되어 돌진합니다. <kbd>Space</kbd> 대시로 피하세요. 화면 밖의 창은 가장자리 화살표로 표시됩니다.')}
       </ul>
       <ul>
-        ${item('lock', '<b>랜섬웨어</b>는 체력 대신 <b>해독 포인트</b>를 시간 안에 모읍니다. 암호화 파일을 부수면 많이 오르고, 시간이 다 되면 <em>체력 -3</em>.')}
+        ${item('lock', '<b>랜섬웨어</b>는 체력 대신 <b>해제 포인트</b>를 시간 안에 모읍니다. 암호화 파일을 부수면 많이 오르고, 시간이 다 되면 <em>체력 -3</em>.')}
         ${item('key', '<b>키 암호화</b>에 걸리면 대시나 폭탄이 몇 초 동안 잠깁니다. 왼쪽 아래에 남은 시간이 보입니다.')}
         ${item('trojan', '<b>트로이 목마</b>는 아이템처럼 위장합니다. 아래 틈에서 붉은 눈이 깜빡이면 가짜입니다.')}
       </ul>`;

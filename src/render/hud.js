@@ -345,7 +345,7 @@ export function createHud() {
     ctx.font = `800 12px ${FONT_MONO}`;
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-    const score = o ? `해독 포인트 ${Math.floor(got)} / ${goal}` : '해독 포인트 대기 중';
+    const score = o ? `해제 포인트 ${Math.floor(got)} / ${goal}` : '해제 포인트 대기 중';
     ctx.strokeText(score, x + w / 2, y + 33.5);
     ctx.fillStyle = '#ffffff';
     ctx.fillText(score, x + w / 2, y + 33.5);
@@ -362,7 +362,7 @@ export function createHud() {
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = state === 'locked' ? '#cdb8f5' : accent;
     const status = state === 'failed' ? '시간 초과! 체력 -3 · 타이머를 다시 시작한다'
-      : state === 'paid' ? '복호화 성공!' : '시간 안에 모아라: 본체 사격 + 암호화 파일 파괴(많이)';
+      : state === 'paid' ? '잠금 해제 성공!' : '시간 안에 모아라: 본체 사격 + 암호화 파일 파괴(많이)';
     fitText(ctx, status, x + w / 2, y + 54, w - 24, 11, 700);
     // 남은 시간 띠
     const k = o?.timeMax > 0 ? clamp(o.timeLeft / o.timeMax, 0, 1) : 0;

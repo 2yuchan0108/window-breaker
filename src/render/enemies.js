@@ -498,7 +498,8 @@ function flashLevel(e, t) {
 export function drawEnemy(ctx, e, view, player, t) {
   const z = e.z ?? 0;
   const p = project(e.x ?? 0, e.y ?? 0, z, view);
-  const R = Math.max(3, (e.r ?? 24) * p.s) * (e.isBoss ? 1.18 : 1); // 보스는 존재감 있게
+  const fake = !!e.data?.fake; // 보스의 가짜 분신: 진짜처럼 보여야 한다
+  const R = Math.max(3, (e.r ?? 24) * p.s) * (e.isBoss ? 1.18 : fake ? 1.45 : 1); // 보스는 존재감 있게
   const age = e.age ?? t;
   const flash = flashLevel(e, t) * (e.isBoss ? 0.26 : 0.55);
   const P = palette(e.color ?? '#ff6a9a', flash);
@@ -510,11 +511,11 @@ export function drawEnemy(ctx, e, view, player, t) {
   look.x = dx * m;
   look.y = dy * m;
 
-  let alpha = e.isBoss ? 1 : 1 - clamp((z - 500) / VIEW.Z_FAR, 0, 0.4);
+  let alpha = e.isBoss || fake ? 1 : 1 - clamp((z - 500) / VIEW.Z_FAR, 0, 0.4);
   if (age < 0.35) alpha *= age / 0.35;
   if (z < 0) alpha *= clamp(1 + z / 180, 0.15, 1);
   // 모습을 감추는 보스: 완전히 사라지지 않고 흔적은 남는다
-  const veil = clamp(e.alpha ?? e.data?.alpha ?? (e.data?.hidden ? 0.1 : 1), 0, 1);
+  const veil = e.hidden ? 0.1 : 1;
   alpha *= veil;
 
   ctx.save();
@@ -539,7 +540,7 @@ export function drawEnemy(ctx, e, view, player, t) {
     ctx.fill();
   }
   const maxHp = e.maxHp ?? 0;
-  if (!e.isBoss && maxHp > 0 && e.hp < maxHp && e.hp > 0) {
+  if (!e.isBoss && !fake && !e.data?.keep && maxHp > 0 && e.hp < maxHp && e.hp > 0) {
     const bw = clamp(R * 1.7, 22, 90);
     const y = R * 1.35 + 4;
     ctx.fillStyle = 'rgba(0,0,0,0.65)';

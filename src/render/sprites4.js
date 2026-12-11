@@ -86,11 +86,13 @@ export const sprites4 = {
     g.stroke();
   },
 
-  // 마디 하나가 곧 적 하나. 줄지어 오면 긴 벌레로 보인다.
+  // 마디 하나가 곧 적 하나. 줄지어 오면 긴 벌레로 보인다. 앞 마디가 없으면 머리.
   worm(g, R, a, P, e, look) {
     const lw = lineW(R);
-    const i = e.data?.index ?? e.data?.i ?? 0;
-    const head = e.data?.head ?? i === 0;
+    const d = e.data ?? {};
+    const i = d.seg ?? 0;
+    // data.head 가 있으면 보스(웜 퀸)의 몸통 마디다
+    const head = !d.head && (!d.leader || d.leader.dead);
     segment(g, 0, Math.sin(a * 5 + i) * R * 0.05, R * 0.88, P, a, i);
     if (!head) return;
     for (const side of [-1, 1]) {
@@ -105,35 +107,34 @@ export const sprites4 = {
     jaws(g, R, a, P, R * 0.3, lw);
   },
 
-  // 아이템처럼 꾸민 상자. 터지기 직전에는 갈라져 목마의 눈이 드러난다.
+  // 파워 아이템처럼 위장. 정체를 드러내면 껍데기가 갈라지고 목마가 나온다.
   trojan(g, R, a, P, e) {
     const lw = lineW(R);
     const d = e.data ?? {};
-    const open = clamp(Number(d.open ?? (d.revealed || d.armed || d.triggered ? 1 : 0)) || 0, 0, 1);
-    if (open <= 0) {
-      // 위장: 아이템과 비슷한 빛나는 캡슐. 자세히 보면 틈으로 붉은 눈이 깜빡인다.
-      drawGlow(g, '#5dff9b', 0, 0, R * 1.7, 0.45);
-      g.save();
-      g.rotate(Math.sin(a * 2) * 0.18);
-      polyPath(g, 6, R * 0.9, Math.PI / 6);
-      paint(g, '#123824', '#8dffbb', lw * 1.3);
-      polyPath(g, 6, R * 0.62, Math.PI / 6);
-      paint(g, '#1d5a38', null);
-      g.fillStyle = '#eafff2';
-      g.font = `900 ${Math.max(7, R * 0.8)}px ${FONT_MONO}`;
+    if (!d.revealed) {
+      // items.js 의 파워 아이템을 흉내 낸다. 아래 틈의 붉은 눈이 유일한 단서.
+      drawGlow(g, '#5dff9b', 0, 0, R * 2, 0.55);
+      g.strokeStyle = rgba('#5dff9b', 0.7);
+      g.lineWidth = lw * 0.7;
+      for (const off of [0, Math.PI]) {
+        g.beginPath(); g.arc(0, 0, R * 1.22, a * 3 + off, a * 3 + off + 1.6); g.stroke();
+      }
+      polyPath(g, 4, R * 1.02, Math.PI / 4);
+      paint(g, '#5dff9b', '#ffffff', lw * 1.4);
+      g.fillStyle = '#10142a';
+      g.font = `900 ${Math.max(7, R * 0.95)}px ${FONT_MONO}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('P', 0, -R * 0.04);
-      // 수상한 틈
-      g.fillStyle = P.k;
-      g.fillRect(-R * 0.45, R * 0.38, R * 0.9, R * 0.14);
-      if (Math.sin(a * 2.2) > 0.1) {
-        circle(g, -R * 0.16, R * 0.45, R * 0.055, '#ff4d5e');
-        circle(g, R * 0.16, R * 0.45, R * 0.055, '#ff4d5e');
+      g.fillText('P', 0, -R * 0.12);
+      g.fillRect(-R * 0.46, R * 0.36, R * 0.92, R * 0.22);
+      if (Math.sin(a * 2.2) > -0.3) {
+        circle(g, -R * 0.18, R * 0.47, R * 0.08, '#ff4d5e');
+        circle(g, R * 0.18, R * 0.47, R * 0.08, '#ff4d5e');
       }
-      g.restore();
       return;
     }
+    // 도화선이 타는 동안 점점 벌어진다
+    const open = clamp(1.15 - (d.fuse ?? 0) / 0.7, 0.25, 1);
     drawGlow(g, '#ff6a3d', 0, 0, R * 1.9, 0.35 + open * 0.35);
     // 갈라진 껍데기
     for (const side of [-1, 1]) {
@@ -302,14 +303,8 @@ export const sprites4 = {
     const lw = Math.max(1.2, R * 0.025);
     const phase = e.phase ?? 0;
     drawGlow(g, P.c, 0, 0, R * 1.9, 0.28);
-    // 몸통: 먼 마디부터. 옆으로 크게 휘며 머리 뒤로 말려 올라간다.
-    const speed = 1.1 + phase * 0.25;
-    for (let i = 13; i >= 1; i--) {
-      const u = i / 13;
-      const x = Math.sin(a * speed - i * 0.52) * R * (0.4 + u * 1.15);
-      const y = -R * 0.32 - Math.sin(u * 2.3) * R * 0.95 + Math.cos(a * speed - i * 0.52) * R * 0.16;
-      segment(g, x, y, R * (0.5 - u * 0.31), P, a, i);
-    }
+    // 목덜미 마디
+    for (const side of [-1, 1]) segment(g, side * R * 0.62, R * 0.3, R * 0.36, P, a * (1 + phase * 0.2), side + 2);
     // 머리
     for (const side of [-1, 1]) {
       g.strokeStyle = P.metal;

@@ -81,13 +81,14 @@ export function createPortalView() {
     ctx.fillText(state, x, y + size * 0.66);
   }
 
-  function portal(ctx, view, o, index, t) {
+  function portal(ctx, view, o, t) {
     const z = o.z ?? 0;
     const color = o.color ?? '#2bff84';
     const tint = o.locked ? mix(color, '#5a6470', 0.55) : color;
     const q = project(o.x, o.y, z, view);
     const R = Math.max(6, (o.r ?? 70) * q.s);
-    const alpha = clamp((VIEW.Z_FAR * 1.4 - z) / 500, 0, 1);
+    // 지나쳐 간 포탈은 빠르게 사라진다
+    const alpha = clamp((VIEW.Z_FAR * 1.4 - z) / 500, 0, 1) * clamp(1 + z / 180, 0, 1);
     if (alpha <= 0.02) return;
     const shaking = denied && denied.id === o.id ? Math.max(0, 1 - denied.age * 2.2) : 0;
     const dx = shaking ? Math.sin(denied.age * 34) * 7 * shaking : 0;
@@ -184,9 +185,9 @@ export function createPortalView() {
       padlock(ctx, 0, R * 0.06, R * 0.46, shaking ? '#ff6a88' : '#c3cfdd');
     }
 
-    // 이름표: 멀 때 겹치지 않게 위/아래를 번갈아 놓는다
+    // 이름표: 겹치지 않게 위쪽 문은 위에, 아래쪽 문은 아래에
     const size = Math.round(clamp(8 + q.s * 8, 10, 15));
-    const below = index % 2 === 1 && z > 260;
+    const below = (o.y ?? 0) > 0;
     const labelY = below ? R * 1.12 + size + 8 : -R * 1.12 - size - 8;
     const state = o.cleared ? '완료' : o.locked ? '잠김' : '진입 가능';
     tag(ctx, 0, labelY, o.label ?? '???', state, tint, o.cleared ? '#8dffbb' : o.locked ? '#ff9aae' : '#d8ff5e', size);
@@ -209,12 +210,10 @@ export function createPortalView() {
     const list = world.portals;
     if (!list?.length) return;
     order.length = 0;
-    list.forEach((o, i) => order.push({ o, i }));
-    order.sort((a, b) => (b.o.z ?? 0) - (a.o.z ?? 0));
-    for (const { o } of order) guide(ctx, view, o, world.player, t);
-    for (const { o, i } of order) {
-      if ((o.z ?? 0) > VIEW.Z_BEHIND * 0.8) portal(ctx, view, o, i, t);
-    }
+    order.push(...list);
+    order.sort((a, b) => (b.z ?? 0) - (a.z ?? 0));
+    for (const o of order) guide(ctx, view, o, world.player, t);
+    for (const o of order) portal(ctx, view, o, t);
   }
 
   return { reset, deny, update, draw };
