@@ -42,6 +42,18 @@ function createSatellites({ getMain, getMainBounds, getZoom, onWindow, wake }) {
     return found ?? FALLBACK[side].reduce((best, s) => (room[s] > room[best] ? s : best));
   }
 
+  // 같은 쪽에 이미 위성이 있으면 겹치지 않는 높이(위/가운데/아래)로 비켜 놓는다
+  function pickSlot(cmd) {
+    const side = pickSide(cmd.side, cmd.kind);
+    let offset = cmd.offset;
+    // 위/아래에 자리가 없어 옆으로 온 경우에는 원래 방향 쪽 모서리에 둔다
+    if (side !== cmd.side && (cmd.side === 'top' || cmd.side === 'bottom')) offset = cmd.side === 'top' ? -1 : 1;
+    const others = [...live.values()].filter((o) => o.side === side && o.id !== cmd.id);
+    const gap = (v) => Math.min(Infinity, ...others.map((o) => Math.abs(o.offset - v)));
+    if (gap(offset) < 0.8) offset = [-1, 1, 0].reduce((best, v) => (gap(v) > gap(best) ? v : best), offset);
+    return { side, offset };
+  }
+
   // 패널이 workArea 안에 들어오는 창 좌상단
   function targetOf(e) {
     const m = getMainBounds();
@@ -95,9 +107,9 @@ function createSatellites({ getMain, getMainBounds, getZoom, onWindow, wake }) {
       e = null;
     }
     if (e) {
-      const side = pickSide(cmd.side, cmd.kind);
+      const { side, offset } = pickSlot(cmd);
       const changed = e.title !== cmd.title || e.text !== cmd.text || e.side !== side;
-      Object.assign(e, { side, offset: cmd.offset, title: cmd.title, text: cmd.text });
+      Object.assign(e, { side, offset, title: cmd.title, text: cmd.text });
       if (changed) send(e, initMessage(e));
       wake();
       return;
@@ -105,7 +117,7 @@ function createSatellites({ getMain, getMainBounds, getZoom, onWindow, wake }) {
     if (live.size >= MAX) close(live.keys().next().value, false);
 
     e = {
-      id: cmd.id, kind: cmd.kind, side: pickSide(cmd.side, cmd.kind), offset: cmd.offset,
+      id: cmd.id, kind: cmd.kind, ...pickSlot(cmd),
       title: cmd.title, text: cmd.text, hp: 1, charge: 0,
       ready: false, shown: false, enter: 0, pos: null, applied: ''
     };
