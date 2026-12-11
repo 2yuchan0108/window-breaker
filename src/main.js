@@ -227,6 +227,7 @@ function frame(now) {
     // 창 효과를 끄면(또는 데스크톱이 아니면) 창형 객체를 게임 화면 안에 그린다
     world.overlaysInCanvas = !desktop || !ui.getSettings().windowFx;
     if (world.state === 'playing') windowFx.syncOverlays?.(world.overlaysInCanvas ? [] : world.overlays, cursor);
+    world.cursor = cursor; // 캔버스에 그린 창 위에도 조준점을 보여 주기 위해
     renderer.render(world, dt);
   }
 }

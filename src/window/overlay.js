@@ -145,7 +145,7 @@
     } else {
       parts.clock.textContent = clockText(msg.timeLeft);
       parts.clock.classList.toggle('low', msg.state !== 'paid' && msg.timeLeft <= 15);
-      parts.score.textContent = `해독 포인트 ${Math.min(msg.points, msg.goal)} / ${msg.goal}`;
+      parts.score.textContent = `해제 포인트 ${Math.min(msg.points, msg.goal)} / ${msg.goal}`;
       parts.gauge.style.transform = `scaleX(${ratio(msg.points, msg.goal)})`;
       parts.status.textContent = RANSOM_STATUS[msg.state] ?? '';
     }
