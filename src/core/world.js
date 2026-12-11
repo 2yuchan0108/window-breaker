@@ -91,6 +91,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     overdrive: 0, overdriveTime: 0,
     invuln: 1.2, hitInvuln: 0,
     dashTime: 0, dashCooldown: 0, bombTime: 0,
+    dashLock: 0, bombLock: 0, // 남은 시간 동안 대시/폭탄 사용 불가
     focus: false, hitR: TUNE.hitR, grazeR: TUNE.grazeR,
     firing: false, alive: true
   };
@@ -121,6 +122,9 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     bullets: [],
     shots: [],
     enemies: [],
+    overlays: [], // 창형 객체 (콘텐츠가 관리)
+    portals: [],  // 포탈 (콘텐츠가 관리)
+    click: null,  // 이번 프레임의 클릭 위치 (게임 창 중심 기준)
     hazards: [],
     items: [],
     boss: null,
@@ -318,9 +322,10 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     content.ENEMY_TYPES[e.type]?.onDeath?.(e, world);
   }
 
-  function damagePlayer(amount = 1, source) {
+  // force: 피격 무적을 무시한다 (시간 초과 벌칙 등 피할 수 없는 피해)
+  function damagePlayer(amount = 1, source, { force = false } = {}) {
     const p = player;
-    if (world.god || !p.alive || world.state !== 'playing' || p.invuln > 0 || !(amount > 0)) return false;
+    if (world.god || !p.alive || world.state !== 'playing' || (p.invuln > 0 && !force) || !(amount > 0)) return false;
     p.hp = Math.max(0, p.hp - amount);
     world.stats.damageTaken += amount;
     p.invuln = TUNE.hitInvuln;
@@ -405,7 +410,9 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     p.focus = !!input.focus;
 
     if (input.dashPressed) dashBuffer = TUNE.dashBuffer;
-    if (dashBuffer > 0 && p.dashCooldown <= 0) startDash(mx, my);
+    p.dashLock = Math.max(0, p.dashLock - dt);
+    p.bombLock = Math.max(0, p.bombLock - dt);
+    if (dashBuffer > 0 && p.dashCooldown <= 0 && p.dashLock <= 0) startDash(mx, my);
     dashBuffer = Math.max(0, dashBuffer - dt);
 
     if (p.dashTime > 0) {
@@ -505,7 +512,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
 
   function useBomb() {
     const p = player;
-    if (p.bombs <= 0 || p.bombTime > 0 || world.state !== 'playing') return;
+    if (p.bombs <= 0 || p.bombTime > 0 || p.bombLock > 0 || world.state !== 'playing') return;
     p.bombs--;
     world.stats.bombsUsed++;
     p.bombTime = TUNE.bombTime;
@@ -838,6 +845,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
 
   function update(dt, input = {}) {
     world.aim = input?.aim ?? null;
+    world.click = input?.click ?? null;
     // main.js 가 startStage 를 설정하고 이벤트를 구독한 뒤에 director 를 만든다.
     director ??= content.createDirector(world);
     world.t += dt;

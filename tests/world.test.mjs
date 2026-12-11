@@ -291,7 +291,7 @@ test('input: 키 상태와 한 번만 소비되는 눌림', () => {
   key('keydown', 'KeyE');
   key('keydown', 'Escape');
   let s = input.sample();
-  assert.deepEqual(s, { moveX: 1, moveY: -1, fire: true, focus: false, bombPressed: true, dashPressed: false, pointer: { x: 10, y: 20 } });
+  assert.deepEqual(s, { moveX: 1, moveY: -1, fire: true, focus: false, bombPressed: true, dashPressed: false, clicked: true, pointer: { x: 10, y: 20 } });
   s = input.sample();
   assert.equal(s.bombPressed, false);
   assert.equal(input.consumePause(), true);

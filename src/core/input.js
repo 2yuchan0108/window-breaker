@@ -31,6 +31,7 @@ export function createInput(target = window) {
   let pauseLatch = false;
   let pointer = null; // 마지막 커서 위치 (창 좌표)
   let mouseFire = false;
+  let clickLatch = false;
   let sensitivity = 1.4;
   // null = 아직 모름. 처음 읽을 때 이미 눌려 있던 버튼은 새 입력으로 치지 않는다.
   let padBomb = null;
@@ -75,7 +76,7 @@ export function createInput(target = window) {
   // 버튼을 누르고 있어도 buttons=0 으로 오기 때문에 믿으면 안 된다.
   function onMouseDown(e) {
     // 제목 줄(창 끌기, 닫기 버튼)을 누른 것은 사격이 아니다
-    if (e.button === 0 && !e.target?.closest?.('#titlebar')) mouseFire = true;
+    if (e.button === 0 && !e.target?.closest?.('#titlebar')) mouseFire = clickLatch = true;
   }
 
   function onMouseUp(e) {
@@ -84,7 +85,7 @@ export function createInput(target = window) {
 
   function reset() {
     held.clear();
-    mouseFire = false;
+    mouseFire = clickLatch = false;
     bombLatch = dashLatch = pauseLatch = false;
     padBomb = padDash = padPause = null;
   }
@@ -106,6 +107,8 @@ export function createInput(target = window) {
     let bombPressed = bombLatch;
     let dashPressed = dashLatch;
     bombLatch = dashLatch = false;
+    const clicked = clickLatch;
+    clickLatch = false;
 
     if (pad) {
       const ax = pad.axes[0] ?? 0;
@@ -133,6 +136,7 @@ export function createInput(target = window) {
       moveX: Math.max(-1, Math.min(1, moveX)),
       moveY: Math.max(-1, Math.min(1, moveY)),
       fire, focus, bombPressed, dashPressed,
+      ...(clicked && { clicked }),
       // 창이 줄어들면 조준점도 창 안으로
       ...(pointer && { pointer: { x: inside(pointer.x, globalThis.innerWidth), y: inside(pointer.y, globalThis.innerHeight) } })
     };

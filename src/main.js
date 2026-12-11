@@ -1,5 +1,5 @@
 // 조립 지점: 엔진 · 콘텐츠 · 렌더러 · UI · 오디오 · 창 효과
-import { VIEW } from './core/shared.js';
+import { VIEW, closeButton } from './core/shared.js';
 import { createWorld } from './core/world.js';
 import { createInput } from './core/input.js';
 import { aimFromScreen } from './core/aim.js';
@@ -22,8 +22,10 @@ const windowFx = createWindowFx(desktop);
 let world = null;
 let paused = false;
 let difficulty = 'normal';
+let startStage = 0; // 스테이지 선택(연습)으로 시작하면 최고 점수를 남기지 않는다
 let hitstop = 0;
 let acc = 0;
+let cursor = null; // 게임 창 중심 기준 조준점
 let last = performance.now();
 let endTimer = null;
 
@@ -37,9 +39,9 @@ function loadHi() {
 }
 
 const ui = createUI(document.getElementById('ui'), {
-  onStart: (d) => start(d),
+  onStart: (d, stage = 0) => start(d, { stage }),
   onResume: () => setPaused(false),
-  onRestart: () => start(difficulty),
+  onRestart: () => start(difficulty, { stage: startStage }),
   onTitle: () => toTitle(),
   onQuit: () => (desktop ? desktop.quit() : window.close()),
   onSettings: (s) => applySettings(s),
@@ -63,11 +65,14 @@ window.addEventListener('resize', resize);
 function start(d, opts = {}) {
   clearTimeout(endTimer);
   difficulty = d;
+  startStage = opts.stage ?? 0;
+  windowFx.syncOverlays?.([]);
   audio.resume();
   windowFx.reset();
   world = createWorld({ difficulty: d, seed: opts.seed, content });
   world.startStage = opts.stage ?? 0;
   world.god = !!opts.god;
+  world.startBoss = opts.boss; // 테스트용: 스테이지 4 구역의 N번째 보스부터
   renderer.attach(world);
   audio.attach(world);
   windowFx.attach(world);
@@ -119,8 +124,9 @@ window.addEventListener('keydown', (e) => {
 
 function finish(state) {
   const ended = world;
+  windowFx.syncOverlays?.([]);
   const hi = loadHi();
-  const isNewRecord = !ended.god && ended.score > hi[difficulty];
+  const isNewRecord = !ended.god && startStage === 0 && ended.score > hi[difficulty];
   if (isNewRecord) {
     hi[difficulty] = ended.score;
     localStorage.setItem(hiKey, JSON.stringify(hi));
@@ -142,6 +148,7 @@ function setPaused(p) {
   if (!world || world.state !== 'playing') return;
   paused = p;
   windowFx.pause(p);
+  if (p) windowFx.syncOverlays?.([]); // 일시정지 중에는 보조 창을 모두 치운다
   setCursorHidden(!p);
   input.reset();
   if (p) ui.showPause();
@@ -150,6 +157,7 @@ function setPaused(p) {
 
 function toTitle() {
   clearTimeout(endTimer);
+  windowFx.syncOverlays?.([]);
   world = null;
   paused = false;
   windowFx.reset();
@@ -169,9 +177,11 @@ window.addEventListener('blur', () => {
 window.addEventListener('pointerdown', () => audio.resume());
 
 function botInput(w) {
-  // 테스트용 자동 조종: 가까운 적을 따라가며 사격
+  // 테스트용 자동 조종: 가까운 적을 따라가며 사격. 포탈이 열리면 들어가고, 가리는 창은 X 를 누른다.
   const p = w.player;
-  const target = w.boss ?? w.enemies.find((e) => !e.dead);
+  const portal = w.portals.find((o) => !o.locked && !o.cleared);
+  const target = portal ?? w.boss ?? w.enemies.find((e) => !e.dead);
+  const idiot = w.overlays.find((o) => o.kind === 'idiot' && o.state === 'open');
   const tx = target ? target.x : Math.sin(w.t) * 200;
   const ty = target ? target.y : 100;
   return {
@@ -179,7 +189,8 @@ function botInput(w) {
     moveY: Math.max(-1, Math.min(1, (ty - p.y) / 60)),
     fire: true, focus: false,
     bombPressed: Math.floor(w.t * 60) % 900 === 899,
-    dashPressed: false
+    dashPressed: false,
+    click: idiot && Math.floor(w.t * 60) % 45 === 0 ? closeButton(idiot) : null
   };
 }
 
@@ -204,11 +215,18 @@ function frame(now) {
         if (ui.getSettings().autoFire) sampled.fire = true;
         if (sampled.pointer) {
           sampled.aim = aimFromScreen(world, sampled.pointer.x, sampled.pointer.y, window.innerWidth, window.innerHeight, world.aim?.target);
+          if (sampled.clicked) {
+            sampled.click = { x: sampled.pointer.x - window.innerWidth / 2, y: sampled.pointer.y - window.innerHeight / 2 };
+          }
+          cursor = { x: sampled.pointer.x - window.innerWidth / 2, y: sampled.pointer.y - window.innerHeight / 2 };
         }
         world.update(STEP, query.has('autoplay') ? botInput(world) : sampled);
         acc -= STEP;
       }
     }
+    // 창 효과를 끄면(또는 데스크톱이 아니면) 창형 객체를 게임 화면 안에 그린다
+    world.overlaysInCanvas = !desktop || !ui.getSettings().windowFx;
+    if (world.state === 'playing') windowFx.syncOverlays?.(world.overlaysInCanvas ? [] : world.overlays, cursor);
     renderer.render(world, dt);
   }
 }
@@ -217,7 +235,8 @@ applySettings(ui.getSettings());
 resize();
 if (query.has('autoplay')) {
   start(query.get('difficulty') ?? 'normal', {
-    stage: Number(query.get('stage') ?? 0), god: query.has('god'), seed: 12345
+    stage: Number(query.get('stage') ?? 0), god: query.has('god'), seed: 12345,
+    boss: query.has('boss') ? Number(query.get('boss')) : undefined
   });
   // 테스트용: 앞의 N초를 즉시 시뮬레이션해 보스 장면을 바로 확인
   for (let i = 0; i < Number(query.get('skip') ?? 0) / STEP && world.state === 'playing'; i++) {

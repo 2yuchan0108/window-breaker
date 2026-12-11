@@ -56,3 +56,6 @@ export function project(x, y, z, view) {
     s
   };
 }
+
+// 화면에 떠 있는 창형 객체(world.overlays)의 X 버튼 위치. x,y 는 게임 창 중심 기준 논리 px.
+export const closeButton = (o) => ({ x: o.x + o.w / 2 - 22, y: o.y - o.h / 2 + 18, r: 20 });
