@@ -126,7 +126,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     portals: [],  // 포탈 (콘텐츠가 관리)
     click: null,  // 이번 프레임의 클릭 위치 (게임 창 중심 기준)
     timeScale: 1,   // 전체 감속 (0.1~1)
-    bulletTime: 1,  // 적 탄만의 시간: 0 = 정지, 음수 = 되감기
+    bulletTime: 1,  // 적 탄만의 시간: 0 = 정지, 음수 = 되감기, 1 초과 = 배속
     split: null,    // 창 분할 {x, y, gap} (게임 창 중심 기준 화면 좌표, 선이 없는 축은 null)
     checkpoint: null, // 이어하기로 시작할 때의 중간 저장 (콘텐츠가 읽는다)
     splitWindow,
@@ -729,6 +729,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     const live = p.alive && world.state === 'playing';
     const grazeable = live && p.hitInvuln <= 0 && p.bombTime <= 0;
     const flow = world.bulletTime;
+    if (flow > 0) dt *= flow; // 1 보다 크면 탄만 배속
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
       if (b.dead) continue;

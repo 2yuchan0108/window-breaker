@@ -372,3 +372,11 @@ test('감속과 탄 정지/되감기', () => {
   run(world, 0.5, {});
   assert.ok(Math.abs(b.z - 1000) < 30, `되감기 ${b.z}`);
 });
+
+test('탄 배속', () => {
+  const { world } = setup();
+  const b = world.spawnBullet({ x: 0, y: 0, z: 1200, vz: -300 });
+  world.bulletTime = 2;
+  run(world, 1, {});
+  assert.ok(Math.abs(b.z - 600) < 25, `배속 ${b.z}`);
+});
