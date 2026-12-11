@@ -513,7 +513,7 @@ function flashLevel(e, t) {
 export function drawEnemy(ctx, e, view, player, t) {
   const z = e.z ?? 0;
   const p = project(e.x ?? 0, e.y ?? 0, z, view);
-  const R = Math.max(3, (e.r ?? 24) * p.s);
+  const R = Math.max(3, (e.r ?? 24) * p.s) * (e.isBoss ? 1.18 : 1); // 보스는 존재감 있게
   const age = e.age ?? t;
   const flash = flashLevel(e, t) * (e.isBoss ? 0.26 : 0.55);
   const P = palette(e.color ?? '#ff6a9a', flash);
@@ -525,7 +525,7 @@ export function drawEnemy(ctx, e, view, player, t) {
   look.x = dx * m;
   look.y = dy * m;
 
-  let alpha = 1 - clamp((z - 500) / VIEW.Z_FAR, 0, 0.4);
+  let alpha = e.isBoss ? 1 : 1 - clamp((z - 500) / VIEW.Z_FAR, 0, 0.4);
   if (age < 0.35) alpha *= age / 0.35;
   if (z < 0) alpha *= clamp(1 + z / 180, 0.15, 1);
 

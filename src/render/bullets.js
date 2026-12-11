@@ -13,13 +13,15 @@ export function drawBullet(ctx, b, view, base, t, w, h, slim) {
   const s = VIEW.FOCAL / (VIEW.FOCAL + Math.max(z, -VIEW.FOCAL * 0.75));
   const x = view.cx + (b.x - view.camX) * s;
   const y = view.cy + (b.y - view.camY) * s;
+  // 플레이어를 지나간 탄은 위험하지 않다: 커지면서 화면을 덮지 않게 빨리 지운다
+  if (z < -90) return;
   let r = (b.r || 10) * s;
   if (r < 2.6) r = 2.6;
   if (x < -r * 4 || x > w + r * 4 || y < -r * 4 || y > h + r * 4) return;
   const kind = b.kind || 'orb';
   const cell = bulletSprite(kind, b.color || '#ff4d8d', slim);
-  // 먼 탄은 살짝 어둡게, 플레이어를 지나간 탄은 옅게
-  let alpha = z > 0 ? 1 - clamp(z / VIEW.Z_FAR, 0, 1) * 0.45 : clamp(1 + z / 160, 0.12, 0.6);
+  // 먼 탄은 살짝 어둡게. z≈0 에 머무는 탄(|z|<20)은 또렷해야 한다.
+  let alpha = z > -20 ? 1 - clamp(z / VIEW.Z_FAR, 0, 1) * 0.45 : 0.4 * (1 + (z + 20) / 70);
   if (b.age < 0.18) alpha *= 0.35 + (b.age / 0.18) * 0.65;
   ctx.globalAlpha = alpha;
 

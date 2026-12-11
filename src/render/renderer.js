@@ -142,8 +142,8 @@ export function createRenderer(canvas) {
     drawDepth(world, BUCKETS - 1, depth.split + 1, t);
     playerView.drawLock(ctx, world, view);
     for (const h of hazards) if (!h.dead) drawHazardFire(ctx, h, view, t);
-    drawImpactMarkers(ctx, world, view, t);
     playerView.draw(ctx, world, view, t);
+    drawImpactMarkers(ctx, world, view, t); // 기체에 가려지지 않게 위에
     drawDepth(world, depth.split, 0, t);
     particles.draw(ctx, view);
     playerView.drawHitbox(ctx, world, view, t);
