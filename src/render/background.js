@@ -233,7 +233,15 @@ export function createBackground() {
       else if (i === VIRUS) virus.draw(ctx, view, w, h, scroll, time, alpha);
       else if (i === NETWORK) network.draw(ctx, view, w, h, scroll, time, alpha);
       else if (i === HARDWARE) pcb.draw(ctx, view, w, h, scroll, time, alpha);
-      else if (i === DATABASE) database.draw(ctx, view, w, h, scroll, time, alpha);
+      else if (i === DATABASE) {
+        database.draw(ctx, view, w, h, scroll, time, alpha);
+        // 몹·탄·표 라벨이 앞으로 나오도록 배경을 눌러 준다
+        ctx.save();
+        ctx.globalAlpha = 0.42 * alpha;
+        ctx.fillStyle = '#030718';
+        ctx.fillRect(-w, -h, w * 3, h * 3);
+        ctx.restore();
+      }
       else if (i === 0) drawBoxTunnel(ctx, view, HW, HH, true);
       else if (i === 1) { drawBoxTunnel(ctx, view, HW, HH, false); drawCanyon(ctx, view, HW, HH); }
       else drawCoreTunnel(ctx, view, Math.hypot(HW, HH) * 0.86);
