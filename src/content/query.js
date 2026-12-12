@@ -78,6 +78,10 @@ export function makeQuery(w, level) {
   return fallback;
 }
 
+// 조건 팝업은 게임 창 '바깥' 위쪽에 뜬다. 화면 위 여백이 좁으므로 게임 창을 내려 자리를 만든다.
+export const POPUP_H = 100;
+export const makeRoom = (w) => w.emit('window', { action: 'move', dx: 0, dy: 60, duration: 0.25 });
+
 // 쿼리 한 번. 남은 장판이 모두 사라진 뒤에 시작한다(그동안과 쿼리 중에는 다른 장판이 생기지 않는다).
 export function* queryRound(w, level) {
   w.queryPending = true;
@@ -91,9 +95,10 @@ export function* queryRound(w, level) {
   // 읽는 동안에는 탄막을 멈추고 화면의 탄도 치운다. 조건에만 집중할 수 있게.
   w.clearBullets();
   w.quiet = true;
-  // 조건 팝업 창. 게임 창 위쪽(보스 체력 바 자리)에 뜬다.
+  // 조건 팝업 창. 게임 창 바깥, 바로 위에 뜬다.
+  makeRoom(w);
   const popup = {
-    id: 'query', kind: 'query', x: 0, y: -(w.bounds.halfH + 36) + 156, w: 480, h: 120, t: 0,
+    id: 'query', kind: 'query', x: 0, y: -(w.bounds.halfH + 36) - POPUP_H / 2 - 2, w: 480, h: POPUP_H, t: 0,
     state: 'read', text: q.text, left: total, total
   };
   w.overlays.push(popup);

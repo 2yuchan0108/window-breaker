@@ -13,7 +13,7 @@ const OVERLAY_STATES = {
   video: ['play', 'buffering', 'rewind', 'adding'],
   query: ['read']
 };
-const OVERLAY_SIZE = { idiot: [220, 170], bomb: [200, 210], ransom: [320, 190], ad: [230, 150], video: [320, 220], query: [480, 120] };
+const OVERLAY_SIZE = { idiot: [220, 170], bomb: [200, 210], ransom: [320, 190], ad: [230, 150], video: [320, 220], query: [480, 100] };
 const TARGETS = ['virus', 'worm', 'trojan'];
 
 const num = (v, min, max, def) =>
