@@ -143,7 +143,7 @@ export const backup = createBoss({
     { name: '섹터 미러링 「MIRROR」', hint: '순서를 기억하라', hp: 480, time: 65, scripts: [backups(6), sectors, ...layers()] },
     {
       name: '전체 복원 「RESTORE」', hp: 520, time: 72,
-      scripts: [backups(5), (w) => queryLoop(w, 2, { delay: 7, every: 8 }), fullRestore, ...layers()]
+      scripts: [backups(5), (w) => queryLoop(w, 2, { delay: 7, every: 12 }), fullRestore, ...layers()]
     }
   ]
 });

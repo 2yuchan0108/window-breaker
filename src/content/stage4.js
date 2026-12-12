@@ -25,7 +25,7 @@ export const ZONES = {
   database: {
     title: '구역 4', label: '데이터베이스', music: 'database', color: '#c77dff', shot: '#e0b3ff',
     bosses: ['deadlock', 'backup', 'drop'], waves: DATABASE_WAVES, warning: '무결성 위반 감지',
-    fierce: 0.6
+    fierce: 0.5
   }
 };
 const OPEN_ZONES = Object.keys(ZONES);

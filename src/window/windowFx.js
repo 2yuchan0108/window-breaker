@@ -9,6 +9,11 @@ function snapshot(o) {
   const s = { id: String(o.id), kind: o.kind, x: Math.round(o.x), y: Math.round(o.y), w: o.w, h: o.h, state: o.state };
   if (o.kind === 'idiot') s.hitsLeft = o.hitsLeft;
   else if (o.kind === 'ad') s.variant = o.variant;
+  else if (o.kind === 'query') {
+    s.text = String(o.text);
+    s.left = Math.ceil((o.left ?? 0) * 10) / 10;
+    s.total = o.total ?? 0;
+  }
   else if (o.kind === 'video') {
     s.progress = Math.round((o.progress ?? 0) * 100) / 100;
     s.favorites = Array.isArray(o.favorites) ? o.favorites.slice(0, 6).map(String) : [];

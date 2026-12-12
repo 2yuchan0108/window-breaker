@@ -10,9 +10,10 @@ const OVERLAY_STATES = {
   bomb: ['warn', 'armed', 'charge'],
   ransom: ['locked', 'failed', 'paid'],
   ad: ['open'],
-  video: ['play', 'buffering', 'rewind', 'adding']
+  video: ['play', 'buffering', 'rewind', 'adding'],
+  query: ['read']
 };
-const OVERLAY_SIZE = { idiot: [220, 170], bomb: [200, 210], ransom: [320, 190], ad: [230, 150], video: [320, 220] };
+const OVERLAY_SIZE = { idiot: [220, 170], bomb: [200, 210], ransom: [320, 190], ad: [230, 150], video: [320, 220], query: [480, 120] };
 const TARGETS = ['virus', 'worm', 'trojan'];
 
 const num = (v, min, max, def) =>
@@ -47,6 +48,10 @@ function parseOverlay(o) {
     out.hitsLeft = Math.round(num(o.hitsLeft, 0, 9, 3));
   } else if (kind === 'ad') {
     out.variant = Math.round(num(o.variant, 0, 5, 0));
+  } else if (kind === 'query') {
+    out.text = text(o.text, 80);
+    out.left = num(o.left, 0, 99, 0);
+    out.total = num(o.total, 0, 99, 0);
   } else if (kind === 'video') {
     out.progress = num(o.progress, 0, 1, 0);
     out.favorites = (Array.isArray(o.favorites) ? o.favorites.slice(0, 6) : [])

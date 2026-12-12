@@ -7,7 +7,7 @@ export const QUERY_WARN = 0.3;   // 삭제 칸 예고. 길면 문장을 안 읽�
 const ACTIVE = 0.25;
 const NAMES = Object.keys(QUERY_COLORS);
 // 장판이 뜨기 전에 문장을 읽는 시간
-const readTime = (w, level) => (w.diff.density < 0.9 ? 3.6 : w.diff.density > 1.1 ? 2.5 : 3.0) + (level > 2 ? 0.5 : 0);
+const readTime = (w, level) => (w.diff.density < 0.9 ? 3.2 : w.diff.density > 1.1 ? 2.2 : 2.6) + (level > 2 ? 0.5 : 0);
 
 const matches = (cell, t) => {
   const hit = t.key === '색' ? cell.color === t.value : (t.key === '행' ? cell.row : cell.col) === t.value;
@@ -88,6 +88,19 @@ export function* queryRound(w, level) {
   const view = { text: q.text, left: total, total, cols: q.cols, rows: q.rows, cells: q.cells };
   w.query = view;
   w.queryPending = false;
+  // 읽는 동안에는 탄막을 멈추고 화면의 탄도 치운다. 조건에만 집중할 수 있게.
+  w.clearBullets();
+  w.quiet = true;
+  // 조건 팝업 창. 게임 창 위쪽(보스 체력 바 자리)에 뜬다.
+  const popup = {
+    id: 'query', kind: 'query', x: 0, y: -(w.bounds.halfH + 36) + 156, w: 480, h: 120, t: 0,
+    state: 'read', text: q.text, left: total, total
+  };
+  w.overlays.push(popup);
+  const finish = () => {
+    w.quiet = false;
+    w.overlays = w.overlays.filter((o) => o !== popup);
+  };
   w.emit('sfx', { name: 'query' });
   let t = 0;
   let warned = false;
@@ -95,7 +108,7 @@ export function* queryRound(w, level) {
   yield (dt) => {
     if (w.query !== view) return true; // 원복됐으면 끝
     t += dt;
-    view.left = Math.max(0, total - t);
+    view.left = popup.left = Math.max(0, total - t);
     if (!warned && t >= read) {
       warned = true;
       for (const c of q.deleted) {
@@ -106,9 +119,11 @@ export function* queryRound(w, level) {
       fired = true;
       w.emit('sfx', { name: 'delete' });
       w.emit('shake', { power: 8, duration: 0.25 });
+      finish(); // 삭제되는 순간부터 탄막이 다시 시작된다
     }
     return t >= total + ACTIVE;
   };
+  finish();
   if (w.query === view) w.query = null;
 }
 

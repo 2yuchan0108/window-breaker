@@ -13,6 +13,8 @@ export function restoreEffects(w) {
   if (w.player) w.player.confused = 0;
   w.query = null;
   w.queryPending = false;
+  w.quiet = false;
+  if (w.overlays?.some((o) => o.kind === 'query')) w.overlays = w.overlays.filter((o) => o.kind !== 'query');
   w.erased = [];
   w.hudHidden = null;
 }
