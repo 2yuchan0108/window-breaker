@@ -114,14 +114,15 @@ const nullobj = {
 // ── SQL 인젝션: 주사기를 날린다. 맞으면 좌우 조작이 반대. 주사기는 쏘아 떨어뜨릴 수 있다. ──
 export const CONFUSE_TIME = 3;
 const SYRINGE_T = 1.9;
-const COMMIT_Z = 220; // 여기부터는 직선
+const COMMIT_Z = 90;  // 여기부터 직선. 코앞까지 따라오므로 쏘거나 대시해야 피한다
 
 function* injectorFire(e, w) {
   yield 0.8;
   for (;;) {
     // 쿼리를 읽는 동안에는 찌르지 않는다
     while (w.query || w.queryPending) yield 0.25;
-    w.spawnEnemy('syringe', { x: e.x, y: e.y, z: e.z });
+    // 몸통을 겨눈 탄에 바로 맞아 사라지지 않게 양옆으로 벌려서 던진다
+    for (const side of [-1, 1]) w.spawnEnemy('syringe', { x: e.x + side * 170, y: e.y - 40, z: e.z });
     w.emit('sfx', { name: 'inject' });
     yield 1.0;
     aimed(w, e, { n: amount(w, 3), spacing: 90, T: 2.1, color: '#7bed9f', r: 11 });
@@ -130,7 +131,7 @@ function* injectorFire(e, w) {
 }
 
 const injector = {
-  hp: 26, r: 40, score: 450, sprite: 'injector', color: '#7bed9f',
+  hp: 36, r: 40, score: 450, sprite: 'injector', color: '#7bed9f',
   dropTable: ['score', 'power'],
   init: (e, w, o) => setup(e, w, o, { hz: 640, stay: 12 }),
   update(e, dt, w) {
@@ -139,7 +140,7 @@ const injector = {
 };
 
 const syringe = {
-  hp: 3, r: 28, score: 100, sprite: 'syringe', color: '#7bed9f',
+  hp: 14, r: 28, score: 100, sprite: 'syringe', color: '#7bed9f',
   dropTable: [],
   init(e, w) {
     e.contactDamage = 0;
@@ -160,7 +161,7 @@ const syringe = {
     if (e.z <= 0 && !d.passed) {
       d.passed = true;
       const dodged = p.invuln > 0 || p.dashTime > 0 || p.bombTime > 0 || w.query;
-      if (!dodged && Math.hypot(e.x - p.x, e.y - p.y) < 40) {
+      if (!dodged && Math.hypot(e.x - p.x, e.y - p.y) < 55) {
         p.confused = CONFUSE_TIME;
         e.dead = true;
         w.emit('sfx', { name: 'inject' });

@@ -56,7 +56,8 @@ function mockWorld(difficulty, { dps = 40, small = false } = {}) {
       for (const k of keys[h.shape] ?? ['x', 'y', 'r']) {
         assert.ok(Number.isFinite(h[k]), `hazard ${k}`);
       }
-      assert.ok(h.warn >= 0.8, `hazard warn too short: ${h.warn}`);
+      // 쿼리의 삭제 칸(rect)은 문장을 읽는 시간이 예고다 (읽는 시간은 쿼리 공정성 테스트가 지킨다)
+      assert.ok(h.shape === 'rect' || h.warn >= 0.8, `hazard warn too short: ${h.warn}`);
       w.hazards.push(h);
       return h;
     },
@@ -1656,7 +1657,7 @@ test('SQL 인젝션: 주사기에 맞으면 3초간 좌우 반전, 쏘면 떨어
   assert.equal(w.player.confused, 0);
   until(w, () => syringe(), () => ({}), 10);
   const s = syringe();
-  w.damageEnemy(s, 5);
+  w.damageEnemy(s, 20);
   assert.ok(s.dead);
 });
 

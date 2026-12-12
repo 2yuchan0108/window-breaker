@@ -3,11 +3,11 @@
 // 표는 렌더러가 cells 로 그리고, 삭제될 칸은 읽을 시간이 지난 뒤에야 rect 장판으로 예고한다.
 
 export const QUERY_COLORS = { 빨강: '#ff5d73', 파랑: '#4ea8ff', 노랑: '#ffd84d' };
-export const QUERY_WARN = 0.9;   // 삭제 칸 예고
+export const QUERY_WARN = 0.3;   // 삭제 칸 예고. 길면 문장을 안 읽고 빨간 칸만 피하면 되므로 아주 짧게
 const ACTIVE = 0.25;
 const NAMES = Object.keys(QUERY_COLORS);
 // 장판이 뜨기 전에 문장을 읽는 시간
-const readTime = (w, level) => (w.diff.density < 0.9 ? 2.8 : w.diff.density > 1.1 ? 2.0 : 2.3) + (level > 2 ? 0.4 : 0);
+const readTime = (w, level) => (w.diff.density < 0.9 ? 3.6 : w.diff.density > 1.1 ? 2.5 : 3.0) + (level > 2 ? 0.5 : 0);
 
 const matches = (cell, t) => {
   const hit = t.key === '색' ? cell.color === t.value : (t.key === '행' ? cell.row : cell.col) === t.value;

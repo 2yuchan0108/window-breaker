@@ -347,6 +347,5 @@ export const DATABASE_WAVES = [
     yield* wave(w, [['injector', 0, -0.5], dupes(0.1, -0.6), ['shield', 0, -0.1], ['turret', 0.65, -0.35]], 11);
     yield* wave(w, [['injector', -0.6, -0.4], ['injector', 0.6, -0.4, {}, 1], ['nullobj', 0, 0.35], ['index', 0, -0.2],
       ...row('charger', 3, 0.6, 0.7, { wait: 1.6 })], 12);
-    yield* wave(w, [dupes(-0.4), ['turret', 0, -0.2], ['sniper', -0.8, -0.6]], 10);
   }
 ];

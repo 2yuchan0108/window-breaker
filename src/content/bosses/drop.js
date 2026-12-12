@@ -135,6 +135,7 @@ const base = createBoss({
   color: COLOR,
   r: 105,
   score: 80000,
+  minPhase: 34, // 마지막 보스: 다른 보스보다 오래 버틴다
   phases: [
     {
       name: '권한 탈취 「DROP TABLE hud」', hint: '지워진 것은 때리면 돌아온다', hp: 540, time: 62,
