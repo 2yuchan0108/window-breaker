@@ -133,6 +133,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     wind: null,     // {x, y} 플레이어를 미는 바람 (단위/초)
     tilt: 0,        // 화면 기울기(라디안) — 그리기와 조작 변환용
     darkness: 0,    // 0~1, 커서 주변만 보이는 어둠
+    quiet: false,   // true 인 동안 새 적 탄이 생기지 않는다 (조건을 읽는 시간)
     query: null,    // 화면에 띄울 쿼리 {text, left(남은 초)}
     erased: [],     // 지워진 화면 영역 [{x,y,w,h}] (게임 창 중심 기준 좌상단 좌표)
     hudHidden: null, // 지워진 HUD {vitals, reticle, score, power}
@@ -244,6 +245,10 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
       ...o,
       age: 0, grazed: false, dead: false
     };
+    if (world.quiet) {
+      b.dead = true;
+      return b;
+    }
     b.prevZ = b.z;
     // 상한을 넘으면 목록에 넣지 않고 죽은 객체를 돌려준다.
     if (world.bullets.length >= TUNE.maxBullets) b.dead = true;

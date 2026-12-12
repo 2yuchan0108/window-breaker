@@ -366,7 +366,7 @@ test('스테이지 4: 터미널 → 포탈 → 네 구역 → 복귀 → clear',
   assert.equal(w.state, 'clear');
   assert.deepEqual(zones, ['terminal', 'virus', 'terminal', 'network', 'terminal', 'database', 'terminal', 'hardware', 'terminal']);
   assert.deepEqual([...bosses], [...ZONE_BOSSES, ...NET_BOSSES, ...DB_BOSSES, ...HW_BOSSES]);
-  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'ransom', 'video']);
+  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'query', 'ransom', 'video']);
   assert.equal(sawPortals, 4);
   assert.ok(sawCleared, '완료 표시');
   assert.equal(w.overlays.length, 0);
@@ -822,7 +822,7 @@ test('네트워크 먼저: 포탈로 들어가 네 구역을 모두 깨야 승�
   assert.equal(w.state, 'clear');
   assert.deepEqual(zones, ['terminal', 'network', 'terminal', 'virus', 'terminal', 'database', 'terminal', 'hardware', 'terminal']);
   assert.deepEqual(bosses, [...NET_BOSSES, ...ZONE_BOSSES, ...DB_BOSSES, ...HW_BOSSES]);
-  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'ransom', 'video']);
+  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'query', 'ransom', 'video']);
   assert.ok(slowed, '웜 감속');
   calm(w);
   assert.equal(w.overlays.length, 0);

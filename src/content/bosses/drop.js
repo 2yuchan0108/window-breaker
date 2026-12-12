@@ -145,7 +145,7 @@ const base = createBoss({
       name: '연쇄 삭제 「CASCADE」', hint: '문장을 읽어라', hp: 580, time: 65,
       scripts: [
         dropper(['window', 'window', 'power', 'window', 'vitals'], { every: 4.5 }),
-        (w) => queryLoop(w, 3, { delay: 4, every: 7 }), rows, cascade, ...layers()
+        (w) => queryLoop(w, 3, { delay: 4, every: 11 }), rows, cascade, ...layers()
       ],
       enter: begin
     },
@@ -153,7 +153,7 @@ const base = createBoss({
       name: '최후 「DROP DATABASE」', hint: '창이 다 지워지기 전에 끝내라', hp: 620, time: 75,
       scripts: [
         dropper(['window', 'window', 'score', 'window', 'power', 'window', 'vitals', 'window', 'reticle'], { delay: 2, every: 3.5 }),
-        (w) => queryLoop(w, 3, { delay: 9, every: 9 }), purge, truncate, ...layers()
+        (w) => queryLoop(w, 3, { delay: 9, every: 13 }), purge, truncate, ...layers()
       ],
       enter: begin
     }

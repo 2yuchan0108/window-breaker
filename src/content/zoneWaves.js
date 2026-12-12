@@ -300,7 +300,7 @@ export const DATABASE_WAVES = [
     yield* wave(w, [['turret', 0, -0.35], dupes(0.2, -0.6)], 10);
 
     yield* theme(w, '쿼리 입문', '문장을 읽고 안전한 칸으로');
-    yield* queries(w, 3, 1);
+    yield* queries(w, 2, 1);
     supply(w, 'life', 'power');
 
     yield* theme(w, 'NULL 참조', '조준을 대면 드러난다');
@@ -308,7 +308,7 @@ export const DATABASE_WAVES = [
     yield* gates(w, 3, '#c77dff');
     yield* wave(w, [dupes(-0.4), dupes(0.35, -0.65, 1), ['nullobj', 0, -0.1]], 11);
     yield* wave(w, [['splitter', 0, -0.2], dupes(0.3), ['charger', 0, 0.5, { wait: 1.5 }]], 11);
-    yield* queriesWith(w, [['drone', -0.6, -0.5], ['drone', 0.6, -0.5]], 2, 1);
+    yield* queriesWith(w, [['drone', -0.6, -0.5], ['drone', 0.6, -0.5]], 1, 1);
   },
   // 백업 서버 전: 색인 → 인젝션 → 조건 쿼리
   function* (w) {
@@ -322,7 +322,7 @@ export const DATABASE_WAVES = [
     yield* tunnelRings(w, 4, '#c77dff');
 
     yield* theme(w, '조건 검색', 'AND 와 NOT 을 읽어라');
-    yield* queries(w, 3, 2);
+    yield* queries(w, 2, 2);
     yield* wave(w, [['injector', 0, -0.5], ['nullobj', -0.55, 0.2], ['nullobj', 0.55, 0.2], ['shield', 0, 0]], 11);
     yield* wave(w, [dupes(-0.35), ['index', 0, -0.1, {}, 1], ['sniper', 0.8, -0.6], ...row('charger', 2, 0.5, 0.8, { wait: 1.4 })], 11);
     yield* gates(w, 3, '#c77dff');
@@ -337,7 +337,7 @@ export const DATABASE_WAVES = [
     supply(w, 'life', 'power');
 
     yield* theme(w, '트랜잭션', '몹 사이에서도 문장을 읽어라');
-    yield* queriesWith(w, [['nullobj', -0.7, -0.4], ['nullobj', 0.7, -0.4]], 2, 2);
+    yield* queriesWith(w, [['nullobj', -0.7, -0.4], ['nullobj', 0.7, -0.4]], 1, 2);
     yield* queries(w, 2, 3);
     yield* tunnelRings(w, 4, '#c77dff');
     yield* wave(w, [['index', -0.55, -0.35], ['index', 0.55, -0.35, {}, 1.2], ['splitter', 0, 0.2]], 11);

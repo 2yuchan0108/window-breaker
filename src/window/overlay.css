@@ -149,3 +149,9 @@ svg { display: block; margin: 0 auto; }
 @keyframes sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) translateY(2px); } }
 @keyframes shiver { 25% { transform: translateX(-3px) rotate(-4deg); } 75% { transform: translateX(3px) rotate(4deg); } }
 @keyframes blast { from { opacity: 1; transform: scale(.2); } to { opacity: 0; transform: scale(1.15); } }
+
+/* 쿼리 조건 팝업 */
+#panel.query { --accent: #5b9dff; }
+.sentence { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; padding: 6px 10px; font-size: 32px; font-weight: 900; color: #ffffff; line-height: 40px; }
+.countdown { width: calc(100% - 24px); height: 6px; margin: 4px auto 0; background: #1b2650; }
+.countdown span { display: block; height: 100%; background: #4ea8ff; transform-origin: left; }

@@ -67,7 +67,7 @@
     <g fill="none" stroke="#7df9ff" stroke-width="2"><circle r="11"/><path d="M-17 0H-7M7 0H17M0 -17V-7M0 7V17"/></g>
     <circle r="2" fill="#fff"/>`;
 
-  const TITLES = { idiot: 'IDIOT', bomb: '논리 폭탄', ransom: 'RANSOMWARE', ad: 'SPAM 광고', video: 'Youtube' };
+  const TITLES = { idiot: 'IDIOT', bomb: '논리 폭탄', ransom: 'RANSOMWARE', ad: 'SPAM 광고', video: 'Youtube', query: 'QUERY · 조건에 맞는 칸이 삭제된다' };
 
   // 게임 속 농담 광고. 실제 상표·링크·결제 문구는 쓰지 않는다. [큰 글, 작은 글, 가짜 버튼, 색, 그림]
   const ADS = [
@@ -172,6 +172,20 @@
     body.append(screen, seek, parts.status, parts.list);
   }
 
+  // 조건 문장: 색 이름과 연산어를 색으로 구분해 한눈에 읽히게
+  const WORD_COLORS = { 빨강: '#ff5d73', 파랑: '#4ea8ff', 노랑: '#ffd84d', AND: '#7dffb0', OR: '#7dffb0', NOT: '#ff5d73' };
+  function buildQuery(msg, body) {
+    const line = el('div', 'sentence');
+    for (const word of String(msg.text).replace('DELETE WHERE ', '').split(' ')) {
+      const span = el('span', '', word);
+      if (WORD_COLORS[word]) span.style.color = WORD_COLORS[word];
+      line.append(span);
+    }
+    const bar = el('div', 'countdown');
+    bar.append((parts.bar = el('span')));
+    body.append(line, bar);
+  }
+
   function build(msg) {
     parts = {};
     panel.className = `${msg.kind} ${msg.state}`;
@@ -184,6 +198,7 @@
     else if (msg.kind === 'bomb') buildBomb(msg, body);
     else if (msg.kind === 'ad') buildAd(msg, body);
     else if (msg.kind === 'video') buildVideo(msg, body);
+    else if (msg.kind === 'query') buildQuery(msg, body);
     else buildRansom(body);
   }
 
@@ -201,6 +216,10 @@
 
   function update(msg) {
     if (msg.kind === 'ad') return;
+    if (msg.kind === 'query') {
+      parts.bar.style.transform = `scaleX(${ratio(msg.left, msg.total)})`;
+      return;
+    }
     if (msg.kind === 'video') {
       parts.seek.style.transform = `scaleX(${msg.progress})`;
       parts.status.textContent = VIDEO_STATUS[msg.state] ?? '';
@@ -274,7 +293,7 @@
     if (msg.type === 'boom') return boom();
     if (msg.type !== 'state' || exploded || !TITLES[msg.kind]) return;
     // 모양이 달라지는 값이 바뀔 때만 다시 만든다
-    const variety = { bomb: `${msg.state}:${msg.targetType}`, ad: msg.variant, video: msg.state }[msg.kind] ?? '';
+    const variety = { bomb: `${msg.state}:${msg.targetType}`, ad: msg.variant, video: msg.state, query: msg.text }[msg.kind] ?? '';
     const look = `${msg.kind}:${msg.w}x${msg.h}:${variety}`;
     if (look !== built) {
       built = look;

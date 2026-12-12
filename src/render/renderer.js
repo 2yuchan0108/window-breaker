@@ -328,7 +328,8 @@ export function createRenderer(canvas) {
     hwFx.drawHeat(ctx, world, aimAt, W);
     dbFx.drawConfused(ctx, world, view, W, H);
     dbFx.drawErased(ctx, world, W, H, t, !!world.overlaysInCanvas);
-    dbFx.drawQuery(ctx, world, area, !!world.boss);
+    // 창 효과가 켜져 있으면 조건은 팝업 창으로 뜬다. 꺼져 있을 때만 화면 안에 그린다.
+    if (world.overlaysInCanvas) dbFx.drawQuery(ctx, world, area, !!world.boss);
     if (noReticle) dbFx.drawCursorDot(ctx, aimAt.x, aimAt.y);
     ctx.save();
     ctx.translate(area.x, area.y);
