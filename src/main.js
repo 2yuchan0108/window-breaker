@@ -20,6 +20,8 @@ const renderer = createRenderer(canvas);
 const input = createInput(window);
 const audio = createAudio();
 const windowFx = createWindowFx(desktop);
+let popupText = null; // 창 프로세스가 '떠 있다'고 알려 준 조건 팝업의 문장
+desktop?.onPopup?.((text) => { popupText = text; });
 
 let world = null;
 let paused = false;
@@ -355,6 +357,7 @@ function frame(now) {
     world.overlaysInCanvas = !desktop || !ui.getSettings().windowFx;
     if (world.state === 'playing') windowFx.syncOverlays?.(world.overlaysInCanvas ? [] : world.overlays, cursor);
     if (world.state === 'playing') updateSplit(dt);
+    world.popupText = popupText;
     world.cursor = cursor; // 캔버스에 그린 창 위에도 조준점을 보여 주기 위해
     renderer.render(world, dt);
   }
