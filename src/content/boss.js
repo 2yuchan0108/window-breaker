@@ -41,7 +41,8 @@ function startPhase(e, w, spec, index) {
   e.timeLeft = phase.time;
   e.invulnerable = false;
   d.lastHp = hp;
-  d.budget = (hp / PHASE_MIN) * BURST;
+  d.minPhase = spec.minPhase ?? PHASE_MIN;
+  d.budget = (hp / d.minPhase) * BURST;
   w.emit('banner', { title: phase.name, subtitle: phase.hint ?? '', duration: 2.2, style: 'spell' });
   w.emit('sfx', { name: 'bossPhase' });
   phase.enter?.(w, e);
@@ -134,7 +135,7 @@ export function createBoss(spec) {
       } else if (d.state === 'fight') {
         drift(e, dt, w);
         e.timeLeft = Math.max(0, e.timeLeft - dt);
-        const rate = e.phaseMaxHp / PHASE_MIN;
+        const rate = e.phaseMaxHp / d.minPhase;
         d.budget = Math.min(rate * BURST, d.budget + rate * dt);
         e.phaseHp = Math.max(0, e.hp);
         if (e.hp <= 0) endPhase(e, w, spec, true);

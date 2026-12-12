@@ -132,9 +132,48 @@ export function createDbFx() {
     ctx.restore();
   }
 
+  const NAMES = { dupe: '중복', index: '인덱스', nullobj: 'NULL', injector: '인젝션' };
+
+  // 중복 데이터의 짝(함께 없애야 한다)과 몹 이름표
+  function drawTags(ctx, world, view) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 12px ${FONT_UI}`;
+    const text = (label, x, y, color) => {
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText(label, x, y);
+      ctx.fillStyle = color;
+      ctx.fillText(label, x, y);
+    };
+    for (const e of world.enemies ?? []) {
+      const name = NAMES[e.sprite];
+      if (e.dead || !name || (e.sprite === 'nullobj' && !(e.data?.reveal > 0.5))) continue;
+      const q = project(e.x, e.y, e.z, view);
+      const below = q.y + (e.r ?? 30) * q.s + 12;
+      if (e.sprite !== 'dupe') {
+        text(name, q.x, below, '#dbe7ff');
+        continue;
+      }
+      const other = e.data?.pair;
+      const together = other && !other.dead;
+      if (together && !e.data.second) {
+        const o = project(other.x, other.y, other.z, view);
+        ctx.strokeStyle = rgba('#e0b3ff', 0.75);
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 7]);
+        ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(o.x, o.y); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      const left = e.data?.revive ?? 0;
+      text(together ? '중복 ×2' : left > 0 ? `복원까지 ${left.toFixed(1)}초` : '중복', q.x, below, left > 0 ? '#ffd84d' : '#e0b3ff');
+    }
+  }
+
   // 인덱스가 색인해 둔 자리
   function drawMarks(ctx, world, view) {
     ctx.save();
+    drawTags(ctx, world, view);
     ctx.lineWidth = 2;
     for (const e of world.enemies ?? []) {
       if (e.dead || e.sprite !== 'index') continue;
