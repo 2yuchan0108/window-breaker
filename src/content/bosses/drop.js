@@ -3,7 +3,7 @@
 import { VIEW, TAU } from '../../core/shared.js';
 import { createBoss } from '../boss.js';
 import { amount, pace, aimed, ring, spokes, vBeam, hBeam, zone, predict, pressure, fierce, huntClear } from '../patterns.js';
-import { queryLoop } from '../query.js';
+import { queryLoop, makeRoom } from '../query.js';
 
 const COLOR = '#ff4757';
 export const DROP_RESTORE = 0.09;  // 되돌리는 데 필요한 피해(최대 체력 비율)
@@ -125,6 +125,7 @@ const layers = () => [
 
 function begin(w, e) {
   Object.assign(e.data, { drops: [], notches: 0 });
+  makeRoom(w); // 창을 도려낸 뒤에는 움직이지 않으므로 페이즈 시작에 미리 내려 둔다
   apply(w, e);
 }
 

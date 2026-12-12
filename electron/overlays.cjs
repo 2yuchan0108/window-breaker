@@ -17,6 +17,7 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
   const live = new Map(); // id -> entry
   const dying = new Set();
   let cursor = null; // 게임 창 중심 기준 논리 px
+  let parked = null; // 숨겨 둔 쿼리 팝업. 매번 새로 만들면 늦게 뜨거나 빠질 수 있어 재사용한다
 
   const usable = (e) => e.shown && !e.win.isDestroyed();
 
@@ -107,6 +108,8 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
     const key = JSON.stringify(view);
     if (key === e.sent) return;
     e.sent = key;
+    // 조건 팝업은 다른 보조 창에 덮이면 안 된다
+    if (e.data.kind === 'query' && e.shown) e.win.moveTop();
     e.win.webContents.send('wb:sat', { type: 'state', ...view });
   }
 
@@ -118,6 +121,13 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
   }
 
   function remove(e, instant) {
+    if (e.data.kind === 'query' && e.ready && !e.win.isDestroyed()) {
+      e.win.hide();
+      e.shown = false;
+      live.delete(e.data.id);
+      parked = e;
+      return;
+    }
     const linger = LINGER_MS[e.data.state];
     if (instant || !linger || !usable(e)) return destroy(e);
     live.delete(e.data.id);
@@ -130,6 +140,17 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
 
   function create(data) {
     const main = getMain();
+    if (data.kind === 'query' && parked && !parked.win.isDestroyed()) {
+      const e = parked;
+      parked = null;
+      Object.assign(e, { data, sent: '', applied: '', shown: true });
+      live.set(data.id, e);
+      place(e, 0);
+      push(e);
+      e.win.showInactive();
+      e.win.moveTop();
+      return e;
+    }
     const e = { data, ready: false, shown: false, pos: null, applied: '', sent: '', side: null, explodedAt: 0 };
     const [tx, ty] = targetOf(e);
     const z = getZoom();
@@ -172,6 +193,7 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
       push(e);
       e.shown = true;
       e.win.showInactive();
+      if (e.data.kind === 'query') e.win.moveTop();
       // 광고창이 눌러야 하는 창(idiot)이나 중요한 창을 덮지 않게 한다
       if (e.data.kind === 'ad') {
         for (const other of live.values()) if (other.data.kind !== 'ad' && usable(other)) other.win.moveTop();
@@ -221,6 +243,8 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
     },
     destroyAll() {
       for (const e of [...live.values(), ...dying]) destroy(e);
+      if (parked) destroy(parked);
+      parked = null;
       cursor = null;
     },
     entries: () => [...live.values()].filter(usable),

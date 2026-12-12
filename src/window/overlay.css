@@ -155,3 +155,7 @@ svg { display: block; margin: 0 auto; }
 .sentence { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; padding: 6px 10px; font-size: 32px; font-weight: 900; color: #ffffff; line-height: 40px; }
 .countdown { width: calc(100% - 24px); height: 6px; margin: 4px auto 0; background: #1b2650; }
 .countdown span { display: block; height: 100%; background: #4ea8ff; transform-origin: left; }
+/* 게임 창 밖의 좁은 자리에 들어가도록 낮게 */
+#panel.query header { height: 30px; min-height: 0; }
+#panel.query .sentence { font-size: 28px; line-height: 32px; padding: 4px 10px 2px; }
+#panel.query .countdown { margin: 2px auto 0; }
