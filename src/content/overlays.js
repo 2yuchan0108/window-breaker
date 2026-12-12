@@ -198,8 +198,9 @@ export function updateOverlays(w, dt) {
   for (const o of list) if (o.kind === 'idiot') clampIdiot(w, o); // 창이 줄었으면 즉시 안으로
   handleClick(w);
   for (const o of [...list]) {
-    // ransom 과 video 는 보스가 직접 갱신한다. 게임 종료로 목록이 비워졌으면 건너뛴다.
-    if (o.kind === 'ransom' || o.kind === 'video' || !list.includes(o)) continue;
+    // 여기서 관리하는 것은 idiot / bomb / ad 뿐이다. 나머지(ransom, video, query 등)는 만든 쪽이 갱신하고 닫는다.
+    // 게임 종료로 목록이 비워졌으면 건너뛴다.
+    if (!['idiot', 'bomb', 'ad'].includes(o.kind) || !list.includes(o)) continue;
     o.t += dt;
     // 광고창은 뿌린 스팸이 사라지면(처치든 정리든) 함께 닫힌다
     const alive = o.kind === 'bomb' ? updateBomb(w, o, dt)

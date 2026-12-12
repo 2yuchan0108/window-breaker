@@ -1858,3 +1858,27 @@ test('파워 3 으로도 데이터베이스 보스는 제한시간 안에 깨진
     assert.deepEqual(zoneRun('database', seed, { power: 3 }).timeouts, [], `seed ${seed}`);
   }
 });
+
+test('쿼리 팝업: 몹이 없는 일반 구간에서도 쿼리 시간 내내 유지된다', () => {
+  for (const bossIndex of [0, 1, 2]) {
+    const w = stage4World();
+    w.god = true;
+    w.checkpoint = { stage: 3, zone: 'database', bossIndex, zonesCleared: ['virus', 'network', 'hardware'] };
+    let frames = 0;
+    let missing = 0;
+    let rounds = 0;
+    let last = null;
+    while (w.state === 'playing' && !w.boss && w.t < 400) {
+      w.update(DT, { ...steer(w, w.enemies.find((e) => !e.dead) ?? { x: 0, y: 80 }), fire: true });
+      if (!w.query) continue;
+      if (w.query !== last) { last = w.query; rounds++; }
+      // 삭제되는 순간(left 0)에는 팝업이 닫히는 것이 맞다
+      if (w.query.left > 0.05) {
+        frames++;
+        if (!w.overlays.some((o) => o.kind === 'query')) missing++;
+      }
+    }
+    assert.ok(rounds > 0, `구간 ${bossIndex + 1}: 쿼리가 있어야 한다`);
+    assert.equal(missing, 0, `구간 ${bossIndex + 1}: 팝업이 빠진 프레임 ${missing}/${frames}`);
+  }
+});
