@@ -13,7 +13,7 @@ const CHARGE_FOLLOW = 18; // 돌진 위치를 부드럽게 따라가는 속도
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? Math.max(a, b) : v);
 
-function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
+function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake, onQueryShown = () => {}, log = () => {} }) {
   const live = new Map(); // id -> entry
   const dying = new Set();
   let cursor = null; // 게임 창 중심 기준 논리 px
@@ -114,6 +114,10 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
   }
 
   function destroy(e) {
+    if (e.data.kind === 'query') {
+      onQueryShown(null);
+      log(`query 창 닫음 ready=${e.ready}`);
+    }
     clearTimeout(e.timer);
     dying.delete(e);
     if (live.get(e.data.id) === e) live.delete(e.data.id);
@@ -124,6 +128,8 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
     if (e.data.kind === 'query' && e.ready && !e.win.isDestroyed()) {
       e.win.hide();
       e.shown = false;
+      onQueryShown(null);
+      log('query 숨김');
       live.delete(e.data.id);
       parked = e;
       return;
@@ -149,6 +155,8 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
       push(e);
       e.win.showInactive();
       e.win.moveTop();
+      onQueryShown(data.text);
+      log(`query 재사용 표시 visible=${e.win.isVisible()} ${JSON.stringify(e.win.getBounds())}`);
       return e;
     }
     const e = { data, ready: false, shown: false, pos: null, applied: '', sent: '', side: null, explodedAt: 0 };
@@ -183,6 +191,7 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
       }
     });
     e.win.setIgnoreMouseEvents(true);
+    if (data.kind === 'query') log('query 창 생성');
     live.set(data.id, e);
     onWindow?.(e.win, data.id);
     e.win.webContents.once('did-finish-load', () => {
@@ -193,7 +202,11 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
       push(e);
       e.shown = true;
       e.win.showInactive();
-      if (e.data.kind === 'query') e.win.moveTop();
+      if (e.data.kind === 'query') {
+        e.win.moveTop();
+        onQueryShown(e.data.text);
+        log(`query 표시 visible=${e.win.isVisible()} ${JSON.stringify(e.win.getBounds())}`);
+      }
       // 광고창이 눌러야 하는 창(idiot)이나 중요한 창을 덮지 않게 한다
       if (e.data.kind === 'ad') {
         for (const other of live.values()) if (other.data.kind !== 'ad' && usable(other)) other.win.moveTop();
@@ -204,7 +217,7 @@ function createOverlays({ getMain, getMainBounds, getZoom, onWindow, wake }) {
       if (live.get(e.data.id) === e) live.delete(e.data.id);
       dying.delete(e);
     });
-    e.win.loadFile(path.join(__dirname, '..', 'overlay.html')).catch(() => {});
+    e.win.loadFile(path.join(__dirname, '..', 'overlay.html')).catch((error) => log(`${data.kind} 로드 실패 ${error.message}`));
     return e;
   }
 

@@ -77,7 +77,21 @@ const satellites = createSatellites({
   wake
 });
 
+// 조건 팝업 문제 추적용 기록 (사용자 데이터 폴더의 popup.log, 1MB 를 넘으면 새로 시작)
+function popupLog(message) {
+  try {
+    const file = path.join(app.getPath('userData'), 'popup.log');
+    if (fs.existsSync(file) && fs.statSync(file).size > 1e6) fs.unlinkSync(file);
+    fs.appendFileSync(file, `${new Date().toISOString()} ${message}\n`);
+  } catch {
+    // 기록 실패는 게임에 영향이 없어야 한다
+  }
+}
+let queryAsked = null;
+
 const overlays = createOverlays({
+  log: popupLog,
+  onQueryShown: (text) => { if (alive()) win.webContents.send('wb:popup', text); },
   getMain: () => win,
   getMainBounds: gameBounds,
   getZoom: () => zoom,
@@ -208,7 +222,12 @@ function handleCommand(raw) {
     case 'closeSatellite': satellites.close(cmd.id, cmd.shatter); return;
     case 'closeAllSatellites': satellites.closeAll(); return;
     // 일시정지 중의 빈 목록은 연출 없이 바로 닫는다
-    case 'overlays': overlays.sync(cmd.list, cmd.cursor, pausedAt !== null); return;
+    case 'overlays': {
+      const asked = cmd.list.find((o) => o.kind === 'query')?.text ?? null;
+      if (asked !== queryAsked) popupLog(asked ? `query 요청 ${asked}` : 'query 요청 없음');
+      queryAsked = asked;
+    }
+    overlays.sync(cmd.list, cmd.cursor, pausedAt !== null); return;
     case 'closeAllOverlays': overlays.destroyAll(); return;
     case 'split': setSplit(cmd.layout); return;
     default:
