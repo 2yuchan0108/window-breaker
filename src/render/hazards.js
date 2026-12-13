@@ -24,8 +24,57 @@ function rectAsLine(ctx, h, view) {
   return { len: hh, width: w };
 }
 
+// 움직이는 장판: 어디로 지나갈지 예고 때 보여 준다 (도착 위치 윤곽 + 진행 화살표)
+function drawSweepPath(ctx, h, view, t) {
+  if (!h.path?.length) return;
+  const mid = (s) => (s.x1 === undefined ? project(s.x, s.y, 0, view)
+    : project((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2, 0, view));
+  const points = [mid(h), ...h.path.map(mid)];
+  const moved = points.some((p) => Math.hypot(p.x - points[0].x, p.y - points[0].y) > 30);
+  const end = h.path[h.path.length - 1];
+  const color = h.color ?? '#ff3b5c';
+  ctx.save();
+  ctx.setLineDash([6, 8]);
+  ctx.lineDashOffset = -t * 30;
+  ctx.strokeStyle = rgba(color, 0.55);
+  ctx.lineWidth = 2;
+  // 도착 위치
+  ctx.beginPath();
+  if (end.x1 !== undefined) {
+    const a = project(end.x1, end.y1, 0, view);
+    const b = project(end.x2, end.y2, 0, view);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+  } else {
+    const c = project(end.x, end.y, 0, view);
+    ctx.arc(c.x, c.y, end.r, 0, Math.PI * 2);
+  }
+  ctx.stroke();
+  // 진행 방향 화살표 (중심이 거의 안 움직이는 회전은 끝점이 도착 위치로 대신한다)
+  if (moved) {
+    ctx.setLineDash([]);
+    ctx.strokeStyle = rgba('#ffffff', 0.8);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (const p of points.slice(1)) ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    const to = points[points.length - 1];
+    const from = points[points.length - 2];
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(to.x + Math.cos(angle) * 14, to.y + Math.sin(angle) * 14);
+    ctx.lineTo(to.x + Math.cos(angle + 2.5) * 13, to.y + Math.sin(angle + 2.5) * 13);
+    ctx.lineTo(to.x + Math.cos(angle - 2.5) * 13, to.y + Math.sin(angle - 2.5) * 13);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawHazardWarn(ctx, h, view, t) {
   if (h.firing) return;
+  drawSweepPath(ctx, h, view, t);
   const color = h.color ?? '#ff3b5c';
   const k = clamp((h.age ?? 0) / (h.warn || 1), 0, 1);
   const a = 0.35 + k * 0.4 + (k > 0.7 ? Math.sin(t * 18) * 0.1 : 0);

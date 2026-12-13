@@ -548,7 +548,7 @@ export function movingBeam(w, at, { width = 44, warn = 1.1, active = 1.6, color,
   const delay = warnTime(w, warn);
   w.emit('sfx', { name: 'warn' });
   return w.spawnHazard({
-    shape: 'line', ...at(0), width, warn: delay, active, damage, style, color: color ?? '#ff3366',
+    shape: 'line', ...at(0), path: [at(0.5), at(1)], width, warn: delay, active, damage, style, color: color ?? '#ff3366',
     update(h) {
       if (h.age >= h.warn) Object.assign(h, at(Math.min(1, (h.age - h.warn) / active)));
     }
@@ -569,7 +569,7 @@ export function movingZone(w, at, { warn = 1.1, active = 1.2, color, style, dama
   const delay = warnTime(w, warn);
   w.emit('sfx', { name: 'warn' });
   return w.spawnHazard({
-    shape: 'circle', ...at(0), warn: delay, active, damage, style, color: color ?? '#ff3366',
+    shape: 'circle', ...at(0), path: [at(0.5), at(1)], warn: delay, active, damage, style, color: color ?? '#ff3366',
     update(h) {
       if (h.age >= h.warn) Object.assign(h, at(Math.min(1, (h.age - h.warn) / active)));
     }

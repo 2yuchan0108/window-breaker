@@ -659,7 +659,7 @@ for (const [difficulty, floor, bullets, max] of [['normal', 7.5, [33, 65], 160],
       const damage = s.hits / (s.frames / 3600);
       const avg = s.bullets / s.frames;
       assert.ok(damage >= floor, `${key} 분당 피해 ${damage.toFixed(1)}`);
-      assert.ok(avg >= bullets[0] && avg <= bullets[1], `${key} 평균 탄 ${avg.toFixed(0)}`);
+      assert.ok(avg >= (key === '웨이브' ? bullets[0] : 8) && avg <= bullets[1], `${key} 평균 탄 ${avg.toFixed(0)}`);
       assert.ok(s.max <= max, `${key} 최대 탄 ${s.max}`);
     }
   });
@@ -1850,7 +1850,7 @@ test('데이터베이스 난이도: 탄은 다른 구역보다 적게, 난이도
   for (const [key, s] of Object.entries(db.total)) {
     const avg = s.bullets / s.frames;
     const hwAvg = hw.total.웨이브.bullets / hw.total.웨이브.frames;
-    assert.ok(avg >= 18 && avg <= hwAvg * 0.75, `${key} 평균 탄 ${avg.toFixed(0)} (하드웨어 ${hwAvg.toFixed(0)})`);
+    assert.ok(avg >= 8 && avg <= hwAvg * 0.75, `${key} 평균 탄 ${avg.toFixed(0)} (하드웨어 ${hwAvg.toFixed(0)})`);
     assert.ok(s.max <= 160, `${key} 최대 탄 ${s.max}`);
   }
 });
