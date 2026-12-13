@@ -194,7 +194,7 @@ function* cycle(w, e) {
 const SCRIPTS = [
   files, cycle,
   pressure({ cycle: 1.0, color: '#ff8fa3' }),
-  fierce(['cage', 'snipe', 'cut', 'pincer'], { every: 0.7, delay: 2 }),
+  fierce(['cage', 'snipe', 'cut', 'pincer'], { every: 0.85, delay: 2 }),
   halo({ every: 1.9, color: '#ffb3b3' })
 ];
 

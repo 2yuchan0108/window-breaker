@@ -239,18 +239,18 @@ const base = calmPose(createBoss({
     {
       name: '자기 복제 「REPLICATE」', hint: '알을 부수면 복제 창이 닫힌다', hp: 600, time: 45,
       scripts: [slither, replicate, coils, ripple, slime, pressure({ cycle: 1.0, color: COLOR }),
-        fierce(['cage', 'snipe', 'line', 'stream'], { every: 0.45, delay: 2 }),
+        fierce(['cage', 'snipe', 'line', 'stream'], { every: 0.55, delay: 2 }),
         fierce(ZONERS, { every: 2.2, delay: 3 })]
     },
     {
       name: '몸통 돌진 「CRAWL」', hint: '표시된 길에서 벗어나라', hp: 600, time: 45,
       scripts: [slither, squeezeRush, ripple, pressure({ cycle: 0.95, color: COLOR }),
-        fierce(['cut', 'cage', 'pincer', 'stream'], { every: 0.45, delay: 1.5 }), halo({ every: 2.0, color: '#e8ff9a' })]
+        fierce(['cut', 'cage', 'pincer', 'stream'], { every: 0.55, delay: 1.5 }), halo({ every: 2.0, color: '#e8ff9a' })]
     },
     {
       name: '대증식 「OUTBREAK」', hp: 650, time: 50,
       scripts: [slither, replicate, squeezeRush, ripple, fangs, pressure({ cycle: 1.1, color: COLOR }),
-        fierce(['line', 'cage', 'pincer', 'snipe'], { every: 0.5, delay: 1.5 })],
+        fierce(['line', 'cage', 'pincer', 'snipe'], { every: 0.6, delay: 1.5 })],
       enter(w) { windowCmd(w, 'wander', { radius: 60, speed: 0.9, duration: 45 }); }
     }
   ]
