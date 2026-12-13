@@ -3,7 +3,8 @@
 // data.side = 마지막으로 맞은 쪽, data.streak = 그쪽만 때린 누적, data.locked = 잠겨서 회복 중.
 import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
-import { amount, pace, aimed, ring, curve, vBeam, hBeam, crossBeam, predict, pressure, fierce, huntClear } from '../patterns.js';
+import { amount, pace, aimed, ring, curve, vBeam, hBeam, crossBeam, predict, pressure, fierce, huntClear, movingBeam } from '../patterns.js';
+import { ready, acting } from '../network.js';
 import { queryLoop } from '../query.js';
 
 const COLOR = '#ff6bcb';
@@ -28,7 +29,7 @@ function* volley(w, e) {
       aimed(w, from, { n: amount(w, 3), spacing: 66, T: 2.0, color: i % 2 ? TWIN : COLOR, r: 12 });
       yield 0.25;
     }
-    yield pace(w, 0.65);
+    yield pace(w, 1.5);
   }
 }
 
@@ -70,7 +71,63 @@ function* cycle(w, e) {
     if (i % 4 === 3) {
       ring(w, i % 8 === 3 ? a : b, { cx: w.player.x, cy: w.player.y, R: 120, n: amount(w, 14), gapAt: w.rng.range(0, TAU), gapW: 1.4, T: 2.5, color: '#ffffff', r: 11 });
     }
-    yield pace(w, 0.8);
+    yield pace(w, 1.5);
+  }
+}
+
+// ── 둘을 잇는 사슬 ── data.lane: 본체가 선 쪽(-1 왼쪽, 1 오른쪽), data.arc: 위아래 어긋남(쌍둥이는 반대)
+export const CHAIN_WARN = 1.3;
+const SKIP = 2.4; // 줄넘기 한 번
+const SWAP = 2.6; // 자리 바꾸기
+export const KNOT = 95; // 자리를 바꿀 때 사슬 가운데 매듭의 빈 반경
+
+// 줄넘기: 가운데를 축으로 사슬이 시소처럼 뒤집힌다. 가운데 위나 아래(사슬이 거의 안 움직이는 곳)로.
+function* skipRope(w, e) {
+  const d = e.data;
+  yield* ready(w);
+  const { halfW, halfH } = w.bounds;
+  const A = halfH * 0.62 * -d.lane;
+  const end = halfW + 40;
+  movingBeam(w, (u) => {
+    const k = A * Math.cos(u * Math.PI);
+    return { x1: -end, y1: -k, x2: end, y2: k };
+  }, { width: 26, warn: CHAIN_WARN, active: SKIP, style: 'chain', color: COLOR });
+  const side = d.lane;
+  yield* acting(e, 'charge', CHAIN_WARN, (u) => { d.arc = side * A * u; });
+  yield* acting(e, 'spin', SKIP, (u) => { d.arc = side * A * Math.cos(u * Math.PI); });
+  yield* acting(e, 'open', 0.4, (u) => { d.arc = -side * A * (1 - u); });
+  d.arc = 0;
+}
+
+// 자리 바꾸기: 둘이 위아래로 엇갈려 지나가며 사슬이 반 바퀴 돈다. 매듭 안에 머물거나 같은 방향으로 돈다.
+function* trade(w, e) {
+  const d = e.data;
+  yield* ready(w);
+  const L = Math.hypot(w.bounds.halfW, w.bounds.halfH) * 1.3;
+  const dir = w.rng.sign();
+  const a0 = Math.atan2(w.player.y, w.player.x) + Math.PI / 2;
+  for (const half of [0, Math.PI]) {
+    movingBeam(w, (u) => {
+      const a = a0 + half + dir * Math.PI * u;
+      return { x1: Math.cos(a) * KNOT, y1: Math.sin(a) * KNOT, x2: Math.cos(a) * L, y2: Math.sin(a) * L };
+    }, { width: 26, warn: CHAIN_WARN, active: SWAP, style: 'chain', color: TWIN });
+  }
+  w.emit('banner', { title: '자리 교환', subtitle: '매듭 안으로, 아니면 사슬을 따라 돌아라', duration: 1.6, style: 'spell' });
+  yield* acting(e, 'charge', CHAIN_WARN);
+  const from = d.lane;
+  yield* acting(e, 'dash', SWAP, (u) => {
+    d.lane = from * Math.cos(u * Math.PI);
+    d.arc = Math.sin(u * Math.PI) * 170;
+  });
+  d.lane = -from;
+  d.arc = 0;
+}
+
+function* dance(w, e) {
+  yield 5.0;
+  for (let k = e.phase; ; k++) {
+    yield* (k % 2 ? trade : skipRope)(w, e);
+    yield pace(w, 1.6);
   }
 }
 
@@ -87,7 +144,7 @@ function* report(w, e) {
 }
 
 function lockUp(w, e) {
-  Object.assign(e.data, { side: null, streak: 0, locked: false });
+  Object.assign(e.data, { side: null, streak: 0, locked: false, lane: -1, arc: 0 });
   if (!twinOf(w)) w.spawnEnemy('deadtwin', { x: -e.x, y: e.y, z: e.z, owner: e });
   for (const s of SATS) {
     windowCmd(w, 'satellite', { id: s.id, side: s.side, offset: 0, kind: 'terminal', title: s.title, text: '상대의 잠금을 기다리는 중... (게임 속 연출)' });
@@ -95,9 +152,9 @@ function lockUp(w, e) {
 }
 
 const layers = () => [
-  report, volley,
-  pressure({ cycle: 1.25, color: '#ffb3e6' }),
-  fierce(['cage', 'snipe', 'cut'], { every: 0.55, delay: 2.5 })
+  report, volley, dance,
+  pressure({ cycle: 2.2, color: '#ffb3e6' }),
+  fierce(['cage', 'snipe', 'cut'], { every: 0.75, delay: 2.5 })
 ];
 
 const base = createBoss({
@@ -148,9 +205,13 @@ export const deadlock = {
   update(e, dt, w) {
     const d = e.data;
     if (d.state === 'fight' || d.state === 'break') {
-      d.override = { x: -spread(w), y: -w.bounds.halfH * 0.1 + Math.sin(d.t * 0.9) * 40, z: 700 };
+      d.override = { x: (d.lane ?? -1) * spread(w), y: -w.bounds.halfH * 0.1 + Math.sin(d.t * 0.9) * 40 + (d.arc ?? 0), z: 700 };
     }
     base.update(e, dt, w);
+    if (d.state !== 'fight') {
+      d.pose = null;
+      d.arc = 0;
+    }
   },
   onDamage(e, amount, w) {
     if (e.data.state !== 'fight') {
@@ -181,8 +242,10 @@ export const deadtwin = {
       return;
     }
     e.invulnerable = b.invulnerable;
-    e.x = clamp(b.x + spread(w) * 2, -w.bounds.halfW, w.bounds.halfW);
-    e.y = b.y;
+    // 본체와 거울처럼 마주 선다
+    e.x = clamp(-b.x, -w.bounds.halfW, w.bounds.halfW);
+    e.y = clamp(b.y - (b.data.arc ?? 0) * 2, -w.bounds.halfH, w.bounds.halfH);
+    e.data.pose = b.data.pose;
     e.z = Math.min(b.z, VIEW.Z_FAR);
   },
   onDamage(e, amount, w) {
