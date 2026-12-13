@@ -56,3 +56,9 @@
 1. 공통층 축소 + 움직임 도구 → 스테이지 1~3 보스
 2. 바이러스 → 네트워크 → 하드웨어 → 데이터베이스 (구역마다 커밋·병합)
 3. 터미널 개편: 2구역 클리어 → 남은 구역 잡몹 → **능력 흡수형 최종 보스 1종**
+
+## 작업 약속 (개편 중)
+- 공통층은 patterns.js 의 COMMON_SPACING 으로 이미 절반으로 줄였다(리드). 고유 공격이 화면의 주인공이어야 한다.
+- 도구: patterns.js 의 movingBeam / rotatingBeam / movingZone. 장판 style: 'press'|'chain'|'cable'|'bar'|'blade'|'bus'|'like'|'disc'.
+- 보스 움직임: e.data.override = {x,y,z} (boss.js 의 drift 가 따라간다). 자세 연출: e.data.pose = {name, t(0..1)} — name 은 'open'|'slam'|'spin'|'dash'|'charge'.
+- 공정성: 모든 공격에 피할 길, 장판 예고 0.8초 이상. 보스 피해 상한(PHASE_MIN)과 원복 규칙 유지.
