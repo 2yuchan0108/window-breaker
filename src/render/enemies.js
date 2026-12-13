@@ -264,18 +264,35 @@ const sprites = {
   boss_gatekeeper(g, R, a, P, e, look) {
     const lw = Math.max(1.2, R * 0.025);
     const phase = e.phase ?? 0;
-    const open = Math.sin(a * 0.9) * R * 0.05 + phase * R * 0.06 + poseAmount(e, 'open') * R * 0.34;
+    // 열기: 살짝 죄었다가 문짝·아치·문장이 활짝 갈라지고 속의 핵이 드러난다
+    const k = poseAmount(e, 'open');
+    const t = e.data?.pose?.name === 'open' ? e.data.pose.t ?? 0 : 0;
+    const brace = t > 0 && t < 0.18 ? Math.sin((t / 0.18) * Math.PI) * R * 0.09 : 0;
+    const open = Math.sin(a * 0.9) * R * 0.05 + phase * R * 0.06 + k * R * 0.55 - brace;
     drawGlow(g, P.c, 0, 0, R * 1.7, 0.28);
     // 뒤쪽 회전 방화벽
     g.save();
-    g.rotate(a * (0.22 + phase * 0.12));
+    g.rotate(a * (0.22 + phase * 0.12) + k * 1.1);
     const n = 14;
     for (let i = 0; i < n; i++) {
       g.rotate(TAU / n);
-      g.beginPath(); g.rect(R * 1.17, -R * 0.1, R * 0.17, R * 0.2);
+      g.beginPath(); g.rect(R * (1.17 + k * 0.42), -R * 0.1, R * 0.17, R * 0.2);
       paint(g, i % 2 ? P.m : P.d, P.c, lw * 0.7);
     }
     g.restore();
+    if (k > 0.01) {
+      // 벌어진 틈으로 쏟아지는 빛과 회전하는 빛살
+      drawGlow(g, P.c, 0, 0, R * (0.8 + k * 0.9), 0.75 * k);
+      g.save();
+      g.rotate(a * 0.8);
+      g.fillStyle = rgba(P.l, 0.2 * k);
+      for (let i = 0; i < 8; i++) {
+        g.rotate(TAU / 8);
+        pathPoints(g, [0, 0, R * 1.5 * k, -R * 0.1, R * 1.5 * k, R * 0.1]);
+        g.fill();
+      }
+      g.restore();
+    }
     for (const side of [-1, 1]) {
       g.save();
       g.scale(side, 1);
@@ -292,28 +309,58 @@ const sprites = {
       paint(g, P.metal, P.l, lw);
       g.restore();
     }
-    // 아치
-    g.beginPath();
-    g.arc(0, -R * 0.18, R * 0.82, Math.PI * 1.13, Math.PI * 1.87);
-    g.arc(0, -R * 0.18, R * 0.58, Math.PI * 1.87, Math.PI * 1.13, true);
-    g.closePath();
-    paint(g, P.metal, P.l, lw);
-    // 중앙 문장
-    polyPath(g, 8, R * 0.56, Math.PI / 8);
-    paint(g, P.m, P.l, lw);
-    polyPath(g, 8, R * 0.45, Math.PI / 8 + a * 0.4);
-    paint(g, P.k, P.c, lw);
-    eye(g, 0, -R * 0.04, R * 0.3, P, look, phase > 0 ? '#ff5b6e' : P.c);
-    pathPoints(g, [-R * 0.07, R * 0.28, R * 0.07, R * 0.28, R * 0.12, R * 0.48, -R * 0.12, R * 0.48]);
-    paint(g, P.l, P.k, lw * 0.5);
-    // 하단 빗장
-    g.beginPath(); g.rect(-R * 0.55 - open, R * 0.62, R * 1.1 + open * 2, R * 0.16);
-    paint(g, P.metal, P.c, lw);
+    // 아치: 두 쪽으로 갈라져 젖혀진다
+    for (const side of [-1, 1]) {
+      g.save();
+      g.translate(side * open * 0.9, -k * R * 0.14);
+      g.translate(side * R * 0.7, -R * 0.45);
+      g.rotate(side * k * 0.45);
+      g.translate(-side * R * 0.7, R * 0.45);
+      const from = side < 0 ? Math.PI * 1.13 : Math.PI * 1.5;
+      const to = side < 0 ? Math.PI * 1.5 : Math.PI * 1.87;
+      g.beginPath();
+      g.arc(0, -R * 0.18, R * 0.82, from, to);
+      g.arc(0, -R * 0.18, R * 0.58, to, from, true);
+      g.closePath();
+      paint(g, P.metal, P.l, lw);
+      g.restore();
+    }
+    // 중앙 문장: 좌우로 쪼개진다
+    const split = k * R * 0.5;
+    if (k > 0.01) {
+      circle(g, 0, -R * 0.04, R * 0.42 * k, P.k);
+      drawGlow(g, P.l, 0, -R * 0.04, R * 0.75 * k, 0.9 * k);
+    }
+    for (const side of [-1, 1]) {
+      g.save();
+      g.translate(side * split, 0);
+      if (k > 0.01) {
+        g.beginPath(); g.rect(side < 0 ? -R : 0, -R, R, R * 2); g.clip();
+      }
+      polyPath(g, 8, R * 0.56, Math.PI / 8);
+      paint(g, P.m, P.l, lw);
+      polyPath(g, 8, R * 0.45, Math.PI / 8 + a * 0.4);
+      paint(g, P.k, P.c, lw);
+      pathPoints(g, [-R * 0.07, R * 0.28, R * 0.07, R * 0.28, R * 0.12, R * 0.48, -R * 0.12, R * 0.48]);
+      paint(g, P.l, P.k, lw * 0.5);
+      g.restore();
+    }
+    eye(g, 0, -R * 0.04, R * 0.3 * (1 + k * 0.4), P, look, phase > 0 ? '#ff5b6e' : P.c);
+    // 하단 빗장: 문짝을 따라 둘로 빠진다
+    const gapHalf = k * R * 0.4;
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.rect(side < 0 ? -R * 0.55 - open : gapHalf, R * 0.62, R * 0.55 + open - gapHalf, R * 0.16);
+      paint(g, P.metal, P.c, lw);
+    }
     g.save();
-    g.beginPath(); g.rect(-R * 0.5, R * 0.64, R, R * 0.12); g.clip();
+    g.beginPath();
+    g.rect(-R * 0.5 - open, R * 0.64, R * 0.5 + open - gapHalf, R * 0.12);
+    g.rect(gapHalf, R * 0.64, R * 0.5 + open - gapHalf, R * 0.12);
+    g.clip();
     g.fillStyle = P.c;
     const slide = (a * R * 0.25) % (R * 0.2);
-    for (let x = -R * 0.8; x < R * 0.7; x += R * 0.2) {
+    for (let x = -R * 1.4; x < R * 1.3; x += R * 0.2) {
       pathPoints(g, [x + slide, R * 0.64, x + slide + R * 0.08, R * 0.64,
         x + slide + R * 0.02, R * 0.76, x + slide - R * 0.06, R * 0.76]);
       g.fill();

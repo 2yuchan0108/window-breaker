@@ -25,11 +25,21 @@ function slam(t) {
   return { y: 0.3 * (1 - k), sx: lerp(1.28, 1, k), sy: lerp(0.72, 1, k), hit: 1 - k };
 }
 
+// 돌진: 살짝 뒤로 젖혔다가(음수) 앞으로 기울고, 천천히 일어선다
+function lean(t) {
+  if (t < 0.14) return -0.25 * Math.sin((t / 0.14) * Math.PI);
+  return smooth((t - 0.14) / 0.36) * smooth((1 - t) / 0.45);
+}
+
 // 지금 자세 name 이 얼마나 들어갔는지 (0..1). 다른 자세면 0.
 export function poseAmount(e, name) {
   const pose = e.data?.pose;
   if (pose?.name !== name) return 0;
-  const t = clamp(pose.t ?? 0, 0, 1);
+  return amount(name, clamp(pose.t ?? 0, 0, 1));
+}
+
+function amount(name, t) {
+  if (name === 'dash') return lean(t);
   if (name === 'slam') return slam(t).hit;
   if (name === 'charge') return smooth(t);
   return smooth(t / 0.25) * smooth((1 - t) / 0.2);
@@ -47,11 +57,22 @@ function heading(e, fallback) {
   return m.dir;
 }
 
+// 콘텐츠가 t 를 뚝뚝 끊어 올리는 자세(연속 사격 중의 회전 등)는 사이를 이어서 그린다
+const shown = new WeakMap();
+function glide(e, name, target, time) {
+  let s = shown.get(e);
+  if (!s || s.name !== name || target < s.t || time - s.time > 0.25) shown.set(e, (s = { name, t: target, time }));
+  const gap = target - s.t;
+  s.t = gap > 0.08 ? s.t + Math.min(gap, Math.max(0, time - s.time) * Math.max(1.5, gap * 10)) : target;
+  s.time = time;
+  return s.t;
+}
+
 // own: 스프라이트가 직접 연출하는 자세 이름 목록
 export function drawPosed(g, draw, R, age, P, e, look, time, own) {
   const { name } = e.data.pose;
-  const t = clamp(e.data.pose.t ?? 0, 0, 1);
-  const k = poseAmount(e, name);
+  const t = glide(e, name, clamp(e.data.pose.t ?? 0, 0, 1), time);
+  const k = amount(name, t);
   const self = own?.includes(name);
   g.save();
 
@@ -111,14 +132,14 @@ export function drawPosed(g, draw, R, age, P, e, look, time, own) {
   } else if (name === 'dash') {
     const dir = heading(e, look.x);
     // 뒤로 끌리는 속도선
-    g.strokeStyle = rgba(P.l, 0.45 * k);
+    g.strokeStyle = rgba(P.l, 0.45 * Math.max(0, k));
     g.lineWidth = Math.max(1.5, R * 0.05);
     g.beginPath();
     for (let i = -2; i <= 2; i++) {
       const y = i * R * 0.34;
       const x = -dir * R * (1.05 + (i % 2 ? 0.15 : 0));
       g.moveTo(x, y);
-      g.lineTo(x - dir * R * (0.6 + (i % 2 ? 0.45 : 0.15)) * k, y);
+      g.lineTo(x - dir * R * (0.6 + (i % 2 ? 0.45 : 0.15)) * Math.max(0, k), y);
     }
     g.stroke();
     g.rotate(dir * 0.3 * k);

@@ -290,27 +290,27 @@ function padlock(g, x, w, P) {
 }
 
 // ── 케이블 ──
-function cableTile(g, tw, w, P) {
-  const h = w / 2;
-  const r = h * 0.8;
-  // 둥근 피복
-  box(g, 0, -r, tw, r * 2);
-  paint(g, vgrad(g, -r, r, 0, P.ink, 0.22, P.c, 0.34, P.l, 0.5, P.m, 0.82, P.d, 1, P.ink));
-  // 꼬임 무늬
-  g.save();
-  box(g, 0, -r, tw, r * 2);
-  g.clip();
-  g.beginPath();
-  for (let x = -tw; x < tw * 2; x += tw / 2) {
-    g.moveTo(x, r);
-    g.quadraticCurveTo(x + tw * 0.28, 0, x + tw * 0.5, -r);
-  }
-  paint(g, null, rgba(DARK, 0.5), Math.max(1.5, w * 0.07));
-  g.translate(Math.max(1.5, w * 0.06), 0);
-  paint(g, null, rgba('#ffffff', 0.16), 1);
-  g.restore();
-  box(g, 0, -r * 0.52, tw, Math.max(1, w * 0.05));
-  paint(g, rgba('#ffffff', 0.45));
+// 채찍처럼 출렁이는 심선: 굵기와 흔들림을 더해도 판정 폭을 넘지 않는다
+function cableShape(len, w, t) {
+  const d = w * 0.5;
+  const amp = (w - d) / 2 - 1;
+  const plug = Math.min(len * 0.3, Math.max(32, w * 1.7));
+  const body = len - plug;
+  const wave = Math.max(110, Math.min(240, w * 6));
+  const y = (x) => {
+    const root = clamp(x / Math.max(1, len * 0.12), 0, 1);
+    // 끝의 커넥터 쪽은 흔들림을 줄인다
+    const tip = clamp((body - x) / (wave * 0.6), 0, 1);
+    const env = root * (0.2 + 0.8 * tip);
+    return Math.sin((x / wave) * TAU - t * 11) * amp * env;
+  };
+  return { d, plug, body, y };
+}
+
+function cablePath(g, shape) {
+  g.moveTo(0, shape.y(0));
+  for (let x = 8; x < shape.body; x += 8) g.lineTo(x, shape.y(x));
+  g.lineTo(shape.body, shape.y(shape.body));
 }
 
 function clampBand(g, x, w, P) {
@@ -489,6 +489,7 @@ const lines = {
     const side = motion?.side ?? 0;
     g.save();
     if (side < 0) g.scale(1, -1);
+    if (!side && u < 0.2) g.scale(1, 1 + 0.2 * (1 - u / 0.2) ** 2);
     if (side) tiles(g, `pressM|${P.c}`, len, w, tw, (tg, a, b) => pressMoving(tg, a, b, P));
     else tiles(g, `pressS|${P.c}`, len, w, tw, (tg, a, b) => pressStamp(tg, a, b, P));
     pressCaps(g, len, h, P);
@@ -508,27 +509,46 @@ const lines = {
 
   cable(g, len, w, P, t) {
     const h = w / 2;
-    const plug = Math.min(len * 0.3, Math.max(34, w * 1.9));
-    const body = len - plug;
-    const tw = Math.max(16, w * 0.9);
-    tiles(g, `cable|${P.c}`, body, w, tw, (tg, a, b) => cableTile(tg, a, b, P));
-    // 피복 속을 타고 끝으로 흐르는 전류
-    const gap = 96;
+    const shape = cableShape(len, w, t);
+    const { d, plug, body } = shape;
+    g.save();
+    g.lineJoin = 'round';
     g.beginPath();
-    for (let x = (t * 260) % gap; x < body - 30; x += gap) {
-      g.moveTo(x, h * 0.08);
-      g.lineTo(x + 26, h * 0.08);
-    }
+    cablePath(g, shape);
+    paint(g, null, P.ink, d + 3);
+    paint(g, null, P.m, d);
+    paint(g, null, P.c, d * 0.66);
+    // 감긴 무늬
+    g.setLineDash([2.5, 9]);
+    paint(g, null, rgba(DARK, 0.45), d);
+    g.setLineDash([]);
+    g.translate(0, -d * 0.18);
+    g.beginPath();
+    cablePath(g, shape);
+    paint(g, null, rgba('#ffffff', 0.5), Math.max(1, d * 0.16));
+    g.translate(0, d * 0.18);
+    // 끝으로 흐르는 전류
+    g.beginPath();
+    cablePath(g, shape);
+    g.setLineDash([24, 72]);
+    g.lineDashOffset = -t * 260;
     g.lineCap = 'round';
-    paint(g, null, rgba(P.c, 0.5), Math.max(4, w * 0.3));
-    paint(g, null, rgba('#ffffff', 0.9), Math.max(1.5, w * 0.09));
-    g.lineCap = 'butt';
-    for (let x = 46; x < body - 20; x += 190) clampBand(g, x, w, P);
-    clampBand(g, 6, w, P);
-    connector(g, len, w, plug, P);
-    sparks(g, len - 3, 0, h * 0.95, t, 1, P);
+    paint(g, null, rgba('#ffffff', 0.9), Math.max(1.5, d * 0.22));
+    g.restore();
+    for (let x = 46; x < body - 30; x += 190) {
+      g.save();
+      g.translate(x, shape.y(x));
+      g.rotate(Math.atan2(shape.y(x + 4) - shape.y(x - 4), 8));
+      clampBand(g, 0, d * 1.25, P);
+      g.restore();
+    }
+    g.save();
+    g.translate(0, shape.y(body));
+    connector(g, len, w * 0.78, plug, P);
+    g.restore();
+    sparks(g, len - 3, shape.y(body), h * 0.8, t, 1, P);
     for (let x = 141, i = 2; x < body - 30; x += 190, i++) {
-      if (Math.floor(t * 5 + i) % 3 === 0) sparks(g, x, -h * 0.35, h * 0.62, t, i, P, 0.7);
+      if (Math.floor(t * 5 + i) % 3 === 0) sparks(g, x, shape.y(x), h * 0.5, t, i, P, 0.7);
     }
   },
 
@@ -700,16 +720,17 @@ const ghosts = {
     }
   },
 
-  cable(g, len, w) {
+  cable(g, len, w, motion, t) {
     const h = w / 2;
-    const plug = Math.min(len * 0.3, Math.max(34, w * 1.9));
-    g.moveTo(0, -h * 0.55);
-    g.lineTo(len - plug, -h * 0.55);
-    g.moveTo(0, h * 0.55);
-    g.lineTo(len - plug, h * 0.55);
-    g.rect(len - plug * 0.66, -h + 1, plug * 0.42, w - 2);
-    g.rect(len - plug * 0.24, -h * 0.65, plug * 0.24, h * 1.3);
-    g.rect(len - plug, -h * 0.75, plug * 0.34, h * 1.5);
+    const shape = cableShape(len, w, t);
+    const { d, plug, body } = shape;
+    for (const side of [-1, 1]) {
+      g.moveTo(0, shape.y(0) + (side * d) / 2);
+      for (let x = 8; x < body; x += 8) g.lineTo(x, shape.y(x) + (side * d) / 2);
+    }
+    const y = shape.y(body);
+    g.rect(body, y - h * 0.72, plug * 0.76, h * 1.44);
+    g.rect(body + plug * 0.76, y - h * 0.5, plug * 0.24, h);
   },
 
   bar(g, len, w) {
@@ -878,6 +899,33 @@ function discSheen(g, r) {
   g.lineCap = 'butt';
 }
 
+function handSprite(r) {
+  return sprite(`hand|${Math.round(r)}`, r * 2, r * 2, (tg) => {
+    tg.translate(r, r);
+    tg.scale(r / 100, r / 100);
+    thumbHand(tg);
+  });
+}
+
+// 손이 공중에 떠 있는 자세: lift 1 = 가장 높이(크게), 0 = 바닥에 닿음
+function hoverHand(g, r, lift, squash = 0) {
+  const s = 1 + 0.7 * lift;
+  const floor = r * 0.56;
+  g.save();
+  g.translate(0, floor - r * 1.5 * lift);
+  g.scale(s * (1 + 0.24 * squash), s * (1 - 0.26 * squash));
+  g.rotate(-0.28 * lift);
+  g.drawImage(handSprite(r), -r, -r - floor, r * 2, r * 2);
+  g.restore();
+}
+
+// 바닥 그림자: 가까워질수록 작고 진해진다
+function handShadow(g, r, near) {
+  g.beginPath();
+  g.ellipse(0, r * 0.3, r * (0.82 - 0.2 * near), r * (0.5 - 0.12 * near), 0, 0, TAU);
+  paint(g, rgba('#000000', 0.18 + 0.34 * near));
+}
+
 const circles = {
   like(g, r, P, t, u) {
     const badge = sprite(`badge|${P.c}|${Math.round(r)}`, r * 2 + 4, r * 2 + 4, (tg) => {
@@ -885,36 +933,34 @@ const circles = {
       likeBadge(tg, r, P);
     });
     g.drawImage(badge, -r - 2, -r - 2, r * 2 + 4, r * 2 + 4);
-    const hand = sprite(`hand|${Math.round(r)}`, r * 2, r * 2, (tg) => {
-      tg.translate(r, r);
-      tg.scale(r / 100, r / 100);
-      thumbHand(tg);
-    });
-    // 위에서 눌러 찍듯 커지며 자리 잡는다
-    const k = clamp(u / 0.3, 0, 1);
-    const s = 0.72 + 0.28 * (1 - (1 - k) * (1 - k));
-    g.save();
-    g.scale(s, s);
-    g.rotate(-0.22 * (1 - k));
-    for (const [dx, dy, a] of [[r * 0.05, r * 0.07, 0.35]]) {
-      dot(g, dx, dy + r * 0.05, r * 0.6);
-      paint(g, rgba(DARK, a));
-    }
-    g.drawImage(hand, -r, -r, r * 2, r * 2);
-    g.restore();
-    // 충격 고리와 튀는 획 (판정 원 안)
-    if (u > 0.08 && u < 0.75) {
-      const v = (u - 0.08) / 0.67;
-      dot(g, 0, 0, r * (0.6 + v * 0.38));
-      paint(g, null, rgba('#ffffff', 0.6 * (1 - v)), 3 * (1 - v) + 1);
+    // 위에서 크게 떨어져(~0.2) 눌렸다가(~0.5) 제 모양으로
+    const fall = clamp(u / 0.2, 0, 1);
+    const q = clamp((u - 0.2) / 0.3, 0, 1);
+    const squash = u > 0.2 ? Math.sin(q * Math.PI * 1.5) * (1 - q) * 1.5 : 0;
+    handShadow(g, r, fall);
+    hoverHand(g, r, 1 - fall * fall, squash);
+    // 충격: 두 겹 고리, 튀는 획, 먼지 (판정 원 안)
+    if (u >= 0.18 && u < 0.85) {
+      const v = (u - 0.18) / 0.67;
+      const out = 1 - (1 - v) ** 3;
+      dot(g, 0, 0, r * (0.55 + out * 0.44));
+      paint(g, null, rgba('#ffffff', 0.8 * (1 - v)), 7 * (1 - v) + 1);
+      dot(g, 0, 0, r * (0.35 + out * 0.5));
+      paint(g, null, rgba('#ffe38a', 0.6 * (1 - v)), 3 * (1 - v) + 0.5);
       g.beginPath();
-      for (let i = 0; i < 9; i++) {
-        const a = -Math.PI / 2 + (i / 9) * TAU + 0.2;
-        const from = r * (0.74 + v * 0.14);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU + 0.2;
+        const from = r * (0.66 + out * 0.2);
+        const to = Math.min(r * 1.05, from + r * 0.24 * (1 - v));
         g.moveTo(Math.cos(a) * from, Math.sin(a) * from);
-        g.lineTo(Math.cos(a) * Math.min(r * 0.98, from + r * 0.12), Math.sin(a) * Math.min(r * 0.98, from + r * 0.12));
+        g.lineTo(Math.cos(a) * to, Math.sin(a) * to);
       }
-      paint(g, null, rgba('#ffe38a', 0.95 * (1 - v)), 3);
+      paint(g, null, rgba('#fff1c2', 0.95 * (1 - v)), 3.5);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        dot(g, Math.cos(a) * r * (0.6 + out * 0.25), r * 0.3 + Math.sin(a) * r * (0.3 + out * 0.2), r * 0.07 * (1 - v * 0.5));
+        paint(g, rgba(P.l, 0.35 * (1 - v)));
+      }
     }
   },
 
@@ -1001,19 +1047,28 @@ export function capsulePath(g, len, width) {
   g.closePath();
 }
 
-// 예고 위에 얹는 얇은 선 그림
-export function ghostLine(g, style, len, width, color, k, motion) {
+// 예고 위에 얹는 선 그림
+export function ghostLine(g, style, len, width, color, k, motion, t = 0) {
   g.setLineDash([]);
   g.beginPath();
-  ghosts[style](g, len, width, motion);
-  paint(g, null, rgba(mix(color, '#ffffff', 0.45), 0.22 + k * 0.33), 1);
+  ghosts[style](g, len, width, motion, t);
+  paint(g, null, rgba(mix(color, '#ffffff', 0.6), 0.5 + k * 0.45), 1.6);
 }
 
 export function ghostCircle(g, style, r, color, k) {
   g.setLineDash([]);
   g.beginPath();
   circleGhosts[style](g, r);
-  paint(g, null, rgba(mix(color, '#ffffff', 0.45), 0.25 + k * 0.4), 1.2);
+  paint(g, null, rgba(mix(color, '#ffffff', 0.6), 0.5 + k * 0.45), 1.8);
+  // 손이 위에서 내려오기 시작한다 (끝 위치 = 발동 첫 프레임)
+  if (style === 'like' && k > 0.5) {
+    const v = (k - 0.5) / 0.5;
+    handShadow(g, r, v * 0.3);
+    const prev = g.globalAlpha;
+    g.globalAlpha = prev * (0.2 + 0.6 * v);
+    hoverHand(g, r, 1.3 - 0.3 * v * v);
+    g.globalAlpha = prev;
+  }
 }
 
 // 움직임 잔상: 이미 지나온 쪽(판정 밖)에 옅게만 남긴다
