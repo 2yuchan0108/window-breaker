@@ -128,12 +128,12 @@ export default calmPose(createBoss({
       scripts: [pressure({ cycle: 1.2 }), accessDenied, hunter(['cage', 'strike', 'snipe'], { every: 1.1 })]
     },
     {
-      name: '포트 스캔 「PORT SCAN」', hint: '벽의 틈을 찾아라', hp: 750, time: 38,
+      name: '포트 스캔 「PORT SCAN」', hint: '벽의 틈을 찾아라', hp: 650, time: 38,
       scripts: [pressure({ cycle: 1.8 }), portScan, hunter(['line', 'cage'])],
       enter(w) { windowCmd(w, 'resize', { width: 1120, height: 760, duration: 1.2 }); }
     },
     {
-      name: '완전 봉쇄 「LOCKDOWN」', hint: '닫히는 문 사이, 붉은 원 밖으로', hp: 850, time: 42,
+      name: '완전 봉쇄 「LOCKDOWN」', hint: '닫히는 문 사이, 붉은 원 밖으로', hp: 780, time: 42,
       scripts: [pressure({ cycle: 1.15 }), lockdown, hunter(['pincer', 'cage', 'rail'])],
       enter(w) { windowCmd(w, 'shake', { power: 14, duration: 1.0 }); }
     }
