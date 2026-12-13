@@ -92,11 +92,13 @@ test('바이러스는 죽기 직전에 한 번만 둘로 복제한다', () => {
 test('드론 편대는 대열째 좌우로 훑는다', () => {
   const w = arena();
   const drones = [-0.6, 0.6].map((fx) => w.spawnEnemy('drone', { x: 0, y: 0, z: 1600, fx, fy: 0 }));
-  until(w, () => drones[0].data.t > 2.5, 5);
-  const before = drones.map((d) => d.x);
-  until(w, () => drones[0].data.t > 4, 5);
-  for (const [i, d] of drones.entries()) assert.ok(Math.abs(d.x - before[i]) > 30);
-  assert.ok(drones[0].x < drones[1].x);
+  const seen = drones.map(() => []);
+  until(w, () => {
+    if (drones[0].data.t > 1.5) drones.forEach((d, i) => seen[i].push(d.x));
+    assert.ok(drones[0].x < drones[1].x);
+    return drones[0].data.t > 8;
+  }, 10);
+  for (const xs of seen) assert.ok(Math.max(...xs) - Math.min(...xs) > 120);
 });
 
 test('분열 조각은 흩어졌다가 태어난 자리로 다시 모인다', () => {
