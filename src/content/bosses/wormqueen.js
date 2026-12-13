@@ -1,9 +1,9 @@
 // 스테이지 4 두 번째 보스: 웜 퀸. 긴 몸통을 끌고 다니며, 바탕화면에 자기 복제 창을 늘린다.
-import { VIEW, clamp } from '../../core/shared.js';
+import { VIEW, TAU, clamp, lerp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
-import { setup, hover } from '../enemies.js';
+import { setup, hover, pose, calmPose, above } from '../enemies.js';
 import { spawnWorm } from '../virus.js';
-import { amount, pace, ring, shot, aimed, zone, curve, predict, pressure, halo, fierce, ZONERS, huntClear } from '../patterns.js';
+import { amount, pace, ring, shot, aimed, zone, curve, predict, pressure, halo, fierce, ZONERS, huntClear, movingBeam } from '../patterns.js';
 
 const SEGMENTS = 8;
 const SEG_DELAY = 0.17; // 몸통이 머리를 따라오는 시간차
@@ -130,29 +130,80 @@ function* slime(w) {
 
 // 몸통 돌진: 지나갈 길이 차례로 표시되고 머리가 덮친다.
 function* rush(w, e) {
-  yield 3.5;
+  while (!huntClear(w, 'strike')) yield 0.25;
+  const { halfW } = w.bounds;
+  const from = w.player.x > 0 ? -1 : 1;
+  const to = predict(w, 1.2, 1, 'linear');
+  const start = { x: from * halfW * 0.8, y: to.y * 0.3 };
+  e.data.rush = true;
+  e.data.override = { ...start, z: 800 };
+  w.emit('sfx', { name: 'warn' });
+  for (let i = 1; i <= 3; i++) {
+    const u = i / 3;
+    zone(w, start.x + (to.x - start.x) * u, start.y + (to.y - start.y) * u, 70, { warn: 1.15 + i * 0.12, active: 0.25, color: COLOR });
+  }
+  yield 1.0;
+  e.data.override = above(to.x, to.y, 200);
+  yield* pose(e, 'dash', 0.6);
+  w.emit('shake', { power: 14, duration: 0.4 });
+  windowCmd(w, 'shake', { power: 14, duration: 0.4 });
+  ring(w, { x: to.x, y: to.y, z: 600 }, { cx: to.x, cy: to.y, R: 210, n: amount(w, 10), T: 2.0, color: '#e8ff9a' });
+  yield 0.4;
+  e.data.rush = false;
+}
+
+// 휘감아 조이기: 머리가 플레이어 둘레를 돌고, 몸 모양의 고리가 좁아진다. 벌어진 두 칸이 출구.
+const COIL_SIDES = 10;
+function* coil(w, e) {
+  while (!huntClear(w, 'strike')) yield 0.25;
+  const { halfW, halfH } = w.bounds;
+  const c = { x: clamp(w.player.x, -halfW * 0.6, halfW * 0.6), y: clamp(w.player.y, -halfH * 0.5, halfH * 0.5) };
+  const exit = w.rng.int(0, COIL_SIDES - 1);
+  const turn = w.rng.sign();
+  const rot = w.rng.range(0, TAU);
+  const warn = 1.2;
+  const active = 2.0;
+  const radius = (u) => lerp(290, 125, u);
+  const angle = (i, u) => rot + (i / COIL_SIDES) * TAU + u * 0.9 * turn;
+  for (let i = 0; i < COIL_SIDES; i++) {
+    if (i === exit || i === (exit + 1) % COIL_SIDES) continue;
+    movingBeam(w, (u) => ({
+      x1: c.x + Math.cos(angle(i, u)) * radius(u), y1: c.y + Math.sin(angle(i, u)) * radius(u),
+      x2: c.x + Math.cos(angle(i + 1, u)) * radius(u), y2: c.y + Math.sin(angle(i + 1, u)) * radius(u)
+    }), { width: 30, warn, active, style: 'cable', color: COLOR });
+  }
+  // 머리가 고리를 따라 돈다(몸통이 뒤를 이어 감긴다)
+  e.data.rush = true;
+  const delay = warn / Math.sqrt(w.diff.bulletSpeed);
+  let t = 0;
+  yield (dt) => {
+    t += dt;
+    const u = clamp((t - delay) / active, 0, 1);
+    const a = angle(exit, u) - turn * (1.2 - t * 2.4);
+    e.data.override = above(c.x + Math.cos(a) * radius(u), c.y + Math.sin(a) * radius(u), 450);
+    e.data.pose = { name: 'spin', t: Math.min(1, t / (delay + active)) };
+    return t >= delay + active;
+  };
+  e.data.pose = null;
+  e.data.rush = false;
+}
+
+// 조이기와 돌진을 번갈아
+function* squeezeRush(w, e) {
+  yield 2.5;
   for (;;) {
-    while (!huntClear(w, 'strike')) yield 0.25;
-    const { halfW } = w.bounds;
-    const from = w.player.x > 0 ? -1 : 1;
-    const to = predict(w, 1.2, 1, 'linear');
-    const start = { x: from * halfW * 0.8, y: to.y * 0.3 };
-    e.data.rush = true;
-    e.data.override = { ...start, z: 800 };
-    w.emit('sfx', { name: 'warn' });
-    for (let i = 1; i <= 3; i++) {
-      const u = i / 3;
-      zone(w, start.x + (to.x - start.x) * u, start.y + (to.y - start.y) * u, 70, { warn: 1.15 + i * 0.12, active: 0.25, color: COLOR });
-    }
-    yield 1.0;
-    e.data.override = { x: to.x, y: to.y, z: 200 };
-    yield 0.6;
-    w.emit('shake', { power: 14, duration: 0.4 });
-    windowCmd(w, 'shake', { power: 14, duration: 0.4 });
-    ring(w, { x: to.x, y: to.y, z: 600 }, { cx: to.x, cy: to.y, R: 210, n: amount(w, 10), T: 2.0, color: '#e8ff9a' });
-    yield 0.4;
-    e.data.rush = false;
-    yield pace(w, 3.2);
+    yield* coil(w, e);
+    yield pace(w, 1.8);
+    yield* rush(w, e);
+    yield pace(w, 2.0);
+  }
+}
+
+function* coils(w, e) {
+  yield 4.0;
+  for (;;) {
+    yield* coil(w, e);
+    yield pace(w, 4.5);
   }
 }
 
@@ -177,7 +228,7 @@ function* fangs(w, e) {
   }
 }
 
-const base = createBoss({
+const base = calmPose(createBoss({
   name: 'WORM QUEEN',
   title: '끝없이 복제되는 여왕',
   sprite: 'boss_worm',
@@ -187,24 +238,23 @@ const base = createBoss({
   phases: [
     {
       name: '자기 복제 「REPLICATE」', hint: '알을 부수면 복제 창이 닫힌다', hp: 650, time: 45,
-      scripts: [slither, replicate, ripple, slime, pressure({ cycle: 1.0, color: COLOR }),
+      scripts: [slither, replicate, coils, ripple, slime, pressure({ cycle: 1.0, color: COLOR }),
         fierce(['cage', 'snipe', 'line', 'stream'], { every: 0.45, delay: 2 }),
-        fierce(ZONERS, { every: 1.1, delay: 3 })]
+        fierce(ZONERS, { every: 2.2, delay: 3 })]
     },
     {
       name: '몸통 돌진 「CRAWL」', hint: '표시된 길에서 벗어나라', hp: 650, time: 45,
-      scripts: [slither, rush, ripple, pressure({ cycle: 0.95, color: COLOR }),
-        fierce(['cut', 'cage', 'pincer', 'stream'], { every: 0.45, delay: 1.5 }), fierce(ZONERS, { every: 1.2, delay: 3 }), halo({ every: 2.0, color: '#e8ff9a' })]
+      scripts: [slither, squeezeRush, ripple, pressure({ cycle: 0.95, color: COLOR }),
+        fierce(['cut', 'cage', 'pincer', 'stream'], { every: 0.45, delay: 1.5 }), halo({ every: 2.0, color: '#e8ff9a' })]
     },
     {
-      name: '대증식 「OUTBREAK」', hp: 750, time: 50,
-      scripts: [slither, replicate, rush, ripple, fangs, pressure({ cycle: 1.1, color: COLOR }),
-        fierce(['line', 'cage', 'pincer', 'snipe'], { every: 0.5, delay: 1.5 }),
-        fierce(ZONERS, { every: 1.2, delay: 4 })],
+      name: '대증식 「OUTBREAK」', hp: 700, time: 50,
+      scripts: [slither, replicate, squeezeRush, ripple, fangs, pressure({ cycle: 1.1, color: COLOR }),
+        fierce(['line', 'cage', 'pincer', 'snipe'], { every: 0.5, delay: 1.5 })],
       enter(w) { windowCmd(w, 'wander', { radius: 60, speed: 0.9, duration: 45 }); }
     }
   ]
-});
+}));
 
 export const wormqueen = {
   ...base,
