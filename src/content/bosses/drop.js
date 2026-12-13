@@ -1,6 +1,6 @@
 // 데이터베이스 최종 보스: DROP TABLE. 전장의 칸, HUD, 창의 일부를 지운다.
 // 지운 것은 지운 뒤로 일정 피해를 주면 되돌아온다. 마지막은 DROP DATABASE.
-import { VIEW, TAU } from '../../core/shared.js';
+import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss } from '../boss.js';
 import { amount, pace, aimed, ring, spokes, vBeam, hBeam, zone, predict, pressure, fierce, huntClear } from '../patterns.js';
 import { queryLoop, makeRoom } from '../query.js';
@@ -31,7 +31,11 @@ function apply(w, e) {
   w.hudHidden = hud.length
     ? { vitals: false, reticle: false, score: false, power: false, ...Object.fromEntries(hud.map((o) => [o.hud, true])) }
     : null;
-  w.erased = e.data.drops.filter((o) => o.notch !== undefined).map((o) => notch(w, o.notch));
+  w.erased = [
+    ...e.data.drops.filter((o) => o.notch !== undefined).map((o) => notch(w, o.notch)),
+    // 가운데 4칸은 창을 도려내지 않는다: 보스와 날아오는 탄이 안 보이게 되기 때문 (붉은 구멍으로만 표시)
+    ...(e.data.holes ?? []).filter((i) => !CENTER.includes(i)).map((i) => cellRect(w, i))
+  ];
 }
 
 function erase(w, e, what) {
@@ -91,17 +95,90 @@ function* rows(w, e) {
   }
 }
 
-// CASCADE: 한 곳이 지워지면 앞길로 번진다
-function* cascade(w) {
-  yield 5.0;
-  for (;;) {
-    while (!huntClear(w, 'cage')) yield 0.25;
-    for (let i = 0; i < 4; i++) {
-      const aim = predict(w, 0.9, 1, i % 2 ? 'now' : 'curve');
-      zone(w, aim.x, aim.y, 70, { warn: 1.2, color: '#ff6b81' });
-      yield 0.45;
+// CASCADE: 전장을 16칸(4x4)으로 나눠, 한 칸에서 시작한 삭제가 옆 칸으로 번진다.
+export const GRID = 4;
+export const MAX_HOLES = 6;      // 동시에 비어 있는 칸. 넘으면 가장 먼저 지워진 칸부터 돌아온다
+export const CELL_WARN = 1.4;
+export const CENTER = [5, 6, 9, 10];
+
+// 칸의 화면 좌표(창 중심 기준 좌상단). 창 모양도 이 사각형대로 도려낸다.
+export function cellRect(w, i) {
+  const W = (w.bounds.halfW + VIEW.MARGIN) * 2;
+  const H = (w.bounds.halfH + VIEW.MARGIN) * 2;
+  return { x: -W / 2 + (i % GRID) * (W / GRID), y: -H / 2 + Math.floor(i / GRID) * (H / GRID), w: W / GRID, h: H / GRID };
+}
+
+const neighbors = (i) => {
+  const c = i % GRID;
+  const r = Math.floor(i / GRID);
+  return [[c - 1, r], [c + 1, r], [c, r - 1], [c, r + 1]]
+    .filter(([x, y]) => x >= 0 && x < GRID && y >= 0 && y < GRID)
+    .map(([x, y]) => y * GRID + x);
+};
+
+// 남은 칸이 모두 이어져 있어야 갇히지 않는다
+export function connected(holes) {
+  const open = [];
+  for (let i = 0; i < GRID * GRID; i++) if (!holes.includes(i)) open.push(i);
+  const seen = new Set([open[0]]);
+  const queue = [open[0]];
+  while (queue.length) {
+    for (const n of neighbors(queue.shift())) {
+      if (!holes.includes(n) && !seen.has(n)) { seen.add(n); queue.push(n); }
     }
-    yield pace(w, 2.2);
+  }
+  return seen.size === open.length;
+}
+
+// 화면에서 내가 있는 칸
+function playerCell(w) {
+  const x = w.player.x * (1 - VIEW.CAM_FOLLOW) + w.bounds.halfW + VIEW.MARGIN;
+  const y = w.player.y * (1 - VIEW.CAM_FOLLOW) + w.bounds.halfH + VIEW.MARGIN;
+  const c = clamp(Math.floor(x / ((w.bounds.halfW + VIEW.MARGIN) * 2 / GRID)), 0, GRID - 1);
+  const r = clamp(Math.floor(y / ((w.bounds.halfH + VIEW.MARGIN) * 2 / GRID)), 0, GRID - 1);
+  return r * GRID + c;
+}
+
+// 다음에 지울 칸: 마지막으로 지운 칸의 이웃 중 내게 가까운 쪽 (처음은 내 칸)
+function nextCell(w, holes) {
+  const me = playerCell(w);
+  const distance = (i) => Math.abs((i % GRID) - (me % GRID)) + Math.abs(Math.floor(i / GRID) - Math.floor(me / GRID));
+  const pools = holes.length ? [neighbors(holes[holes.length - 1]), holes.flatMap(neighbors)] : [[me]];
+  for (const pool of pools) {
+    const ok = pool.filter((i) => !holes.includes(i) && connected([...holes, i]));
+    if (ok.length) return ok.sort((a, b) => distance(a) - distance(b))[0];
+  }
+  return null;
+}
+
+function* cascade(w, e) {
+  yield 2.0;
+  const floors = [];
+  for (;;) {
+    const holes = e.data.holes;
+    if (holes.length >= MAX_HOLES) {
+      holes.shift();
+      floors.shift().dead = true;
+      apply(w, e);
+      w.emit('sfx', { name: 'restore' });
+    }
+    const i = nextCell(w, holes);
+    if (i !== null) {
+      const rect = cellRect(w, i);
+      const k = 1 / (1 - VIEW.CAM_FOLLOW);
+      // 지워진 칸은 바닥이 없는 자리: 페이즈가 끝날 때까지 남는 장판으로 판정한다
+      floors.push(w.spawnHazard({
+        shape: 'rect', x: (rect.x + rect.w / 2) * k, y: (rect.y + rect.h / 2) * k, w: rect.w * k, h: rect.h * k,
+        warn: CELL_WARN, active: 9999, damage: 1, color: '#ff3366', floor: true
+      }));
+      w.emit('sfx', { name: 'warn' });
+      yield CELL_WARN;
+      holes.push(i);
+      apply(w, e);
+      w.emit('sfx', { name: 'delete' });
+      w.emit('shake', { power: 7, duration: 0.25 });
+    }
+    yield 1.1;
   }
 }
 
@@ -124,7 +201,7 @@ const layers = () => [
 ];
 
 function begin(w, e) {
-  Object.assign(e.data, { drops: [], notches: 0 });
+  Object.assign(e.data, { drops: [], notches: 0, holes: [] });
   makeRoom(w); // 창을 도려낸 뒤에는 움직이지 않으므로 페이즈 시작에 미리 내려 둔다
   apply(w, e);
 }
@@ -143,11 +220,8 @@ const base = createBoss({
       scripts: [dropper(['score', 'power', 'vitals', 'reticle']), rows, truncate, ...layers()], enter: begin
     },
     {
-      name: '연쇄 삭제 「CASCADE」', hint: '문장을 읽어라', hp: 580, time: 65,
-      scripts: [
-        dropper(['window', 'window', 'power', 'window', 'vitals'], { every: 4.5 }),
-        (w) => queryLoop(w, 3, { delay: 4, every: 11 }), rows, cascade, ...layers()
-      ],
+      name: '연쇄 삭제 「CASCADE」', hint: '붉은 칸에서 벗어나라', hp: 580, time: 65,
+      scripts: [dropper(['power', 'vitals'], { every: 6 }), cascade, rows, ...layers()],
       enter: begin
     },
     {

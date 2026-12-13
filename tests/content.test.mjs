@@ -1884,3 +1884,31 @@ test('쿼리 팝업: 몹이 없는 일반 구간에서도 쿼리 시간 내내 �
     assert.equal(missing, 0, `구간 ${bossIndex + 1}: 팝업이 빠진 프레임 ${missing}/${frames}`);
   }
 });
+
+test('CASCADE: 16칸 중 내 칸부터 번지며 지워지고, 남은 칸은 이어지며, 지워진 칸에 있으면 피해를 입는다', async () => {
+  const { connected, cellRect, MAX_HOLES, GRID, CENTER } = await import('../src/content/bosses/drop.js');
+  const w = dbPhase(2, 1);
+  w.boss.data.holes.length = 0;
+  let most = 0;
+  until(w, () => w.boss.data.holes.length >= MAX_HOLES, () => {
+    w.boss.timeLeft = 60;
+    most = Math.max(most, w.boss.data.holes.length);
+    return {};
+  }, 60);
+  const holes = w.boss.data.holes;
+  assert.ok(holes.length <= MAX_HOLES && connected(holes), `지워진 칸 ${holes}`);
+  const cell = cellRect(w, holes[0]);
+  assert.ok(Math.abs(cell.w - ((w.bounds.halfW + VIEW.MARGIN) * 2) / GRID) < 1e-6);
+  const cut = (i) => w.erased.some((r) => Math.abs(r.x - cellRect(w, i).x) < 1e-6 && Math.abs(r.y - cellRect(w, i).y) < 1e-6 && r.w > 100);
+  for (const i of holes) assert.equal(cut(i), !CENTER.includes(i), `칸 ${i}: 바깥 칸만 창에서 지워진다`);
+  for (let i = 0; i < 1; i++) {
+    w.god = false;
+    w.player.hp = 5;
+    w.player.invuln = 0;
+    w.player.x = (cell.x + cell.w / 2) / (1 - VIEW.CAM_FOLLOW);
+    w.player.y = (cell.y + cell.h / 2) / (1 - VIEW.CAM_FOLLOW);
+    w.player.vx = w.player.vy = 0;
+    w.update(DT, {});
+    assert.ok(w.player.hp < 5, '지워진 칸에 있으면 피해');
+  }
+});
