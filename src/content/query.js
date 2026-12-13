@@ -85,7 +85,7 @@ export const makeRoom = (w) => w.emit('window', { action: 'move', dx: 0, dy: 60,
 // 쿼리 한 번. 남은 장판이 모두 사라진 뒤에 시작한다(그동안과 쿼리 중에는 다른 장판이 생기지 않는다).
 export function* queryRound(w, level) {
   w.queryPending = true;
-  yield () => !w.query && w.hazards.every((h) => h.dead);
+  yield () => !w.query && w.hazards.every((h) => h.dead || h.floor);
   const q = makeQuery(w, level);
   const read = readTime(w, level);
   const total = read + QUERY_WARN;

@@ -417,7 +417,7 @@ export function huntClear(w, type = 'cage') {
   const hazard = HAZARD_HUNTS.has(type);
   const arrive = w.t + (hazard ? 1.35 : type === 'snipe' ? flightTime(w, 1.7) : flightTime(w, HOMING_TIME) + w.diff.lockTime);
   // 추적 장판은 다른 장판이 없을 때만 (겹치면 갇힌다)
-  if (hazard && (w.hazards.length > 0 || w.query || w.queryPending)) return false;
+  if (hazard && (w.hazards.some((h) => !h.floor && !h.dead) || w.query || w.queryPending)) return false;
   if ((walls.get(w) ?? []).some((t) => Math.abs(t - arrive - 0.3) < 0.9)) return false;
   return !w.hazards.some((h) => (h.width > 90 || h.r > 90) && Math.abs(w.t + h.warn - h.age - arrive - 0.3) < 0.8);
 }
