@@ -2,34 +2,90 @@
 // 기울기는 data.tilt 에 목표만 적고, effects.updateAmbient 가 천천히 따라간다.
 import { TAU, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
-import { amount, pace, shot, zone, vBeam, hBeam, predict, pressure, fierce, huntClear } from '../patterns.js';
+import { amount, pace, vBeam, hBeam, pressure, fierce, huntClear, rotatingBeam, swirl, flightTime } from '../patterns.js';
+import { moveTo, pose, acting } from '../network.js';
 
 const COLOR = '#a55eea';
 
-// 정다각형 탄막: 변 위에 점을 찍고 한 변을 비운다.
-function polygon(w, from, { sides, R, rot, T = 2.4, color = '#d6a2ff' }) {
-  const per = amount(w, sides > 3 ? 4 : 5, 3);
-  const skip = w.rng.int(0, sides - 1);
-  const corner = (i) => ({ x: Math.cos(rot + (i / sides) * TAU) * R, y: Math.sin(rot + (i / sides) * TAU) * R });
-  for (let i = 0; i < sides; i++) {
-    if (i === skip) continue;
-    const a = corner(i);
-    const b = corner(i + 1);
-    for (let k = 0; k < per; k++) {
-      const u = k / per;
-      shot(w, from, w.player.x + a.x + (b.x - a.x) * u, w.player.y + a.y + (b.y - a.y) * u, T, { kind: 'shard', color, r: 11 });
+// ── 삼각형 조립: 조각이 하나씩 날아와 벽이 된 뒤 한꺼번에 돌진한다. 한 변은 비어 있다. ──
+export const ASSEMBLE = 1.3; // 조립 시간
+const HOLD_Z = 650;
+function panel(w, from, tx, ty, arrive, release, color) {
+  const data = { stage: 0 };
+  w.spawnBullet({
+    x: from.x, y: from.y, z: from.z, r: 13, kind: 'shard', color, data,
+    vx: (tx - from.x) / arrive, vy: (ty - from.y) / arrive, vz: (HOLD_Z - from.z) / arrive,
+    update(b, dt, world) {
+      if (data.stage === 0 && b.age >= arrive) {
+        data.stage = 1;
+        b.vx = b.vy = b.vz = 0;
+      } else if (data.stage === 1 && b.age >= release) {
+        data.stage = 2;
+        const t = flightTime(world, 1.6);
+        b.vx = (tx - b.x) / t;
+        b.vy = (ty - b.y) / t;
+        b.vz = -b.z / t;
+        b.color = '#ffffff';
+      }
     }
-  }
+  });
 }
 
-function* polygons(w, e) {
-  yield 1.5;
-  for (let k = 0; ; k++) {
-    for (let i = 0; i < 3; i++) {
-      polygon(w, e, { sides: 3 + ((k + i) % 3), R: 95 + i * 40, rot: k * 0.5 + i * 0.7 });
-      yield 0.55;
+function* triangles(w, e) {
+  for (let k = 0; k < 3; k++) {
+    while (!huntClear(w, 'strike')) yield 0.25;
+    const cx = w.player.x;
+    const cy = w.player.y;
+    const rot = w.rng.range(0, TAU);
+    const R = 175;
+    const open = w.rng.int(0, 2);
+    const per = amount(w, 6, 4);
+    const corner = (i) => ({ x: cx + Math.cos(rot + (i / 3) * TAU) * R, y: cy + Math.sin(rot + (i / 3) * TAU) * R });
+    let i = 0;
+    for (let side = 0; side < 3; side++) {
+      if (side === open) continue;
+      const a = corner(side);
+      const b = corner(side + 1);
+      for (let j = 0; j <= per; j++, i++) {
+        const u = j / per;
+        panel(w, e, a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, 0.5 + i * 0.04, ASSEMBLE, k % 2 ? '#d6a2ff' : '#8c7bff');
+      }
     }
-    yield pace(w, 1.8);
+    moveTo(e, w, (k - 1) * 0.55, k % 2 ? 0 : -0.45, 740);
+    yield* acting(e, 'charge', ASSEMBLE);
+    yield* acting(e, 'dash', 0.3);
+    yield pace(w, 0.7);
+  }
+  e.data.override = null;
+}
+
+// 냉각팬: 화면 가운데에서 세 날개가 돌고, 본체에서 소용돌이 탄이 풀려나온다. 날개 사이에서 함께 돈다.
+export const FAN_SWEEP = 2.8;
+function* vortex(w, e) {
+  while (!huntClear(w, 'strike')) yield 0.25;
+  const dir = w.rng.sign();
+  const a0 = Math.atan2(w.player.y, w.player.x) + Math.PI / 3; // 내 자리는 날개 사이
+  for (let i = 0; i < 3; i++) {
+    const a = a0 + (i / 3) * TAU;
+    rotatingBeam(w, 0, 0, a, a + dir * 2.3, { width: 30, warn: 1.3, active: FAN_SWEEP, style: 'blade', color: COLOR });
+  }
+  moveTo(e, w, 0, -0.1, 800);
+  yield* acting(e, 'spin', 1.3);
+  for (let i = 0; i < 12; i++) {
+    swirl(w, e, { cx: w.player.x, cy: w.player.y, R: 75 + (i % 3) * 55, angle: i * 1.9 * dir, turn: 3 * dir, T: 2.3, color: '#d6a2ff', r: 11 });
+    pose(e, 'spin', i / 11);
+    yield FAN_SWEEP / 12;
+  }
+  pose(e, null);
+  e.data.override = null;
+}
+
+function* rendering(w, e) {
+  yield 1.5;
+  const moves = [vortex, triangles];
+  for (let k = e.phase; ; k++) {
+    yield* moves[k % moves.length](w, e);
+    yield pace(w, 1.2);
   }
 }
 
@@ -48,17 +104,6 @@ function* wireframe(w) {
       hBeam(w, oy + k * cellH, { width: 34, warn: 1.5, active: 0.3, color: COLOR });
     }
     yield pace(w, 5.0);
-  }
-}
-
-// 렌더링 부하: 발밑이 깨져 나간다.
-function* artifacts(w) {
-  yield 2.5;
-  for (let k = 0; ; k++) {
-    while (!huntClear(w, 'cage')) yield 0.25;
-    const aim = predict(w, 0.9, 1, k % 3 === 2 ? 'now' : 'curve');
-    zone(w, aim.x, aim.y, 68, { warn: 1.25, color: '#ff5fd2' });
-    yield pace(w, 1.4);
   }
 }
 
@@ -97,9 +142,9 @@ function* spin(w, e) {
 }
 
 const layers = () => [
-  artifacts,
-  pressure({ cycle: 1.4, color: '#d6a2ff' }),
-  fierce(['cage', 'snipe', 'line'], { every: 0.5, delay: 2.5 })
+  rendering,
+  pressure({ cycle: 2.2, color: '#d6a2ff' }),
+  fierce(['cage', 'snipe', 'line'], { every: 1.1, delay: 2.5 })
 ];
 
 const base = createBoss({
@@ -112,15 +157,15 @@ const base = createBoss({
   phases: [
     {
       name: '기울기 「PERSPECTIVE」', hint: '화면이 기울어도 조작은 그대로', hp: 620, time: 48,
-      scripts: [tilting([0.35], 4.0, 3.5), polygons, ...layers()]
+      scripts: [tilting([0.35], 4.0, 3.5), ...layers()]
     },
     {
       name: '와이어프레임 「WIREFRAME」', hint: '격자 한 칸 안으로', hp: 660, time: 48,
-      scripts: [tilting([0.45, -0.45], 3.0, 3.0), polygons, wireframe, ...layers()]
+      scripts: [tilting([0.45, -0.45], 3.0, 3.0), wireframe, ...layers()]
     },
     {
       name: '렌더링 폭주 「360°」', hp: 700, time: 58,
-      scripts: [spin, polygons, wireframe, ...layers()],
+      scripts: [spin, wireframe, ...layers()],
       enter(w) { windowCmd(w, 'shake', { power: 16, duration: 0.8 }); }
     }
   ]
@@ -130,7 +175,10 @@ export const gpu = {
   ...base,
   update(e, dt, w) {
     base.update(e, dt, w);
-    if (e.data.state !== 'fight') e.data.tilt = 0;
+    if (e.data.state !== 'fight') {
+      e.data.tilt = 0;
+      e.data.pose = null;
+    }
     // 각도는 항상 한 바퀴 안
     if (w.tilt) w.tilt = clamp(w.tilt, -TAU, TAU);
   }
