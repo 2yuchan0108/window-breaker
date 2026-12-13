@@ -1,10 +1,11 @@
 // 스테이지 4 구역 1 최종 보스: 제로데이. 사라졌다 나타나고, 가짜 분신을 만들고, 창을 낚아챈다.
 // e.hidden = 지금 모습을 감춘 상태 (그동안은 무적, 렌더러는 흔적만 그린다).
-import { VIEW, TAU } from '../../core/shared.js';
+import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import { spawnIdiot, spawnBomb, BOMB_TIME } from '../overlays.js';
 import { BOMB_TARGETS, spawnWorm } from '../virus.js';
-import { amount, pace, aimed, ring, shot, zone, wall, crossBeam, safeX, safeY, predict, pressureLoop, haloLoop, huntLoop, farFrom, heated, ZONERS, huntClear } from '../patterns.js';
+import { pose, calmPose, above } from '../enemies.js';
+import { amount, pace, aimed, ring, shot, wall, movingBeam, safeX, safeY, predict, pressureLoop, haloLoop, huntLoop, farFrom, heated, ZONERS, huntClear } from '../patterns.js';
 
 const COLOR = '#00f5d4';
 const HOME_Z = 700;
@@ -56,17 +57,36 @@ function warp(e, x, y) {
   Object.assign(e, { x, y, z: HOME_Z });
 }
 
-// 감췄다가 나타나며 덮친다.
-function* vanish(w, e) {
+// 베기 선 하나. 예고 선이 뜬 뒤 그 위를 칼날이 지나간다.
+function cut(w, x, y, angle, warn = 1.05) {
+  const L = Math.hypot(w.bounds.halfW, w.bounds.halfH) * 2;
+  const line = { x1: x - Math.cos(angle) * L, y1: y - Math.sin(angle) * L, x2: x + Math.cos(angle) * L, y2: y + Math.sin(angle) * L };
+  movingBeam(w, () => line, { width: 48, warn, active: 0.25, style: 'blade', color: COLOR });
+}
+
+// 사라졌다가 대각선 끝에 나타나 노린 자리를 베며 지나간다. count=2 면 X 자로 두 번.
+function* slash(w, e, { count = 1 } = {}) {
   blink(w, e, true);
-  yield 0.9;
-  const { halfW, halfH } = w.bounds;
-  warp(e, w.rng.range(-0.7, 0.7) * halfW, w.rng.range(-0.55, 0.15) * halfH);
-  blink(w, e, false);
-  const aim = predict(w, 0.9, 1, 'linear');
-  zone(w, aim.x, aim.y, 76, { warn: 1.25, color: COLOR });
-  aimed(w, e, { n: amount(w, 3), spacing: 90, T: 2.0, color: COLOR, r: 12 });
-  yield 1.3;
+  yield 0.4;
+  let side = w.rng.sign();
+  for (let i = 0; i < count; i++) {
+    const { halfW, halfH } = w.bounds;
+    const aim = predict(w, 0.9, 1, i % 2 ? 'now' : 'curve');
+    const angle = Math.atan2(halfH, side * halfW) + w.rng.range(-0.15, 0.15);
+    const reach = Math.min(halfW, halfH) * 1.05;
+    const at = (s) => ({ x: aim.x + Math.cos(angle) * reach * s, y: aim.y + Math.sin(angle) * reach * s });
+    const start = at(-1);
+    warp(e, start.x, clamp(start.y, -halfH * 0.7, halfH * 0.3));
+    if (e.hidden) blink(w, e, false);
+    cut(w, aim.x, aim.y, angle);
+    yield* pose(e, 'charge', 1.05 / Math.sqrt(w.diff.bulletSpeed));
+    const end = at(1);
+    e.data.override = above(end.x, end.y, 450);
+    w.emit('sfx', { name: 'glitch' });
+    yield* pose(e, 'dash', 0.45);
+    side = -side;
+  }
+  e.data.override = { x: e.x * 0.5, y: -w.bounds.halfH * 0.2, z: HOME_Z };
 }
 
 // 분신: 진짜와 가짜가 나란히 선다.
@@ -82,20 +102,22 @@ function* split(w, e) {
   });
   warp(e, slots[real].x, slots[real].y);
   blink(w, e, false);
-  yield 1.2;
-  for (let i = 0; i < 4; i++) {
+  yield 1.6;
+  for (let i = 0; i < 2; i++) {
     aimed(w, e, { n: 1, T: 1.8, kind: 'needle', color: '#ffffff', r: 13 });
     yield pace(w, 0.8);
   }
-  yield 1.2;
+  yield 0.8;
   for (const f of fakes) f.dead = true;
 }
 
 function* glitch(w, e) {
   yield 1.0;
   for (;;) {
-    yield* vanish(w, e);
-    yield* vanish(w, e);
+    yield* slash(w, e);
+    yield pace(w, 1.0);
+    yield* slash(w, e, { count: 2 });
+    yield pace(w, 1.2);
     yield* split(w, e);
   }
 }
@@ -114,9 +136,7 @@ function* hijack(w, e) {
     yield 0.6;
     while (!huntClear(w, 'strike')) yield 0.25;
     if (k % 2) {
-      const a = w.rng.range(0, Math.PI);
-      crossBeam(w, w.player.x, w.player.y, a, { width: 44, warn: 1.3, color: COLOR });
-      crossBeam(w, w.player.x, w.player.y, a + Math.PI / 2, { width: 44, warn: 1.3, color: COLOR });
+      yield* slash(w, e, { count: 2 });
     } else {
       wall(w, { gapX: safeX(w), gapY: safeY(w), gapR: 120, T: 2.7, filter: (x) => Math.abs(x) < 260, color: '#9b5de5' });
     }
@@ -152,7 +172,8 @@ function* chaos(w) {
 function* lastGlitch(w, e) {
   yield 1.5;
   for (let k = 0; ; k++) {
-    yield* vanish(w, e);
+    yield* slash(w, e, { count: k % 3 === 1 ? 2 : 1 });
+    yield pace(w, 2.0);
     if (k % 3 === 2) yield* split(w, e);
     else {
       windowCmd(w, 'move', { dx: w.rng.sign() * w.rng.range(90, 200), dy: w.rng.range(-80, 80), duration: 0.05 });
@@ -163,7 +184,7 @@ function* lastGlitch(w, e) {
   }
 }
 
-const base = createBoss({
+const base = calmPose(createBoss({
   name: 'ZERO-DAY',
   title: '아직 아무도 모르는 취약점',
   sprite: 'boss_zeroday',
@@ -184,11 +205,11 @@ const base = createBoss({
     {
       name: '제로데이 「0-DAY」', hint: 'Danger 창의 몹은 쏘지 마라', hp: 750, time: 55,
       scripts: [lastGlitch, chaos, press({ cycle: 1.0, color: '#9bf6e5' }),
-        hunt(['snipe', 'cage', 'pincer'], { every: 0.6, delay: 2.5 }), hunt(ZONERS, { every: 1.7, delay: 5 }), rings({ every: 2.0, color: '#9bf6e5' })],
+        hunt(['snipe', 'cage', 'pincer'], { every: 0.6, delay: 2.5 }), rings({ every: 2.0, color: '#9bf6e5' })],
       enter(w) { windowCmd(w, 'shake', { power: 18, duration: 1.0 }); }
     }
   ]
-});
+}));
 
 export const zeroday = {
   ...base,
