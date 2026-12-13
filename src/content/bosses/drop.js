@@ -2,7 +2,8 @@
 // 지운 것은 지운 뒤로 일정 피해를 주면 되돌아온다. 마지막은 DROP DATABASE.
 import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss } from '../boss.js';
-import { amount, pace, aimed, ring, spokes, vBeam, hBeam, zone, predict, pressure, fierce, huntClear } from '../patterns.js';
+import { pace, shot, vBeam, hBeam, predict, pressure, fierce, huntClear, movingBeam } from '../patterns.js';
+import { ready, asking, moveTo, acting } from '../network.js';
 import { queryLoop, makeRoom } from '../query.js';
 
 const COLOR = '#ff4757';
@@ -79,19 +80,65 @@ function* truncate(w) {
   }
 }
 
-// 행 단위 삭제탄: 한 줄이 가운데부터 차례로 밀려온다
+// 행 삭제: 내 줄의 절반을 압착판이 내려찍는다. 반대쪽 절반이나 다른 줄로.
+export const ROW_WARN = 1.15;
+const ROW_H = 120;
 function* rows(w, e) {
   yield 1.5;
-  for (let k = 0; ; k++) {
-    const y = w.player.y;
-    for (let i = -3; i <= 3; i++) {
-      aimed(w, { x: e.x + i * 40, y: e.y, z: e.z }, { n: 1, T: 2.1 + Math.abs(i) * 0.08, color: '#ff9aa2', r: 11 });
+  for (;;) {
+    yield* ready(w);
+    for (let i = 0; i < 3 && !asking(w); i++) {
+      const { halfW, halfH } = w.bounds;
+      const aim = predict(w, 0.8, 1, i % 2 ? 'linear' : 'now');
+      const side = aim.x >= 0 ? 1 : -1;
+      const y = clamp(aim.y, -halfH + ROW_H / 2, halfH - ROW_H / 2);
+      movingBeam(w, () => ({ x1: -side * 45, y1: y, x2: side * (halfW + 60), y2: y }),
+        { width: ROW_H, warn: ROW_WARN, active: 0.25, style: 'press', color: COLOR });
+      moveTo(e, w, side * 0.4, clamp(y / halfH, -0.7, 0.4), 760);
+      yield* acting(e, 'charge', ROW_WARN * 0.75);
+      moveTo(e, w, side * 0.4, clamp(y / halfH, -0.7, 0.4) + 0.2, 560);
+      yield* acting(e, 'slam', 0.35);
     }
-    if (k % 2) {
-      yield 0.4;
-      ring(w, e, { cx: w.player.x, cy: y, R: 120, n: amount(w, 13), gapAt: w.rng.range(0, TAU), gapW: 1.4, T: 2.4, color: COLOR, r: 11 });
+    e.data.override = null;
+    yield pace(w, 3.2);
+  }
+}
+
+// 칸 뜯어 던지기: 표의 칸(테두리)이 통째로 날아온다. 칸 안이나 터진 변 바깥으로.
+export const TORN = { w: 190, h: 140 };
+function torn(w, from, cx, cy) {
+  const hw = TORN.w / 2;
+  const hh = TORN.h / 2;
+  const corners = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
+  const open = w.rng.int(0, 3);
+  for (let side = 0; side < 4; side++) {
+    if (side === open) continue;
+    const [ax, ay] = corners[side];
+    const [bx, by] = corners[(side + 1) % 4];
+    const n = side % 2 ? 3 : 4;
+    for (let i = 0; i < n; i++) {
+      const dx = ax + ((bx - ax) * i) / n;
+      const dy = ay + ((by - ay) * i) / n;
+      shot(w, { x: from.x + dx * 0.4, y: from.y + dy * 0.4, z: from.z }, cx + dx, cy + dy, 2.1, { kind: 'shard', color: '#ff9aa2', r: 12 });
     }
-    yield pace(w, 1.5);
+  }
+}
+
+function* cells(w, e) {
+  yield 1.5;
+  for (;;) {
+    for (let i = 0; i < 3; i++) {
+      while (!huntClear(w, 'snipe')) yield 0.25;
+      const side = i % 2 ? 1 : -1;
+      moveTo(e, w, side * 0.55, -0.35 + i * 0.12, 720);
+      yield* acting(e, 'open', 0.45);
+      const aim = predict(w, 0.8, 1, i % 2 ? 'linear' : 'now');
+      torn(w, e, aim.x, aim.y);
+      yield* acting(e, 'dash', 0.3);
+      yield pace(w, 0.55);
+    }
+    e.data.override = null;
+    yield pace(w, 2.8);
   }
 }
 
@@ -182,22 +229,9 @@ function* cascade(w, e) {
   }
 }
 
-function* purge(w, e) {
-  yield 2.0;
-  let rot = 0;
-  for (;;) {
-    for (let i = 0; i < 4; i++) {
-      spokes(w, e, { cx: w.player.x, cy: w.player.y, arms: 3, radii: [70, 180], rot, T: 2.5, color: COLOR, r: 11 });
-      rot += 0.32;
-      yield 0.25;
-    }
-    yield pace(w, 2.2);
-  }
-}
-
 const layers = () => [
-  pressure({ cycle: 1.2, color: '#ff9aa2' }),
-  fierce(['cage', 'snipe', 'cut'], { every: 0.55, delay: 2.5 })
+  pressure({ cycle: 2.4, color: '#ff9aa2' }),
+  fierce(['cage', 'snipe', 'cut'], { every: 2.0, delay: 2.5 })
 ];
 
 function begin(w, e) {
@@ -221,14 +255,14 @@ const base = createBoss({
     },
     {
       name: '연쇄 삭제 「CASCADE」', hint: '붉은 칸에서 벗어나라', hp: 580, time: 65,
-      scripts: [dropper(['power', 'vitals'], { every: 6 }), cascade, rows, ...layers()],
+      scripts: [dropper(['power', 'vitals'], { every: 6 }), cascade, cells, ...layers()],
       enter: begin
     },
     {
       name: '최후 「DROP DATABASE」', hint: '창이 다 지워지기 전에 끝내라', hp: 620, time: 75,
       scripts: [
         dropper(['window', 'window', 'score', 'window', 'power', 'window', 'vitals', 'window', 'reticle'], { delay: 2, every: 3.5 }),
-        (w) => queryLoop(w, 3, { delay: 9, every: 13 }), purge, truncate, ...layers()
+        (w) => queryLoop(w, 3, { delay: 9, every: 13 }), cells, truncate, ...layers()
       ],
       enter: begin
     }
@@ -246,6 +280,7 @@ export const drop = {
       if (w.state !== 'playing') return;
     }
     base.update(e, dt, w);
+    if (d.state !== 'fight') d.pose = null;
     if (d.state !== 'fight' || !d.drops?.length || e.hp > d.drops[0].at) return;
     const back = d.drops.shift();
     apply(w, e);
