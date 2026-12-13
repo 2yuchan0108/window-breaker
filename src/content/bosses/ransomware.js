@@ -186,7 +186,7 @@ function* cycle(w, e) {
       yield* encrypt(w, e, dash);
       dash = !dash;
     }
-    yield pace(w, 1.0);
+    yield pace(w, 2.2);
   }
 }
 
