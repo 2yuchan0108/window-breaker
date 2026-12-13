@@ -338,7 +338,7 @@ export const DATABASE_WAVES = [
 
     yield* theme(w, '트랜잭션', '몹 사이에서도 문장을 읽어라');
     yield* queriesWith(w, [['nullobj', -0.7, -0.4], ['nullobj', 0.7, -0.4]], 1, 2);
-    yield* queries(w, 2, 3);
+    yield* queries(w, 1, 3);
     yield* tunnelRings(w, 4, '#c77dff');
     yield* wave(w, [['index', -0.55, -0.35], ['index', 0.55, -0.35, {}, 1.2], ['splitter', 0, 0.2]], 11);
     supply(w, 'life', 'bomb');

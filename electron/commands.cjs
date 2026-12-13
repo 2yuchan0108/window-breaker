@@ -50,6 +50,14 @@ function parseOverlay(o) {
     out.variant = Math.round(num(o.variant, 0, 5, 0));
   } else if (kind === 'query') {
     out.text = text(o.text, 80);
+    out.join = o.join === 'OR' ? 'OR' : 'AND';
+    out.rows = Math.round(num(o.rows, 1, 4, 3));
+    out.cols = Math.round(num(o.cols, 1, 4, 3));
+    out.terms = (Array.isArray(o.terms) ? o.terms.slice(0, 2) : []).map((t) => ({
+      key: ['색', '행', '열'].includes(t?.key) ? t.key : '색',
+      value: typeof t?.value === 'number' ? num(t.value, 1, 4, 1) : text(t?.value, 4),
+      not: !!t?.not
+    }));
     out.left = num(o.left, 0, 99, 0);
     out.total = num(o.total, 0, 99, 0);
   } else if (kind === 'video') {

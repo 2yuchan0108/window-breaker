@@ -20,6 +20,7 @@ export function restoreEffects(w) {
 }
 
 export const WORM_SLOW = 0.5;
+export const DB_THIN = 0.68;
 export const TILT_SPEED = 0.55;   // rad/s
 export const DARK_SPEED = 0.6;    // 1/s
 export const WIND_BULLET = 0.3;   // 바람이 적 탄을 미는 비율
@@ -60,6 +61,8 @@ function pushBullets(w) {
 
 // 매 프레임: 지금의 구역과 적, 보스 상태에서 전역 효과를 정한다.
 export function updateAmbient(w, dt) {
+  // 데이터베이스는 표와 문장을 읽어야 하므로 탄을 덜 쏜다
+  w.thin = w.zone === 'database' ? DB_THIN : 1;
   // 네트워크 구역에 웜이 있으면 모든 것이 느려진다. 디도스의 과부하(data.lag)도 여기서 반영.
   let scale = 1;
   if (w.zone === 'network' && w.enemies.some((e) => e.type === 'worm' && !e.dead)) scale = WORM_SLOW;

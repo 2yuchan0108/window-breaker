@@ -6,8 +6,9 @@ import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
 import { createScript } from './script.js';
 
 export const flightTime = (w, T) => T / w.diff.bulletSpeed;
-export const amount = (w, n, min = 1) => Math.max(min, Math.round(n * w.diff.density));
-export const pace = (w, sec) => sec / Math.pow(w.diff.density, 0.25); // 발사 간격
+// w.thin: 구역별로 탄을 덜어내는 배율 (effects.js 가 정한다)
+export const amount = (w, n, min = 1) => Math.max(min, Math.round(n * w.diff.density * (w.thin ?? 1)));
+export const pace = (w, sec) => sec / Math.pow(w.diff.density, 0.25) / Math.pow(w.thin ?? 1, 0.7); // 발사 간격
 export const farFrom = (x = 0, y = 0) => ({ x, y, z: VIEW.Z_FAR });
 
 // 창이 560×480 까지 줄어도 닿을 수 있는 중앙 영역(틈 위치용).
@@ -409,6 +410,8 @@ export function noteWall(w, arrival) {
 
 // 벽이나 넓은 장판과 동시에 도착하면 피할 수 없게 되므로 그런 때는 쏘지 않는다.
 export function huntClear(w, type = 'cage') {
+  // 쿼리를 읽는 동안에는 새로 조준하는 공격을 쉰다. 이미 날아오는 탄은 그대로다.
+  if (w.query || w.queryPending) return false;
   // 트위터가 돌격하는 동안에는 조준해서 쏘아 막는 데 집중할 수 있게 다른 추적을 쉰다.
   if (w.enemies?.some((e) => e.type === 'bird' && !e.dead && e.data.state === 'charge')) return false;
   const hazard = HAZARD_HUNTS.has(type);
@@ -427,7 +430,7 @@ export function* huntLoop(w, source, types, { every = 1, delay = 1.2 } = {}) {
     while (!huntClear(w, type)) yield 0.25;
     if (type === 'stream') yield* HUNTS.stream(w, source);
     else HUNTS[type](w, source(), AIM_MODES[(i + Math.floor(i / types.length)) % AIM_MODES.length]);
-    yield w.diff.hunt * every;
+    yield (w.diff.hunt * every) / (w.thin ?? 1);
   }
 }
 // 조준 압박: 짧은 연사 세 번 → 휴식. 부채꼴과 작은 고리를 번갈아, 조준 방식도 섞는다.

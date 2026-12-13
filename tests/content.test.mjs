@@ -1829,7 +1829,7 @@ function zoneRun(zone, seed, { power = 0 } = {}) {
   return { seg, timeouts };
 }
 
-test('데이터베이스 난이도: 하드웨어 수준 이상, 탄은 많지 않게', () => {
+test('데이터베이스 난이도: 탄은 다른 구역보다 적게, 난이도는 크게 낮지 않게', () => {
   const rate = (zone) => {
     const total = {};
     for (const seed of [12345, 1, 2, 3]) {
@@ -1844,11 +1844,13 @@ test('데이터베이스 난이도: 하드웨어 수준 이상, 탄은 많지 �
   };
   const db = rate('database');
   const hw = rate('hardware');
-  assert.ok(db.damage >= 12 && db.damage <= 15, `분당 피해 ${db.damage.toFixed(1)}`);
-  assert.ok(db.damage >= hw.damage * 0.97, `데이터베이스 ${db.damage.toFixed(1)} < 하드웨어 ${hw.damage.toFixed(1)}`);
+  // 사용자 요청: 이 구역은 읽을 것이 많으니 탄을 다른 구역보다 확실히 적게. 난이도는 그만큼 조금 낮아도 된다.
+  assert.ok(db.damage >= 9 && db.damage <= 15, `분당 피해 ${db.damage.toFixed(1)}`);
+  assert.ok(db.damage >= hw.damage * 0.7, `데이터베이스 ${db.damage.toFixed(1)} < 하드웨어의 70% (${hw.damage.toFixed(1)})`);
   for (const [key, s] of Object.entries(db.total)) {
     const avg = s.bullets / s.frames;
-    assert.ok(avg >= 35 && avg <= 65, `${key} 평균 탄 ${avg.toFixed(0)}`);
+    const hwAvg = hw.total.웨이브.bullets / hw.total.웨이브.frames;
+    assert.ok(avg >= 18 && avg <= hwAvg * 0.75, `${key} 평균 탄 ${avg.toFixed(0)} (하드웨어 ${hwAvg.toFixed(0)})`);
     assert.ok(s.max <= 160, `${key} 최대 탄 ${s.max}`);
   }
 });

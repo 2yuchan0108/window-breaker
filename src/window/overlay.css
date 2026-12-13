@@ -159,3 +159,14 @@ svg { display: block; margin: 0 auto; }
 #panel.query header { height: 30px; min-height: 0; }
 #panel.query .sentence { font-size: 28px; line-height: 32px; padding: 4px 10px 2px; }
 #panel.query .countdown { margin: 2px auto 0; }
+/* 그림으로 보는 조건 */
+#panel.query .sentence { gap: 10px; flex-wrap: nowrap; font-size: 18px; line-height: 22px; padding: 6px 8px 4px; }
+.chip { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border: 2px solid #5b9dff; background: #0c1533; font-size: 20px; }
+.chip.not { border-color: #ff5d73; background: repeating-linear-gradient(45deg, #2a0c18 0 6px, #0c1533 6px 12px); }
+.chip .swatch { font-size: 28px; line-height: 28px; }
+.chip em { font-style: normal; font-size: 13px; color: #ff9aa8; }
+.mini { display: grid; gap: 2px; }
+.mini i { width: 12px; height: 9px; background: #27325c; }
+.mini i.on { background: #ffffff; }
+.sentence .join { color: #7dffb0; font-weight: 900; }
+.sentence .verb { color: #ff9aa8; font-weight: 900; }
