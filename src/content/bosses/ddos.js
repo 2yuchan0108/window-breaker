@@ -196,6 +196,7 @@ const layers = () => [
 ];
 
 const base = createBoss({
+  gap: { aim: 0.95, hunt: 0.8 }, // 노리는 탄 간격 (작을수록 자주)
   name: 'DDoS',
   title: '끝없이 몰려드는 요청',
   sprite: 'boss_ddos',

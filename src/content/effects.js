@@ -60,7 +60,19 @@ function pushBullets(w) {
 }
 
 // 매 프레임: 지금의 구역과 적, 보스 상태에서 전역 효과를 정한다.
+// 자세 값이 더 흐르지 않으면(연출이 끝났는데 남은 것) 원래 모습으로 돌린다. 모으기(charge)를 오래 쥐는 것도 여기서 끝난다.
+const POSE_STALE = 1.5;
+function relaxPose(w, dt) {
+  const d = w.boss?.data;
+  if (!d) return;
+  const key = d.pose ? `${d.pose.name}:${d.pose.t.toFixed(3)}` : '';
+  d.poseStale = key && key === d.poseKey ? (d.poseStale ?? 0) + dt : 0;
+  d.poseKey = key;
+  if (d.poseStale > POSE_STALE) d.pose = null;
+}
+
 export function updateAmbient(w, dt) {
+  relaxPose(w, dt);
   // 데이터베이스는 표와 문장을 읽어야 하므로 탄을 덜 쏜다
   w.thin = w.zone === 'database' ? DB_THIN : 1;
   // 네트워크 구역에 웜이 있으면 모든 것이 느려진다. 디도스의 과부하(data.lag)도 여기서 반영.

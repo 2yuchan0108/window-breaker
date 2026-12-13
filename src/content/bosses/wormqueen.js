@@ -229,6 +229,7 @@ function* fangs(w, e) {
 }
 
 const base = calmPose(createBoss({
+  gap: { aim: 1, hunt: 0.9 }, // 노리는 탄 간격 (작을수록 자주)
   name: 'WORM QUEEN',
   title: '끝없이 복제되는 여왕',
   sprite: 'boss_worm',

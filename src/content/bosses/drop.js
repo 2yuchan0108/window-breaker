@@ -231,7 +231,7 @@ function* cascade(w, e) {
 
 const layers = () => [
   pressure({ cycle: 2.4, color: '#ff9aa2' }),
-  fierce(['cage', 'snipe', 'cut'], { every: 2.0, delay: 2.5 })
+  fierce(['cage', 'snipe', 'cut'], { every: 1.1, delay: 2.5 })
 ];
 
 function begin(w, e) {
@@ -241,6 +241,7 @@ function begin(w, e) {
 }
 
 const base = createBoss({
+  gap: { aim: 0.65, hunt: 0.5 }, // 노리는 탄 간격 (작을수록 자주)
   name: 'DROP TABLE',
   title: '모든 기록을 지우는 명령',
   sprite: 'boss_drop',

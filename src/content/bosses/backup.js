@@ -173,6 +173,7 @@ const layers = () => [
 ];
 
 const base = createBoss({
+  gap: { aim: 1.4, hunt: 1.1 }, // 노리는 탄 간격 (작을수록 자주)
   name: 'BACKUP SERVER',
   title: '지나간 상태를 되돌리는 자',
   sprite: 'boss_backup',

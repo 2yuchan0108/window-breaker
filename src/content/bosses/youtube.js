@@ -241,6 +241,7 @@ function* likes(w, e) {
 }
 
 const base = createBoss({
+  gap: { aim: 1, hunt: 0.85 }, // 노리는 탄 간격 (작을수록 자주)
   name: 'Youtube',
   title: '멈출 수 없는 자동 재생 (패러디)',
   sprite: 'boss_youtube',

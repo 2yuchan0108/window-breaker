@@ -24,59 +24,167 @@ function rectAsLine(ctx, h, view) {
   return { len: hh, width: w };
 }
 
-// 움직이는 장판: 어디로 지나갈지 예고 때 보여 준다 (도착 위치 윤곽 + 진행 화살표)
-function drawSweepPath(ctx, h, view, t) {
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const screen = (x, y, view) => project(x, y, 0, view);
+
+// 장판이 움직이는 방향. side: 선의 진행 쪽(로컬 y), turn: 회전 방향, dx/dy: 원의 진행 단위 벡터
+function motionOf(h, view) {
+  if (!h.path?.length) return null;
+  const [a, b] = [h.path[0], h.path[h.path.length - 1]];
+  if (h.shape === 'line') {
+    const p = screen(a.x1, a.y1, view);
+    const q = screen(a.x2, a.y2, view);
+    const r = screen(b.x1, b.y1, view);
+    const s = screen(b.x2, b.y2, view);
+    const from = Math.atan2(q.y - p.y, q.x - p.x);
+    const turn = wrap(Math.atan2(s.y - r.y, s.x - r.x) - from);
+    if (Math.abs(turn) > 0.01) return { side: Math.sign(turn), turn: Math.sign(turn) };
+    const slide = (r.x + s.x - p.x - q.x) * -Math.sin(from) / 2 + (r.y + s.y - p.y - q.y) * Math.cos(from) / 2;
+    return { side: Math.abs(slide) > 3 ? Math.sign(slide) : 0, turn: 0 };
+  }
+  if (h.shape === 'circle') {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const d = Math.hypot(dx, dy);
+    return d > 3 ? { dx: dx / d, dy: dy / d } : null;
+  }
+  return null;
+}
+
+// 점들을 따라 흐르는 작은 꺾쇠
+function chevrons(ctx, points, t, color, a) {
+  const lens = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+  const total = lens.reduce((s, v) => s + v, 0);
+  if (total < 24) return;
+  const gap = 36;
+  for (let d = (t * 46) % gap; d < total; d += gap) {
+    let i = 0;
+    let rest = d;
+    while (rest > lens[i] && i < lens.length - 1) rest -= lens[i++];
+    const p = points[i];
+    const q = points[i + 1];
+    const k = lens[i] ? rest / lens[i] : 0;
+    const x = p.x + (q.x - p.x) * k;
+    const y = p.y + (q.y - p.y) * k;
+    const an = Math.atan2(q.y - p.y, q.x - p.x);
+    ctx.strokeStyle = rgba(color, a * Math.min(1, d / gap, (total - d) / gap + 0.25));
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(an + 2.45) * 11, y + Math.sin(an + 2.45) * 11);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + Math.cos(an - 2.45) * 11, y + Math.sin(an - 2.45) * 11);
+    ctx.stroke();
+  }
+}
+
+// 움직이는 장판: 어디로 지나갈지 예고 때 보여 준다 (도착 위치의 옅은 윤곽 + 흐르는 꺾쇠)
+function drawSweepPath(ctx, h, view, t, k) {
   if (!h.path?.length) return;
-  const mid = (s) => (s.x1 === undefined ? project(s.x, s.y, 0, view)
-    : project((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2, 0, view));
-  const points = [mid(h), ...h.path.map(mid)];
-  const moved = points.some((p) => Math.hypot(p.x - points[0].x, p.y - points[0].y) > 30);
+  const motion = motionOf(h, view);
+  if (!motion || !(motion.side || motion.turn || motion.dx || motion.dy)) return;
   const end = h.path[h.path.length - 1];
   const color = h.color ?? '#ff3b5c';
+  const light = mix(color, '#ffffff', 0.55);
   ctx.save();
-  ctx.setLineDash([6, 8]);
-  ctx.lineDashOffset = -t * 30;
-  ctx.strokeStyle = rgba(color, 0.55);
+  ctx.setLineDash([8, 7]);
   ctx.lineWidth = 2;
-  // 도착 위치
-  ctx.beginPath();
-  if (end.x1 !== undefined) {
-    const a = project(end.x1, end.y1, 0, view);
-    const b = project(end.x2, end.y2, 0, view);
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-  } else {
-    const c = project(end.x, end.y, 0, view);
-    ctx.arc(c.x, c.y, end.r, 0, Math.PI * 2);
-  }
-  ctx.stroke();
-  // 진행 방향 화살표 (중심이 거의 안 움직이는 회전은 끝점이 도착 위치로 대신한다)
-  if (moved) {
-    ctx.setLineDash([]);
-    ctx.strokeStyle = rgba('#ffffff', 0.8);
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, points[0].y);
-    for (const p of points.slice(1)) ctx.lineTo(p.x, p.y);
-    ctx.stroke();
-    const to = points[points.length - 1];
-    const from = points[points.length - 2];
-    const angle = Math.atan2(to.y - from.y, to.x - from.x);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(to.x + Math.cos(angle) * 14, to.y + Math.sin(angle) * 14);
-    ctx.lineTo(to.x + Math.cos(angle + 2.5) * 13, to.y + Math.sin(angle + 2.5) * 13);
-    ctx.lineTo(to.x + Math.cos(angle - 2.5) * 13, to.y + Math.sin(angle - 2.5) * 13);
+  ctx.strokeStyle = rgba(light, 0.55 + k * 0.35);
+  ctx.fillStyle = rgba(color, 0.08 + k * 0.08);
+  // 도착 위치: 실제 판정 폭 그대로
+  if (h.shape === 'line') {
+    const a = screen(end.x1, end.y1, view);
+    const b = screen(end.x2, end.y2, view);
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const width = h.width ?? 30;
+    capsulePath(ctx, len, width);
     ctx.fill();
+    ctx.stroke();
+    // 도착 위치에도 남은 시간이 차오른다
+    ctx.fillStyle = rgba(color, 0.18);
+    ctx.fillRect(0, (-width / 2) * k, len, width * k);
+    ctx.restore();
+  } else {
+    const c = screen(end.x, end.y, view);
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, end.r, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = rgba(color, 0.18);
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, end.r * k, 0, TAU);
+    ctx.fill();
+  }
+  ctx.setLineDash([]);
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const seq = [h, ...h.path];
+  if (motion.turn) {
+    // 회전: 실제로 쓸고 지나가는 호를 따라간다
+    const p = screen(h.x1, h.y1, view);
+    const angles = seq.map((s) => {
+      const a = screen(s.x1, s.y1, view);
+      const b = screen(s.x2, s.y2, view);
+      return Math.atan2(b.y - a.y, b.x - a.x);
+    });
+    const sweep = angles.slice(1).reduce((s, v, i) => s + wrap(v - angles[i]), 0);
+    const q = screen(h.x2, h.y2, view);
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    for (const R of [Math.min(len * 0.45, 130), Math.min(len * 0.8, 260)]) {
+      const points = [];
+      for (let i = 0; i <= 12; i++) {
+        const an = angles[0] + (sweep * i) / 12;
+        points.push({ x: p.x + Math.cos(an) * R, y: p.y + Math.sin(an) * R });
+      }
+      chevrons(ctx, points, t, light, 0.9);
+    }
+  } else if (h.shape === 'line') {
+    for (const k of [0.32, 0.68]) {
+      chevrons(ctx, seq.map((s) => screen(s.x1 + (s.x2 - s.x1) * k, s.y1 + (s.y2 - s.y1) * k, view)), t, light, 0.9);
+    }
+  } else {
+    chevrons(ctx, seq.map((s) => screen(s.x, s.y, view)), t, light, 0.9);
   }
   ctx.restore();
 }
 
+// 경계선 밝기: 점점 또렷해지고, 막바지에는 천천히(약 2Hz) 맥동한다
+const closing = (t, k) => clamp(0.6 + k * 0.35 + (k > 0.75 ? Math.sin(t * 13) * 0.12 : 0), 0, 1);
+
+// 모양 있는 선 장판의 예고: 바탕 → 가운데서 차오르는 띠(남은 시간) → 물건의 선 그림 → 판정 경계
+function styledWarn(ctx, h, view, len, width, color, t, k) {
+  const half = width / 2;
+  const light = mix(color, '#ffffff', 0.6);
+  ctx.fillStyle = rgba(color, 0.12);
+  ctx.fillRect(0, -half, len, width);
+  ctx.fillStyle = rgba(color, 0.3);
+  ctx.fillRect(0, -half * k, len, width * k);
+  ctx.setLineDash([]);
+  ctx.strokeStyle = rgba(light, 0.9);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -half * k); ctx.lineTo(len, -half * k);
+  ctx.moveTo(0, half * k); ctx.lineTo(len, half * k);
+  ctx.stroke();
+  ghostLine(ctx, h.style, len, width, color, k, motionOf(h, view), t);
+  const edge = closing(t, k);
+  capsulePath(ctx, len, width);
+  ctx.strokeStyle = rgba(color, edge * 0.55);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.setLineDash([10, 7]);
+  ctx.lineDashOffset = -t * (30 + k * 50);
+  ctx.strokeStyle = rgba(light, edge);
+  ctx.stroke();
+}
+
 export function drawHazardWarn(ctx, h, view, t) {
   if (h.firing) return;
-  drawSweepPath(ctx, h, view, t);
   const color = h.color ?? '#ff3b5c';
   const k = clamp((h.age ?? 0) / (h.warn || 1), 0, 1);
+  drawSweepPath(ctx, h, view, t, k);
   const a = 0.35 + k * 0.4 + (k > 0.7 ? Math.sin(t * 18) * 0.1 : 0);
   ctx.save();
   ctx.setLineDash([12, 9]);
@@ -93,39 +201,57 @@ export function drawHazardWarn(ctx, h, view, t) {
     ctx.strokeRect(x + 2, y + 2, Math.max(0, w - 4), Math.max(0, hh - 4));
     if (isLineStyle(h.style)) {
       const l = rectAsLine(ctx, h, view);
-      ghostLine(ctx, h.style, l.len, l.width, color, t, k);
+      ghostLine(ctx, h.style, l.len, l.width, color, k, motionOf(h, view), t);
     }
   } else if (h.shape === 'line') {
     const p = project(h.x1, h.y1, 0, view);
     const q = project(h.x2, h.y2, 0, view);
     const width = h.width ?? 30;
     const len = Math.hypot(q.x - p.x, q.y - p.y);
+    const styled = isLineStyle(h.style);
     ctx.translate(p.x, p.y);
     ctx.rotate(Math.atan2(q.y - p.y, q.x - p.x));
-    ctx.fillStyle = rgba(color, 0.07 + k * 0.08);
-    ctx.fillRect(0, -width / 2, len, width);
-    // 중심에서 차오르는 띠 = 발사까지 남은 시간
-    ctx.fillStyle = rgba(color, 0.16 + k * 0.1);
-    ctx.fillRect(0, (-width / 2) * k, len, width * k);
-    ctx.strokeStyle = rgba(color, a);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, -width / 2); ctx.lineTo(len, -width / 2);
-    ctx.moveTo(0, width / 2); ctx.lineTo(len, width / 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.strokeStyle = rgba('#ffffff', 0.25 + k * 0.4);
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke();
-    if (isLineStyle(h.style)) {
-      ghostLine(ctx, h.style, len, width, color, t, k);
-      // 끝부분까지 판정이 있음을 보인다
-      ctx.setLineDash([12, 9]);
+    if (styled) {
+      styledWarn(ctx, h, view, len, width, color, t, k);
+    } else {
+      ctx.fillStyle = rgba(color, 0.07 + k * 0.08);
+      ctx.fillRect(0, -width / 2, len, width);
+      // 중심에서 차오르는 띠 = 발사까지 남은 시간
+      ctx.fillStyle = rgba(color, 0.16 + k * 0.1);
+      ctx.fillRect(0, (-width / 2) * k, len, width * k);
       ctx.strokeStyle = rgba(color, a);
       ctx.lineWidth = 1.5;
-      capsulePath(ctx, len, width);
+      ctx.beginPath();
+      ctx.moveTo(0, -width / 2); ctx.lineTo(len, -width / 2);
+      ctx.moveTo(0, width / 2); ctx.lineTo(len, width / 2);
       ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = rgba('#ffffff', 0.25 + k * 0.4);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke();
     }
+  } else if (isCircleStyle(h.style)) {
+    const p = project(h.x ?? 0, h.y ?? 0, 0, view);
+    const r = h.r ?? 60;
+    ctx.translate(p.x, p.y);
+    const light = mix(color, '#ffffff', 0.6);
+    const near = closing(t, k);
+    ctx.fillStyle = rgba(color, 0.1);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+    // 안에서 바깥으로 차오르는 원 = 남은 시간
+    ctx.fillStyle = rgba(color, 0.3);
+    ctx.beginPath(); ctx.arc(0, 0, r * k, 0, TAU); ctx.fill();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = rgba(light, 0.85);
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, r * k, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = rgba(color, near);
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = rgba('#ffffff', 0.9);
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
+    ghostCircle(ctx, h.style, r, color, k);
   } else {
     const p = project(h.x ?? 0, h.y ?? 0, 0, view);
     const r = h.r ?? 60;
@@ -142,10 +268,6 @@ export function drawHazardWarn(ctx, h, view, t) {
     ctx.moveTo(p.x - c, p.y); ctx.lineTo(p.x + c, p.y);
     ctx.moveTo(p.x, p.y - c); ctx.lineTo(p.x, p.y + c);
     ctx.stroke();
-    if (isCircleStyle(h.style)) {
-      ctx.translate(p.x, p.y);
-      ghostCircle(ctx, h.style, r, color, k);
-    }
   }
   ctx.restore();
 }
@@ -162,17 +284,17 @@ export function drawHazardFire(ctx, h, view, t) {
   const solid = 0.5 + fade * 0.5;
   if (h.shape === 'rect' && isLineStyle(h.style)) {
     const l = rectAsLine(ctx, h, view);
-    fireLine(ctx, h.style, l.len, l.width, color, t, u, solid);
+    fireLine(ctx, h.style, l.len, l.width, color, t, u, solid, motionOf(h, view));
   } else if (h.shape === 'line' && isLineStyle(h.style)) {
     const p = project(h.x1, h.y1, 0, view);
     const q = project(h.x2, h.y2, 0, view);
     ctx.translate(p.x, p.y);
     ctx.rotate(Math.atan2(q.y - p.y, q.x - p.x));
-    fireLine(ctx, h.style, Math.hypot(q.x - p.x, q.y - p.y), h.width ?? 30, color, t, u, solid);
+    fireLine(ctx, h.style, Math.hypot(q.x - p.x, q.y - p.y), h.width ?? 30, color, t, u, solid, motionOf(h, view));
   } else if (h.shape === 'circle' && isCircleStyle(h.style)) {
     const p = project(h.x ?? 0, h.y ?? 0, 0, view);
     ctx.translate(p.x, p.y);
-    fireCircle(ctx, h.style, h.r ?? 60, color, t, u, solid);
+    fireCircle(ctx, h.style, h.r ?? 60, color, t, u, solid, motionOf(h, view));
   } else if (h.shape === 'rect') {
     // 삭제: 넓은 면이므로 번쩍이지 않게 어둡게 덮고 테두리만 밝게
     const { x, y, w, h: hh } = rectOf(h, view);

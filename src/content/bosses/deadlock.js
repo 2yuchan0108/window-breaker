@@ -158,6 +158,7 @@ const layers = () => [
 ];
 
 const base = createBoss({
+  gap: { aim: 0.9, hunt: 0.75 }, // 노리는 탄 간격 (작을수록 자주)
   name: 'DEADLOCK',
   title: '서로를 놓지 않는 쌍둥이',
   sprite: 'boss_deadlock',

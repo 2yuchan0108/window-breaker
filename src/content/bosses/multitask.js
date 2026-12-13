@@ -181,6 +181,7 @@ const layers = () => [
 ];
 
 const base = createBoss({
+  gap: { aim: 1.3, hunt: 1.1 }, // 노리는 탄 간격 (작을수록 자주)
   name: 'MULTITASK',
   title: '한 번에 모든 것을 하는 자',
   sprite: 'boss_multitask',

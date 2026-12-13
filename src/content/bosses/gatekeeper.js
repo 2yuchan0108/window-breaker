@@ -116,6 +116,7 @@ function* lockdown(w, e) {
 }
 
 export default calmPose(createBoss({
+  gap: { aim: 1.3, hunt: 1.1 }, // 노리는 탄 간격 (작을수록 자주)
   name: 'GATEKEEPER',
   title: '부팅 섹터의 문지기',
   sprite: 'boss_gatekeeper',
