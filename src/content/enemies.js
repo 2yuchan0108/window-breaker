@@ -110,7 +110,7 @@ function flyFormation(e, dt, w) {
   const sweep = Math.min(1, d.bob / 24); // 흔들림이 없는 드론은 제자리
   const k = Math.min(1, t) * sweep; // 도착 자리에서 부드럽게 출발
   const { halfW, halfH } = w.bounds;
-  e.x = clamp(lerp(homeX(e, w), homeX(e, w) * 0.65 + Math.sin(t * 1.1) * halfW * 0.32, k), -halfW, halfW);
+  e.x = clamp(lerp(homeX(e, w), homeX(e, w) * 0.75 + Math.sin(t * 0.8) * halfW * 0.24, k), -halfW, halfW);
   e.y = clamp(homeY(e, w) + Math.sin(t * 2.2 + d.fx * 2.5) * 30 * k, -halfH, halfH);
   if (e.z >= FIRE_MIN_Z && w.state === 'playing') {
     d.script ??= createScript(droneFire(e, w));
@@ -196,7 +196,7 @@ function* splitletFire(e, w) {
 
 // ── 타입 ── (hp 는 파워 1 에서 초당 약 24 피해 기준)
 const drone = {
-  hp: 8, r: 30, score: 100, sprite: 'drone', color: '#ff6b9d',
+  hp: 7, r: 30, score: 100, sprite: 'drone', color: '#ff6b9d',
   init: (e, w, o) => setup(e, w, o, { hz: 560, stay: 9 }),
   update: flyFormation
 };
