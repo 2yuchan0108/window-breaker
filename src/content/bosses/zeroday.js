@@ -115,9 +115,9 @@ function* glitch(w, e) {
   yield 1.0;
   for (;;) {
     yield* slash(w, e);
-    yield pace(w, 1.0);
+    yield pace(w, 1.8);
     yield* slash(w, e, { count: 2 });
-    yield pace(w, 1.2);
+    yield pace(w, 2.0);
     yield* split(w, e);
   }
 }
@@ -173,7 +173,7 @@ function* lastGlitch(w, e) {
   yield 1.5;
   for (let k = 0; ; k++) {
     yield* slash(w, e, { count: k % 3 === 1 ? 2 : 1 });
-    yield pace(w, 2.0);
+    yield pace(w, 2.8);
     if (k % 3 === 2) yield* split(w, e);
     else {
       windowCmd(w, 'move', { dx: w.rng.sign() * w.rng.range(90, 200), dy: w.rng.range(-80, 80), duration: 0.05 });
