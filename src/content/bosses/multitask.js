@@ -177,7 +177,7 @@ function multitasking({ chain, ticks, beat, rest, swarm = false }) {
 const layers = () => [
   // 분열 중에도 압박은 이어진다(조각 안에서 피할 수 있는 조준 계열만)
   pressure({ cycle: 2.0, color: '#ffe8bd' }),
-  fierce(['cage', 'snipe'], { every: 1.3, delay: 2 })
+  fierce(['cage', 'snipe'], { every: 1.0, delay: 2 })
 ];
 
 const base = createBoss({

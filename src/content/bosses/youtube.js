@@ -218,7 +218,7 @@ const playing = (...steps) => (w, e) => channel(w, e, steps);
 // 영상 사이를 메우는 얇은 층. 멈추거나 되감는 동안에는 조준을 쉰다.
 const layers = () => [
   gated('hold', pressure({ cycle: 1.6, color: '#ff9f9f' })),
-  gated('hold', fierce(['cage', 'snipe', 'cut'], { every: 0.9, delay: 2 }))
+  gated('hold', fierce(['cage', 'snipe', 'cut'], { every: 0.75, delay: 2 }))
 ];
 
 // 좋아요: 손이 갈 곳을 내려찍고, 찍힌 자리에서 엄지 조각이 튄다. 탄이 멈춘 동안에도 온다.

@@ -91,7 +91,7 @@ function* sparks(w) {
     const aim = predict(w, 0.95, 1, k % 3 === 2 ? 'now' : 'curve');
     zone(w, aim.x, aim.y, 70, { warn: 1.3, color: '#eccc68' });
     if (k % 3 === 1) crossBeam(w, aim.x, aim.y, w.rng.range(0, Math.PI), { width: 34, warn: 1.6, color: '#eccc68' });
-    yield pace(w, 1.1);
+    yield pace(w, 2.8);
   }
 }
 

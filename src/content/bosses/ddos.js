@@ -192,7 +192,7 @@ const requestSwarm = (w) => flock(w, { share: 0.75 });
 
 const layers = () => [
   pressure({ cycle: 2.0, color: '#a5d8ff' }),
-  fierce(['cage', 'snipe', 'line'], { every: 1.1, delay: 2 })
+  fierce(['cage', 'snipe', 'line'], { every: 0.9, delay: 2 })
 ];
 
 const base = createBoss({
