@@ -2,6 +2,7 @@
 import { VIEW, TAU, clamp, project } from '../core/shared.js';
 import { mix, rgba, polyPath, pathPoints, FONT_MONO } from './util.js';
 import { drawGlow } from './sprites.js';
+import { poseAmount, drawPosed } from './pose.js';
 import { paint, circle, eye } from './spritekit.js';
 import { sprites4, MOB_COLORS } from './sprites4.js';
 import { sprites5 } from './sprites5.js';
@@ -263,7 +264,7 @@ const sprites = {
   boss_gatekeeper(g, R, a, P, e, look) {
     const lw = Math.max(1.2, R * 0.025);
     const phase = e.phase ?? 0;
-    const open = Math.sin(a * 0.9) * R * 0.05 + phase * R * 0.06;
+    const open = Math.sin(a * 0.9) * R * 0.05 + phase * R * 0.06 + poseAmount(e, 'open') * R * 0.34;
     drawGlow(g, P.c, 0, 0, R * 1.7, 0.28);
     // 뒤쪽 회전 방화벽
     g.save();
@@ -325,7 +326,9 @@ const sprites = {
     const lw = Math.max(1.2, R * 0.025);
     const phase = e.phase ?? 0;
     const beat = Math.pow(Math.max(0, Math.sin(a * (1.6 + phase * 0.5))), 3);
-    const gap = R * (0.46 - beat * 0.16);
+    const wide = Math.max(poseAmount(e, 'open'), poseAmount(e, 'charge'));
+    const hit = poseAmount(e, 'slam');
+    const gap = R * ((0.46 - beat * 0.16) * (1 - hit) + 0.08 * hit + wide * 0.22);
     drawGlow(g, P.c, 0, 0, R * 1.6, 0.22 + beat * 0.2);
     // 측면 레일
     for (const side of [-1, 1]) {
@@ -374,7 +377,8 @@ const sprites = {
     }
     // 눌리는 코어
     g.save();
-    g.scale(1 + beat * 0.22, 1 - beat * 0.24);
+    const squash = Math.max(beat, hit * 1.8);
+    g.scale(1 + squash * 0.22, 1 - squash * 0.24);
     circle(g, 0, 0, R * 0.46, P.d, P.l, lw);
     g.lineWidth = lw * 1.5;
     for (let i = 0; i < 12; i++) {
@@ -489,6 +493,8 @@ export function drawIcon(ctx, name, x, y, R, age, color = MOB_COLORS[name] ?? DB
   ctx.restore();
 }
 
+const OWN_POSE = { boss_gatekeeper: ['open'], boss_compressor: ['open', 'slam'] };
+
 // 연사 중에는 hitFlash(0.08s)가 빠르게 켜졌다 꺼진다. 그대로 쓰면 깜빡이므로 천천히 사그라들게 한다.
 function flashLevel(e, t) {
   let s = glowState.get(e);
@@ -533,7 +539,8 @@ export function drawEnemy(ctx, e, view, player, t) {
   // 배경과 분리되는 어두운 후광
   if (veil > 0.5 && reveal > 0.6) drawGlow(ctx, '#000000', 0, 0, R * 1.7, 0.5);
   const draw = sprites[e.sprite] ?? sprites[e.type] ?? sprites.drone;
-  draw(ctx, R, age, P, e, look);
+  if (e.data?.pose && veil === 1) drawPosed(ctx, draw, R, age, P, e, look, t, OWN_POSE[e.sprite]);
+  else draw(ctx, R, age, P, e, look);
   ctx.restore();
   if (veil < 0.5 || reveal < 0.4) return;
 

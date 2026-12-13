@@ -2,7 +2,8 @@
 // 어둠 속에서도 착탄 표시와 장판 예고는 보이므로, 직선탄과 예고 장판만 쓴다.
 import { TAU } from '../../core/shared.js';
 import { createBoss, windowCmd, calmWindow } from '../boss.js';
-import { amount, pace, aimed, ring, wall, zone, crossBeam, safeX, safeY, predict, pressure, fierce, huntClear } from '../patterns.js';
+import { amount, pace, aimed, wall, zone, crossBeam, safeX, safeY, predict, pressure, fierce, huntClear, shot, rotatingBeam } from '../patterns.js';
+import { moveTo, pose, acting } from '../network.js';
 
 const COLOR = '#2ed573';
 
@@ -12,14 +13,73 @@ const dim = (w, e, value) => {
   e.data.dark = value;
 };
 
-// 대기 전력: 플레이어를 둘러싸는 고리
-function* standby(w, e) {
+// 전원 기호 ⏻: 위가 트인 고리와 세로 획이 한꺼번에 도착한다. 고리 안, 획 옆이 안전하다.
+export const SYMBOL_R = 145;
+function symbol(w, e, cx, cy, R, rot, color) {
+  const up = -Math.PI / 2 + rot;
+  const gap = 1.15;
+  const n = amount(w, 20, 14);
+  for (let i = 0; i <= n; i++) {
+    const a = up + gap / 2 + (i / n) * (TAU - gap);
+    shot(w, e, cx + Math.cos(a) * R, cy + Math.sin(a) * R, 1.9, { color, r: 11 });
+  }
+  for (let i = 0; i < 6; i++) {
+    const k = R * (0.05 + i * 0.26);
+    shot(w, e, cx + Math.cos(up) * k, cy + Math.sin(up) * k, 1.9, { color: '#ffffff', r: 11 });
+  }
+}
+
+function* symbols(w, e) {
+  for (let i = 0; i < 3; i++) {
+    while (!huntClear(w, 'snipe')) yield 0.25;
+    yield* acting(e, 'charge', 0.5);
+    const aim = predict(w, 0.7, 1, i % 2 ? 'linear' : 'now');
+    symbol(w, e, aim.x, aim.y, SYMBOL_R + (i % 2) * 40, w.rng.range(-0.8, 0.8), i % 2 ? '#eccc68' : '#7bed9f');
+    yield pace(w, 0.9);
+  }
+}
+
+// 껐다 켜기: 사라진 자리와 다른 곳에서 켜지며, 새 자리에서 전류 케이블이 화면을 훑는다.
+export const SURGE_WARN = 1.2;
+function* blink(w, e) {
+  let side = e.x > 0 ? -1 : 1;
+  for (let i = 0; i < 2; i++) {
+    while (!huntClear(w, 'strike')) yield 0.25;
+    yield* acting(e, 'charge', 0.5);
+    const { halfW, halfH } = w.bounds;
+    const fy = w.rng.range(-0.5, -0.2);
+    w.emit('flash', { color: '#000000', duration: 0.3 });
+    w.emit('sfx', { name: 'powerdown' });
+    moveTo(e, w, side * 0.7, fy);
+    Object.assign(e, { x: e.data.override.x, y: e.data.override.y });
+    w.emit('fx', { kind: 'explosion', x: e.x, y: e.y, z: e.z, color: COLOR, size: 90 });
+    // 위쪽 모서리에서 내려 긋는다: 케이블보다 앞서 가거나, 끝나는 각도 너머로
+    const px = side * (halfW + 40);
+    const py = -halfH - 40;
+    const down = Math.PI / 2;
+    for (const [from, to] of [[0.05, 0.85]]) {
+      rotatingBeam(w, px, py, down + side * from, down + side * to, { width: 40, warn: SURGE_WARN, active: 1.7, style: 'cable', color: '#eccc68' });
+    }
+    yield SURGE_WARN;
+    w.emit('sfx', { name: 'reboot' });
+    for (let k = 0; k < 3; k++) {
+      aimed(w, e, { n: amount(w, 3), spacing: 75, T: 2.0, color: '#ffffff', r: 12 });
+      pose(e, 'spin', k / 2);
+      yield 0.45;
+    }
+    pose(e, null);
+    yield pace(w, 1.0);
+    side = -side;
+  }
+  e.data.override = null;
+}
+
+function* button(w, e) {
   yield 1.5;
-  let gap = w.rng.range(0, TAU);
-  for (;;) {
-    ring(w, e, { cx: w.player.x, cy: w.player.y, R: 120, n: amount(w, 14), gapAt: gap, gapW: 1.4, T: 2.5, color: '#7bed9f', r: 12 });
-    gap += 1.1;
-    yield pace(w, 1.15);
+  const moves = [symbols, blink];
+  for (let k = e.phase; ; k++) {
+    yield* moves[k % moves.length](w, e);
+    yield pace(w, 0.8);
   }
 }
 
@@ -31,7 +91,7 @@ function* sparks(w) {
     const aim = predict(w, 0.95, 1, k % 3 === 2 ? 'now' : 'curve');
     zone(w, aim.x, aim.y, 70, { warn: 1.3, color: '#eccc68' });
     if (k % 3 === 1) crossBeam(w, aim.x, aim.y, w.rng.range(0, Math.PI), { width: 34, warn: 1.6, color: '#eccc68' });
-    yield pace(w, 1.15);
+    yield pace(w, 2.8);
   }
 }
 
@@ -73,9 +133,9 @@ function* reboot(w, e) {
 }
 
 const layers = () => [
-  sparks,
-  pressure({ cycle: 1.2, color: '#7bed9f' }),
-  fierce(['cage', 'snipe', 'cut'], { every: 0.5, delay: 2.5 })
+  button, sparks,
+  pressure({ cycle: 2.2, color: '#7bed9f' }),
+  fierce(['cage', 'snipe', 'cut'], { every: 0.65, delay: 2.5 })
 ];
 
 const base = createBoss({
@@ -88,17 +148,17 @@ const base = createBoss({
   phases: [
     {
       name: '절전 「SLEEP」', hint: '커서가 손전등이 된다', hp: 560, time: 48,
-      scripts: [standby, ...layers()],
+      scripts: [...layers()],
       enter(w, e) { dim(w, e, 0.7); }
     },
     {
       name: '전원 차단 「SHUTDOWN」', hint: '표시와 예고는 어둠 속에서도 보인다', hp: 600, time: 48,
-      scripts: [standby, shrink, ...layers()],
+      scripts: [shrink, ...layers()],
       enter(w, e) { dim(w, e, 0.9); }
     },
     {
       name: '강제 재부팅 「REBOOT」', hp: 640, time: 58,
-      scripts: [standby, reboot, ...layers()],
+      scripts: [reboot, ...layers()],
       enter(w, e) {
         calmWindow(w);
         dim(w, e, 0.9);
@@ -111,6 +171,9 @@ export const power = {
   ...base,
   update(e, dt, w) {
     base.update(e, dt, w);
-    if (e.data.state !== 'fight') e.data.dark = 0;
+    if (e.data.state !== 'fight') {
+      e.data.dark = 0;
+      e.data.pose = null;
+    }
   }
 };

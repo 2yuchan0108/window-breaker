@@ -2,17 +2,66 @@
 import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
 import { setup, hover } from './enemies.js';
 import { spawnAd, closeAds } from './overlays.js';
-import { pace, aimed, farFrom, shot, safeX, safeY, flightTime, noteWall } from './patterns.js';
+import { pace, aimed, farFrom, shot, safeX, safeY, flightTime, noteWall, amount, zone, huntClear } from './patterns.js';
+
+// ── 보스 고유 공격의 연출 도우미 (network/hardware/database 보스 공용) ──
+// 다른 장판·벽·쿼리와 겹치지 않을 때까지 기다린다.
+export function* ready(w) {
+  while (!huntClear(w, 'strike')) yield 0.25;
+}
+export const asking = (w) => !!(w.query || w.queryPending);
+// (fx,fy) 는 이동 영역에 대한 비율
+export function moveTo(e, w, fx, fy, z = 700) {
+  e.data.override = { x: fx * w.bounds.halfW, y: fy * w.bounds.halfH, z };
+}
+export const pose = (e, name, t = 0) => { e.data.pose = name ? { name, t: clamp(t, 0, 1) } : null; };
+// sec 초 동안 자세를 0→1 로. step(u) 로 같은 박자의 움직임을 얹는다.
+export function* acting(e, name, sec, step) {
+  let t = 0;
+  yield (dt) => {
+    t += dt;
+    const u = Math.min(1, t / sec);
+    pose(e, name, u);
+    step?.(u);
+    return u >= 1;
+  };
+  pose(e, null);
+}
 
 const AD_EVERY = 2.5;
 let serial = 0;
 
-// ── 스팸: 죽을 때까지 바탕화면에 광고창을 뿌린다. ──
+// ── 스팸: 죽을 때까지 바탕화면에 광고창을 뿌린다. 봉투를 열어 광고 조각을 흩고 몸통으로 들이받는다. ──
+export const SPAM_DASH = 1.1; // 돌진 예고
 function* spamFire(e, w) {
   yield 1.2;
   for (;;) {
-    aimed(w, e, { n: 1, T: 2.2, color: '#ff9ff3', r: 12 });
-    yield pace(w, 2.2);
+    yield* acting(e, 'open', 0.7);
+    const n = amount(w, 5, 3);
+    const gap = w.rng.int(0, n - 1); // 조각 하나 자리는 비어 있다
+    for (let i = 0; i < n; i++) {
+      if (i === gap) continue;
+      const k = i - (n - 1) / 2;
+      shot(w, e, w.player.x + k * 85, w.player.y + Math.abs(k) * 22, 2.1, { kind: 'shard', color: '#ff9ff3', r: 12 });
+    }
+    yield pace(w, 1.6);
+    while (asking(w)) yield 0.25;
+    const { x, y } = w.player;
+    const from = { x: e.x, y: e.y, z: e.z };
+    zone(w, x, y, 58, { warn: SPAM_DASH, active: 0.25, color: '#ff9ff3' });
+    // 예고 원으로 내리꽂았다가 튕겨 돌아온다
+    let t = 0;
+    yield (dt) => {
+      t += dt;
+      const u = Math.min(1, t / (SPAM_DASH * 2));
+      const k = Math.sin(u * Math.PI) ** 2;
+      pose(e, 'dash', u);
+      e.data.lunge = { x: lerp(from.x, x, k), y: lerp(from.y, y, k), z: lerp(from.z, 130, k) };
+      return u >= 1;
+    };
+    e.data.lunge = null;
+    pose(e, null);
+    yield pace(w, 1.2);
   }
 }
 
@@ -25,6 +74,7 @@ const spam = {
   },
   update(e, dt, w) {
     if (!hover(e, dt, w, spamFire) || w.state !== 'playing') return;
+    if (e.data.lunge) Object.assign(e, e.data.lunge);
     e.data.ad -= dt;
     if (e.data.ad > 0) return;
     e.data.ad = AD_EVERY;
@@ -33,15 +83,16 @@ const spam = {
   onDeath: (e, w) => closeAds(w, e.data.id)
 };
 
-// ── 패킷: 줄지어 가로지르며 조준탄. ──
+// ── 패킷: 한 회선(물결)을 따라 줄지어 흘러가며, 같은 지점을 지날 때 차례로 쏜다. ──
 const CROSS = 6.5;
+const PORTS = [-0.55, 0, 0.55]; // 쏘는 지점 (halfW 비율, 진행 방향 기준)
 
 const packet = {
   hp: 6, r: 26, score: 120, sprite: 'packet', color: '#48dbfb',
   dropTable: { score: 0.3, power: 0.06 },
   init(e, w, o) {
     setup(e, w, o);
-    Object.assign(e.data, { dir: o.dir ?? 1, t: -(o.wait ?? 0), shoot: 1.2 });
+    Object.assign(e.data, { dir: o.dir ?? 1, t: -(o.wait ?? 0), port: 0 });
     Object.assign(e, { x: -e.data.dir * w.bounds.halfW * 1.3, y: e.data.fy * w.bounds.halfH * 0.8, z: 620 });
   },
   update(e, dt, w) {
@@ -49,12 +100,13 @@ const packet = {
     d.t += dt;
     const u = Math.max(0, d.t) / CROSS;
     e.x = d.dir * (u * 2.6 - 1.3) * w.bounds.halfW;
-    e.y = clamp(d.fy * w.bounds.halfH * 0.8 + Math.sin(u * 9) * 24, -w.bounds.halfH, w.bounds.halfH);
+    // 모두 같은 곡선 위를 흐른다
+    const bend = Math.sin((e.x / w.bounds.halfW) * Math.PI * 1.4) * w.bounds.halfH * 0.22;
+    e.y = clamp(d.fy * w.bounds.halfH * 0.8 + bend, -w.bounds.halfH, w.bounds.halfH);
     if (u >= 1) { e.dead = true; return; }
-    if (d.t < 0 || w.state !== 'playing' || Math.abs(e.x) > w.bounds.halfW) return;
-    d.shoot -= dt;
-    if (d.shoot > 0) return;
-    d.shoot = pace(w, 2.6);
+    if (d.t < 0 || w.state !== 'playing' || d.port >= PORTS.length) return;
+    if (d.dir * e.x < PORTS[d.port] * w.bounds.halfW) return;
+    d.port++;
     aimed(w, e, { n: 1, T: 1.8, kind: 'needle', color: '#48dbfb', r: 11 });
   }
 };

@@ -58,14 +58,73 @@ export function hover(e, dt, w, behaviour) {
   return true;
 }
 
+// ── 보스 연출 도구 ──
+// 자세 연출을 sec 초에 걸쳐 진행한다(렌더러가 e.data.pose 를 읽는다).
+export function* pose(e, name, sec) {
+  let t = 0;
+  yield (dt) => {
+    t += dt;
+    e.data.pose = { name, t: Math.min(1, t / sec) };
+    return t >= sec;
+  };
+  e.data.pose = null;
+}
+
+// 전투가 아닌 상태에서는 자세를 풀어 준다.
+export const calmPose = (boss) => ({
+  ...boss,
+  update(e, dt, w) {
+    boss.update(e, dt, w);
+    if (e.data.state !== 'fight') e.data.pose = null;
+  }
+});
+
+// 화면에 보이는 위치를 플레이어 평면 좌표로. 보스 몸에서 뻗는 장판의 시작점.
+export function onPlane(e) {
+  const s = VIEW.FOCAL / (VIEW.FOCAL + e.z);
+  return { x: e.x * s, y: e.y * s };
+}
+
+// 평면의 (x,y) 위에 겹쳐 보이도록 z 깊이의 보스 목표 위치를 구한다.
+export function above(x, y, z) {
+  const k = (VIEW.FOCAL + z) / VIEW.FOCAL;
+  return { x: x * k, y: y * k, z };
+}
+
 // ── 행동 스크립트 ──
 function* droneFire(e, w) {
-  yield w.rng.range(0.2, 1.2);
+  // 편대의 왼쪽부터 차례로 쏜다
+  yield 0.2 + (clamp(e.data.fx, -1, 1) + 1) * 0.45;
   for (let k = 0; ; k++) {
     // 평소엔 한두 발, 세 번째마다 부채꼴
     aimed(w, e, { n: k % 3 === 2 ? amount(w, 3, 2) : amount(w, 1), spacing: 80, T: 2.2, color: '#ff4d8d', r: 12 });
     yield pace(w, 1.3);
   }
+}
+
+// 편대 비행: 대열을 유지한 채 좌우로 화면을 훑는다.
+function flyFormation(e, dt, w) {
+  if (!hover(e, dt, w)) return;
+  const d = e.data;
+  const t = d.t - d.enter;
+  const sweep = Math.min(1, d.bob / 24); // 흔들림이 없는 드론은 제자리
+  const k = Math.min(1, t) * sweep; // 도착 자리에서 부드럽게 출발
+  const { halfW, halfH } = w.bounds;
+  e.x = clamp(lerp(homeX(e, w), homeX(e, w) * 0.75 + Math.sin(t * 0.8) * halfW * 0.24, k), -halfW, halfW);
+  e.y = clamp(homeY(e, w) + Math.sin(t * 2.2 + d.fx * 2.5) * 30 * k, -halfH, halfH);
+  if (e.z >= FIRE_MIN_Z && w.state === 'playing') {
+    d.script ??= createScript(droneFire(e, w));
+    d.script.update(dt);
+  }
+}
+
+// 분열 조각: 흩어졌다가 태어난 자리로 다시 뭉치기를 되풀이한다.
+function regroup(e, dt, w) {
+  if (!hover(e, dt, w, splitletFire)) return;
+  const d = e.data;
+  const k = 0.1 + 0.9 * (0.5 + 0.5 * Math.cos((d.t - d.enter) * 2.1));
+  e.x = lerp(d.sx, homeX(e, w), k);
+  e.y = lerp(d.sy, homeY(e, w), k);
 }
 
 function* turretFire(e, w) {
@@ -137,9 +196,9 @@ function* splitletFire(e, w) {
 
 // ── 타입 ── (hp 는 파워 1 에서 초당 약 24 피해 기준)
 const drone = {
-  hp: 8, r: 30, score: 100, sprite: 'drone', color: '#ff6b9d',
+  hp: 7, r: 30, score: 100, sprite: 'drone', color: '#ff6b9d',
   init: (e, w, o) => setup(e, w, o, { hz: 560, stay: 9 }),
-  update: (e, dt, w) => { hover(e, dt, w, droneFire); }
+  update: flyFormation
 };
 
 const charger = {
@@ -201,7 +260,7 @@ const splitlet = {
   hp: 5, r: 22, score: 60, sprite: 'splitlet', color: '#e0aaff',
   dropTable: { score: 0.3 },
   init: (e, w, o) => setup(e, w, o, { hz: 560, enter: 0.6, stay: 6, bob: 18 }),
-  update: (e, dt, w) => { hover(e, dt, w, splitletFire); }
+  update: regroup
 };
 
 const sniper = {

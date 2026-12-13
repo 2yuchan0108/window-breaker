@@ -2,8 +2,8 @@
 // 조각(창)마다 다른 "작업"이 동시에 돌아가고, 분열 중에도 내 조각 안에서 피할 수 있어야 한다.
 import { VIEW, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd, calmWindow } from '../boss.js';
-import { spawnPackets, spawnFiber, flock } from '../network.js';
-import { pace, amount, aimed, ring, zone, beam, shot, pressure, hunter, fierce, ZONERS, gated } from '../patterns.js';
+import { spawnPackets, spawnFiber, flock, ready, moveTo, pose, acting } from '../network.js';
+import { pace, amount, ring, zone, beam, shot, pressure, fierce, movingZone, rotatingBeam } from '../patterns.js';
 
 export const SPLIT_GAP = 56;
 export const SPLIT_WARN = 2;
@@ -65,6 +65,59 @@ const TASKS = [
 const middle = (r) => ({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 });
 const within = (p, r) => p.x >= r.x0 - 1 && p.x <= r.x1 + 1 && p.y >= r.y0 - 1 && p.y <= r.y1 + 1;
 
+// ── 온전한 창에서의 고유 공격 ──
+export const SNIP_OPEN = 0.34; // 가위를 벌린 각(라디안, 한쪽)
+const SNIP_WARN = 1.15;
+const SNIP_CUT = 0.75;
+
+// 가위질: 창 가장자리에서 벌어진 두 날이 닫힌다. 날 바깥으로 빠지면 안전하다.
+function* scissors(w, e) {
+  const { halfW, halfH } = w.bounds;
+  let side = w.player.x > 0 ? -1 : 1;
+  for (let i = 0; i < 3; i++) {
+    yield* ready(w);
+    const vertical = i === 1; // 두 번째는 위에서 아래로
+    const px = vertical ? clamp(w.player.x, -halfW, halfW) : side * (halfW + 50);
+    const py = vertical ? -halfH - 50 : clamp(w.player.y, -halfH, halfH);
+    const base = vertical ? Math.PI / 2 : side > 0 ? Math.PI : 0;
+    const length = (vertical ? halfH : halfW) * 2 + 160;
+    for (const s of [-1, 1]) {
+      rotatingBeam(w, px, py, base + s * SNIP_OPEN, base + s * 0.015, { length, width: 30, warn: SNIP_WARN, active: SNIP_CUT, style: 'blade', color: COLOR });
+    }
+    moveTo(e, w, clamp(px / halfW, -0.8, 0.8), clamp(py / halfH, -0.6, 0.5), 620);
+    yield* acting(e, 'open', SNIP_WARN);
+    w.emit('sfx', { name: 'split' });
+    yield* acting(e, 'slam', SNIP_CUT);
+    side = -side;
+    yield pace(w, 0.35);
+  }
+  e.data.override = null;
+}
+
+// 떠다니는 작은 창: 가장자리에서 들어와 지금 자리를 지나 반대편으로 빠진다.
+function* popups(w, e) {
+  const { halfW, halfH } = w.bounds;
+  w.emit('banner', { title: '백그라운드 창', subtitle: '지나가는 길에서 비켜라', duration: 1.3, style: 'spell' });
+  for (let i = 0; i < 6; i++) {
+    yield () => !w.query;
+    const { x: tx, y: ty } = w.player;
+    const side = i % 2 ? 1 : -1;
+    const x0 = side * (halfW + 40);
+    const y0 = w.rng.range(-halfH, halfH * 0.4);
+    const x1 = -x0;
+    const k = (x1 - x0) / (Math.abs(tx - x0) < 60 ? side * -60 : tx - x0);
+    const y1 = clamp(y0 + (ty - y0) * k, -halfH - 150, halfH + 150);
+    movingZone(w, (u) => ({ x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * u, r: 46 }),
+      { warn: 1.0, active: 2.0, style: 'disc', color: i % 2 ? '#48dbfb' : COLOR });
+    moveTo(e, w, side * 0.55, y0 / halfH * 0.6, 700);
+    pose(e, 'spin', i / 5);
+    yield pace(w, 0.55);
+  }
+  pose(e, null);
+  e.data.override = null;
+  yield 1.6;
+}
+
 // 점선 예고 → 분열 → 조각마다 작업 → 합치기
 function* splitOnce(w, e, axes, { ticks, beat, k }) {
   e.data.splitting = true;
@@ -83,6 +136,9 @@ function* splitOnce(w, e, axes, { ticks, beat, k }) {
   w.emit('shake', { power: 12, duration: 0.4 });
   yield 0.5;
   for (let i = 0; i < ticks; i++) {
+    // 작업을 옮겨 다니며 본체도 창 사이를 뛰어다닌다
+    moveTo(e, w, (i % 2 ? 0.55 : -0.55), (i % 4 < 2 ? -0.35 : 0.2), 720);
+    pose(e, 'dash', (i % 2) * 0.5 + 0.25);
     const all = pieces(w, cut);
     all.forEach((r, j) => {
       const mine = within(w.player, r);
@@ -94,6 +150,8 @@ function* splitOnce(w, e, axes, { ticks, beat, k }) {
     yield pace(w, beat);
   }
   yield 0.9;
+  pose(e, null);
+  e.data.override = null;
   w.unsplit();
   e.data.splitting = false;
   w.emit('sfx', { name: 'split' });
@@ -108,7 +166,7 @@ function multitasking({ chain, ticks, beat, rest, swarm = false }) {
         yield* splitOnce(w, e, axes, { ticks, beat, k: k + i });
         yield 0.5;
       }
-      aimed(w, e, { n: 5, spacing: 80, T: 2.0, color: COLOR, r: 12 });
+      yield* (k % 2 ? popups : scissors)(w, e);
       // 4분할 단계: 창이 합쳐진 틈에 알림(새 떼)이 몰려온다
       if (swarm && k % 2 === 1) yield* flock(w, { share: 0.7 });
       else yield rest;
@@ -118,11 +176,8 @@ function multitasking({ chain, ticks, beat, rest, swarm = false }) {
 
 const layers = () => [
   // 분열 중에도 압박은 이어진다(조각 안에서 피할 수 있는 조준 계열만)
-  pressure({ cycle: 1.3, color: '#ffe8bd' }),
-  fierce(['cage', 'snipe'], { every: 0.9, delay: 2 }),
-  // 창이 온전할 때는 퇴로 차단과 장판이 더해진다
-  gated('splitting', hunter(['cut', 'pincer'], { every: 0.7, delay: 1 })),
-  gated('splitting', fierce(ZONERS, { every: 1.0, delay: 2 }))
+  pressure({ cycle: 2.0, color: '#ffe8bd' }),
+  fierce(['cage', 'snipe'], { every: 1.0, delay: 2 })
 ];
 
 const base = createBoss({
@@ -154,6 +209,9 @@ export const multitask = {
   ...base,
   update(e, dt, w) {
     base.update(e, dt, w);
-    if (e.data.state !== 'fight') e.data.splitting = false;
+    if (e.data.state !== 'fight') {
+      e.data.splitting = false;
+      e.data.pose = null;
+    }
   }
 };
