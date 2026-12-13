@@ -21,7 +21,7 @@ function doors(w, { vertical = false, center, gap = 170, warn = 1.1, active = 1.
       return vertical
         ? { x1: -halfW - 60, y1: k, x2: halfW + 60, y2: k }
         : { x1: k, y1: -halfH - 60, x2: k, y2: halfH + 60 };
-    }, { width: DOOR_W, warn, active, style: 'bar', color });
+    }, { width: DOOR_W, warn, active, style: 'gate', color });
   }
 }
 
@@ -38,7 +38,7 @@ function shutter(w, { dir, hole, gap = 180, warn = 1.1, active = 1.7 }) {
   const { halfW, halfH } = w.bounds;
   const y = (u) => dir * lerp(-halfH - 20, halfH + 20, u);
   for (const [x1, x2] of [[-halfW - 60, hole - gap / 2], [hole + gap / 2, halfW + 60]]) {
-    movingBeam(w, (u) => ({ x1, y1: y(u), x2, y2: y(u) }), { width: 36, warn, active, style: 'bar', color: '#8ecae6' });
+    movingBeam(w, (u) => ({ x1, y1: y(u), x2, y2: y(u) }), { width: 36, warn, active, style: 'gate', color: '#8ecae6' });
   }
 }
 
