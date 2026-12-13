@@ -1,17 +1,25 @@
 // 스테이지 4 「데이터베이스」 구역의 몹: 중복 데이터, 인덱스, NULL, SQL 인젝션(과 주사기).
-import { VIEW, TAU, clamp } from '../core/shared.js';
+import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
 import { setup, hover } from './enemies.js';
 import { amount, pace, aimed, ring, zone, predict } from './patterns.js';
+import { pose, asking } from './network.js';
 
 // ── 중복 데이터: 두 마리가 대칭으로 움직인다. 하나만 없애면 남은 쪽이 되살린다. ──
 export const DUPE_REVIVE = 3.0;
 
-function* dupeFire(e, w) {
-  yield e.data.second ? 1.5 : 0.7;
-  for (;;) {
-    aimed(w, e, { n: amount(w, 2), spacing: 70, T: 2.1, color: '#e0b3ff', r: 12 });
-    yield pace(w, 1.7);
-  }
+export const DUPE_VOLLEY = 1.9;
+
+// 거울 움직임과 동시 사격. 시계(w.t)를 함께 써서 되살아난 쪽도 바로 박자가 맞는다.
+function mirror(e, dt, w) {
+  const d = e.data;
+  const side = Math.sign(d.fx) || 1;
+  const a = w.t * 1.5 + d.phase;
+  e.x = clamp(d.fx * w.bounds.halfW * 0.85 + side * Math.sin(a) * 110, -w.bounds.halfW, w.bounds.halfW);
+  e.y = clamp(d.fy * w.bounds.halfH * 0.85 + Math.sin(a * 2) * 60, -w.bounds.halfH, w.bounds.halfH);
+  const beat = Math.floor(w.t / pace(w, DUPE_VOLLEY));
+  if (beat === d.beat) return;
+  if (d.beat !== null) aimed(w, e, { n: amount(w, 2), spacing: 70, T: 2.1, color: '#e0b3ff', r: 12 });
+  d.beat = beat;
 }
 
 const dupe = {
@@ -20,7 +28,7 @@ const dupe = {
   init(e, w, o) {
     const fx = o.fx || -0.4;
     setup(e, w, { ...o, fx }, { hz: 580, stay: 12 });
-    Object.assign(e.data, { pair: null, revive: 0, second: !!o.twinOf });
+    Object.assign(e.data, { pair: null, revive: 0, beat: null });
     if (o.twinOf) {
       e.data.pair = o.twinOf;
       e.data.phase = o.twinOf.data.phase;
@@ -29,9 +37,11 @@ const dupe = {
     }
   },
   update(e, dt, w) {
-    if (!hover(e, dt, w, dupeFire)) return;
+    if (!hover(e, dt, w)) return;
+    if (w.state !== 'playing') return;
+    mirror(e, dt, w);
     const d = e.data;
-    if (d.revive <= 0 || w.state !== 'playing') return;
+    if (d.revive <= 0) return;
     d.revive -= dt;
     if (d.revive > 0) return;
     d.revive = 0;
@@ -116,17 +126,34 @@ export const CONFUSE_TIME = 3;
 const SYRINGE_T = 1.9;
 const COMMIT_Z = 90;  // 여기부터 직선. 코앞까지 따라오므로 쏘거나 대시해야 피한다
 
+export const STAB_WARN = 1.15;
+
 function* injectorFire(e, w) {
   yield 0.8;
   for (;;) {
     // 쿼리를 읽는 동안에는 찌르지 않는다
-    while (w.query || w.queryPending) yield 0.25;
+    while (asking(w)) yield 0.25;
     // 몸통을 겨눈 탄에 바로 맞아 사라지지 않게 양옆으로 벌려서 던진다
     for (const side of [-1, 1]) w.spawnEnemy('syringe', { x: e.x + side * 170, y: e.y - 40, z: e.z });
     w.emit('sfx', { name: 'inject' });
-    yield 1.0;
-    aimed(w, e, { n: amount(w, 3), spacing: 90, T: 2.1, color: '#7bed9f', r: 11 });
-    yield pace(w, 2.4);
+    yield 2.4;
+    while (asking(w)) yield 0.25;
+    // 다가와 찌르고 물러난다
+    const { x, y } = w.player;
+    const from = { x: e.x, y: e.y, z: e.z };
+    zone(w, x, y, 54, { warn: STAB_WARN, active: 0.2, color: '#7bed9f' });
+    let t = 0;
+    yield (dt) => {
+      t += dt;
+      const u = Math.min(1, t / (STAB_WARN * 2));
+      const k = Math.sin(u * Math.PI) ** 3;
+      pose(e, 'dash', u);
+      e.data.lunge = { x: lerp(from.x, x, k), y: lerp(from.y, y, k), z: lerp(from.z, 160, k) };
+      return u >= 1;
+    };
+    e.data.lunge = null;
+    pose(e, null);
+    yield pace(w, 1.6);
   }
 }
 
@@ -135,7 +162,7 @@ const injector = {
   dropTable: ['score', 'power'],
   init: (e, w, o) => setup(e, w, o, { hz: 640, stay: 12 }),
   update(e, dt, w) {
-    hover(e, dt, w, injectorFire);
+    if (hover(e, dt, w, injectorFire) && e.data.lunge) Object.assign(e, e.data.lunge);
   }
 };
 
