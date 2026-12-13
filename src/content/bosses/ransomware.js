@@ -9,7 +9,7 @@ import { amount, pace, wall, zone, aimed, predict, safeX, safeY, pressure, halo,
 
 export const RANSOM_TIME = 90;
 export const RANSOM_PENALTY = 3;
-export const RANSOM_GOAL = 1220;
+export const RANSOM_GOAL = 1450;
 export const BODY_POINTS = 0.74; // 본체에 준 피해 1 당
 export const FILE_POINTS = 36;   // 암호화 파일 하나
 const GOAL_SCALE = { easy: 1, normal: 1, hard: 0.9 };
@@ -247,7 +247,7 @@ export const ransomware = {
       name: 'RANSOMWARE', title: '파일을 인질로 잡은 자', gauge: true, phase: 0, phaseCount: PHASE_NAMES.length,
       phaseName: '', phaseHp: goal, phaseMaxHp: goal, timeLeft: RANSOM_TIME, invulnerable: true
     });
-    e.data = { state: 'intro', t: 0, pt: 0, scripts: [], override: null, boom: 0 };
+    e.data = { state: 'intro', t: 0, pt: 0, scripts: [], override: null, boom: 0, gap: { aim: 1.0, hunt: 0.9 } };
     e.x = 0; e.y = -w.bounds.halfH * 0.3; e.z = VIEW.Z_FAR;
     clearOverlays(w, ['ransom']);
     const o = {

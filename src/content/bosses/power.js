@@ -139,6 +139,7 @@ const layers = () => [
 ];
 
 const base = createBoss({
+  gap: { aim: 0.9, hunt: 0.7 }, // 노리는 탄 간격 (작을수록 자주)
   name: 'POWER',
   title: '모든 것을 끄는 버튼',
   sprite: 'boss_power',

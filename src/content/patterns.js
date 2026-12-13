@@ -457,15 +457,15 @@ export function* pressureLoop(w, source, { cycle = 1.4, delay = 0.8, color = '#f
     yield Math.max(0.2, pace(w, cycle) - 0.6);
   }
 }
-export const pressure = (opt = {}) => (w, e) => pressureLoop(w, () => muzzle(e), { ...opt, cycle: (opt.cycle ?? 1.4) * COMMON_SPACING });
+export const pressure = (opt = {}) => (w, e) => pressureLoop(w, () => muzzle(e), { ...opt, cycle: (opt.cycle ?? 1.4) * gapOf(e, 'aim') });
 
 const muzzle = (e) => ({ x: e.x, y: e.y, z: Math.max(e.z, 750) }); // 돌진 중에도 코앞에서 쏘지 않는다
-export const hunter = (types, opt = {}) => (w, e) => huntLoop(w, () => muzzle(e), types, { ...opt, every: (opt.every ?? 1) * COMMON_SPACING });
+export const hunter = (types, opt = {}) => (w, e) => huntLoop(w, () => muzzle(e), types, { ...opt, every: (opt.every ?? 1) * gapOf(e, 'hunt') });
 
 // 최종 스테이지의 추적 층. 간격에 난이도별 heat 를 곱하고, 예고 장판(strike/rail) 층을 따로 얹는다.
 export const heated = (w, every) => every * (w.diff.heat ?? 1);
 export const fierce = (types, { every = 1, delay } = {}) => (w, e) =>
-  huntLoop(w, () => muzzle(e), types, { every: heated(w, every * COMMON_SPACING), delay });
+  huntLoop(w, () => muzzle(e), types, { every: heated(w, every * gapOf(e, 'hunt')), delay });
 export const ZONERS = ['strike', 'rail'];
 
 // e.data[flag] 가 참인 동안에는 층을 멈춘다(창 분할, 버퍼링 등).
@@ -540,6 +540,8 @@ export function crossBeam(w, x, y, angle, opt) {
 // ── 보스 고유 공격용 도구 ──
 // 보스에 깔리는 공통층(pressure/hunter/fierce)은 이 배율만큼 드문드문: 고유 공격이 주인공이다.
 export const COMMON_SPACING = 2;
+// 보스마다 다르게: 고유 공격만으로 위협이 약한 보스는 노리는 탄을 더 자주 쏜다
+const gapOf = (e, key) => e?.data?.gap?.[key] ?? COMMON_SPACING;
 
 // 움직이는 선 장판(휩쓰는 레이저, 채찍, 압착판). at(u) 는 u=0..1 에 대한 {x1,y1,x2,y2}.
 // 예고(warn) 동안은 시작 위치에 머물고, 발동하면 active 초에 걸쳐 끝까지 움직인다.

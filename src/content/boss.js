@@ -42,6 +42,7 @@ function startPhase(e, w, spec, index) {
   e.invulnerable = false;
   d.lastHp = hp;
   d.minPhase = spec.minPhase ?? PHASE_MIN;
+  d.gap = spec.gap;
   d.budget = (hp / d.minPhase) * BURST;
   w.emit('banner', { title: phase.name, subtitle: phase.hint ?? '', duration: 2.2, style: 'spell' });
   w.emit('sfx', { name: 'bossPhase' });

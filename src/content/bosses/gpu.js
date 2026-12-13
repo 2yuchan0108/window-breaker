@@ -148,6 +148,7 @@ const layers = () => [
 ];
 
 const base = createBoss({
+  gap: { aim: 0.75, hunt: 0.6 }, // 노리는 탄 간격 (작을수록 자주)
   name: 'GPU',
   title: '화면을 마음대로 그리는 자',
   sprite: 'boss_gpu',
