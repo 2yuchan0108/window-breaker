@@ -3,7 +3,8 @@
 import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import { setup, hover } from '../enemies.js';
-import { amount, pace, aimed, ring, wall, zone, vBeam, hBeam, safeX, safeY, predict, pressure, fierce, huntClear } from '../patterns.js';
+import { ready, asking, moveTo, pose, acting } from '../network.js';
+import { amount, pace, aimed, ring, wall, vBeam, hBeam, safeX, safeY, predict, pressure, fierce, huntClear, movingZone } from '../patterns.js';
 import { queryLoop } from '../query.js';
 
 const COLOR = '#ffd166';
@@ -70,20 +71,60 @@ function backups(every) {
   };
 }
 
-// 증분 백업: 쏜 자리를 기억했다가 잠시 뒤 같은 자리를 다시 친다.
-function* incremental(w, e) {
+// ── 디스크 원반: 지금 자리를 지나 가로지른다. 던진 궤도는 녹화되어 다시 재생된다. ──
+export const DISC_WARN = 1.15;
+const DISC_TIME = 1.8;
+function disc(w, t, color) {
+  movingZone(w, (u) => ({ x: t.x0 + (t.x1 - t.x0) * u, y: t.y0 + (t.y1 - t.y0) * u, r: 60 }),
+    { warn: DISC_WARN, active: DISC_TIME, style: 'disc', color });
+}
+
+function track(w, side) {
+  const { halfW, halfH } = w.bounds;
+  const aim = predict(w, 0.9, 1, 'linear');
+  const x0 = side * (halfW + 40);
+  const y0 = w.rng.range(-halfH * 0.8, halfH * 0.5);
+  const x1 = -x0;
+  const dx = Math.abs(aim.x - x0) < 80 ? -side * 80 : aim.x - x0;
+  return { x0, y0, x1, y1: clamp(y0 + (aim.y - y0) * ((x1 - x0) / dx), -halfH - 120, halfH + 120) };
+}
+
+// 녹화 → 재생. 2페이즈부터는 좌우를 뒤집어 복원한다.
+function* tapes(w, e) {
   yield 1.5;
   for (;;) {
-    const marks = [];
-    for (let i = 0; i < 3; i++) {
-      marks.push(predict(w, 0.9, 1, i % 2 ? 'linear' : 'now'));
-      aimed(w, e, { n: amount(w, 3), spacing: 62, T: 2.0, color: COLOR, r: 12 });
-      yield 0.55;
+    yield* ready(w);
+    const tape = [];
+    w.emit('banner', { title: '● REC', subtitle: '궤도를 기억하라', duration: 1.3, style: 'spell' });
+    let side = w.rng.sign();
+    for (let i = 0; i < 3 && !asking(w); i++) {
+      const t = track(w, side);
+      tape.push(t);
+      moveTo(e, w, side * 0.6, (t.y0 / w.bounds.halfH) * 0.5);
+      yield* acting(e, 'spin', 0.35);
+      disc(w, t, COLOR);
+      for (let k = 0; k < 2; k++) {
+        aimed(w, e, { n: 1, T: 2.0, color: '#ffe29a', r: 12 });
+        yield 0.35;
+      }
+      side = -side;
     }
-    yield 0.9;
-    while (!huntClear(w, 'strike')) yield 0.25;
-    for (const m of marks) zone(w, m.x, m.y, 66, { warn: 1.25, color: '#ff9f43' });
-    yield pace(w, 1.4);
+    e.data.override = null;
+    yield 1.6;
+    yield* ready(w);
+    const flip = e.phase > 0 ? -1 : 1;
+    w.emit('banner', { title: '▶ REPLAY', subtitle: flip < 0 ? '좌우가 뒤집혀 재생된다' : '같은 궤도가 다시 온다', duration: 1.5, style: 'warning' });
+    w.emit('sfx', { name: 'restore' });
+    for (const t of tape) {
+      if (asking(w)) break;
+      moveTo(e, w, Math.sign(t.x0 * flip) * 0.6, (t.y0 / w.bounds.halfH) * 0.5);
+      pose(e, 'spin', 1);
+      disc(w, { ...t, x0: t.x0 * flip, x1: t.x1 * flip }, '#ff9f43');
+      yield 0.45;
+    }
+    pose(e, null);
+    e.data.override = null;
+    yield pace(w, 1.2);
   }
 }
 
@@ -126,12 +167,12 @@ function* fullRestore(w, e) {
 }
 
 const layers = () => [
-  incremental,
-  pressure({ cycle: 1.3, color: '#ffe29a' }),
-  fierce(['cage', 'snipe', 'cut'], { every: 0.65, delay: 2.5 })
+  tapes,
+  pressure({ cycle: 1.6, color: '#ffe29a' }),
+  fierce(['cage', 'snipe', 'cut'], { every: 0.45, delay: 2.5 })
 ];
 
-export const backup = createBoss({
+const base = createBoss({
   name: 'BACKUP SERVER',
   title: '지나간 상태를 되돌리는 자',
   sprite: 'boss_backup',
@@ -147,3 +188,11 @@ export const backup = createBoss({
     }
   ]
 });
+
+export const backup = {
+  ...base,
+  update(e, dt, w) {
+    base.update(e, dt, w);
+    if (e.data.state !== 'fight') e.data.pose = null;
+  }
+};
