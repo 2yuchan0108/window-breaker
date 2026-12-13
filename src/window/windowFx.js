@@ -13,6 +13,10 @@ function snapshot(o) {
     s.text = String(o.text);
     s.left = Math.ceil((o.left ?? 0) * 10) / 10;
     s.total = o.total ?? 0;
+    s.join = o.join;
+    s.rows = o.rows;
+    s.cols = o.cols;
+    s.terms = (o.terms ?? []).map((t) => ({ key: t.key, value: t.value, not: !!t.not }));
   }
   else if (o.kind === 'video') {
     s.progress = Math.round((o.progress ?? 0) * 100) / 100;

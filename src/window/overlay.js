@@ -172,15 +172,39 @@
     body.append(screen, seek, parts.status, parts.list);
   }
 
-  // 조건 문장: 색 이름과 연산어를 색으로 구분해 한눈에 읽히게
-  const WORD_COLORS = { 빨강: '#ff5d73', 파랑: '#4ea8ff', 노랑: '#ffd84d', AND: '#7dffb0', OR: '#7dffb0', NOT: '#ff5d73' };
+  // 조건을 글 대신 그림으로: 행/열은 작은 격자에 칠해서, 색은 도형과 함께 보여 준다
+  const SWATCH = { 빨강: ['#ff5d73', '●'], 파랑: ['#4ea8ff', '■'], 노랑: ['#ffd84d', '▲'] };
+  function chip(term, rows, cols) {
+    const node = el('div', term.not ? 'chip not' : 'chip');
+    if (term.key === '색') {
+      const [color, mark] = SWATCH[term.value] ?? ['#ffffff', '◆'];
+      const big = el('span', 'swatch', mark);
+      big.style.color = color;
+      const name = el('b', '', term.value);
+      name.style.color = color;
+      node.append(big, name);
+    } else {
+      const grid = el('div', 'mini');
+      grid.style.gridTemplateColumns = `repeat(${cols}, 12px)`;
+      for (let r = 1; r <= rows; r++) {
+        for (let c = 1; c <= cols; c++) {
+          grid.append(el('i', ((term.key === '행' ? r : c) === term.value) !== !!term.not ? 'on' : ''));
+        }
+      }
+      // 칠해진 칸이 곧 해당되는 칸 ('아닌' 조건이면 반대로 칠해진다)
+      node.append(grid, el('b', '', `${term.value}${term.key}`));
+    }
+    if (term.not) node.append(el('em', '', '아닌 곳'));
+    return node;
+  }
+
   function buildQuery(msg, body) {
     const line = el('div', 'sentence');
-    for (const word of String(msg.text).replace('DELETE WHERE ', '').split(' ')) {
-      const span = el('span', '', word);
-      if (WORD_COLORS[word]) span.style.color = WORD_COLORS[word];
-      line.append(span);
-    }
+    (msg.terms ?? []).forEach((term, i) => {
+      if (i) line.append(el('span', 'join', msg.join === 'OR' ? '또는' : '겹치는 곳'));
+      line.append(chip(term, msg.rows, msg.cols));
+    });
+    line.append(el('span', 'verb', '삭제'));
     const bar = el('div', 'countdown');
     bar.append((parts.bar = el('span')));
     body.append(line, bar);

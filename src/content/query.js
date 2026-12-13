@@ -7,7 +7,7 @@ export const QUERY_WARN = 0.3;   // 삭제 칸 예고. 길면 문장을 안 읽�
 const ACTIVE = 0.25;
 const NAMES = Object.keys(QUERY_COLORS);
 // 장판이 뜨기 전에 문장을 읽는 시간
-const readTime = (w, level) => (w.diff.density < 0.9 ? 3.2 : w.diff.density > 1.1 ? 2.2 : 2.6) + (level > 2 ? 0.5 : 0);
+const readTime = (w, level) => (w.diff.density < 0.9 ? 5.5 : w.diff.density > 1.1 ? 3.5 : 4.5) + (level > 2 ? 0.5 : 0);
 
 const matches = (cell, t) => {
   const hit = t.key === '색' ? cell.color === t.value : (t.key === '행' ? cell.row : cell.col) === t.value;
@@ -70,7 +70,7 @@ export function makeQuery(w, level) {
     const cond = makeCondition(w, level, cols, rows);
     const deleted = cells.filter((c) => isDeleted(c, cond));
     if (!deleted.length || deleted.length === cells.length) continue;
-    const q = { cols, rows, cells, deleted, text: `DELETE WHERE ${cond.terms.map(termText).join(` ${cond.join} `)}` };
+    const q = { cols, rows, cells, deleted, terms: cond.terms, join: cond.join, text: `DELETE WHERE ${cond.terms.map(termText).join(` ${cond.join} `)}` };
     fallback = q;
     const under = deleted.some((c) => Math.abs(p.x - c.x) <= c.w / 2 && Math.abs(p.y - c.y) <= c.h / 2);
     if (under) return q;
@@ -92,18 +92,14 @@ export function* queryRound(w, level) {
   const view = { text: q.text, left: total, total, cols: q.cols, rows: q.rows, cells: q.cells };
   w.query = view;
   w.queryPending = false;
-  // 읽는 동안에는 탄막을 멈추고 화면의 탄도 치운다. 조건에만 집중할 수 있게.
-  w.clearBullets();
-  w.quiet = true;
   // 조건 팝업 창. 게임 창 바깥, 바로 위에 뜬다.
   makeRoom(w);
   const popup = {
     id: 'query', kind: 'query', x: 0, y: -(w.bounds.halfH + 36) - POPUP_H / 2 - 2, w: 480, h: POPUP_H, t: 0,
-    state: 'read', text: q.text, left: total, total
+    state: 'read', text: q.text, left: total, total, terms: q.terms, join: q.join, rows: q.rows, cols: q.cols
   };
   w.overlays.push(popup);
   const finish = () => {
-    w.quiet = false;
     w.overlays = w.overlays.filter((o) => o !== popup);
   };
   w.emit('sfx', { name: 'query' });
@@ -124,7 +120,7 @@ export function* queryRound(w, level) {
       fired = true;
       w.emit('sfx', { name: 'delete' });
       w.emit('shake', { power: 8, duration: 0.25 });
-      finish(); // 삭제되는 순간부터 탄막이 다시 시작된다
+      finish();
     }
     return t >= total + ACTIVE;
   };
