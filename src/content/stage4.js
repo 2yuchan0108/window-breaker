@@ -1,4 +1,4 @@
-// 스테이지 4 「터미널」: 몹 → 포탈 선택 → 구역(보스 3종) → 터미널 복귀. 네 구역을 모두 깨면 승리.
+// 스테이지 4 「터미널」: 몹 → 포탈 선택 → 구역(보스 3종) → 터미널 복귀. 두 구역을 깨면 최종 보스, 격파하면 승리.
 import { VIEW, clamp } from '../core/shared.js';
 import { createScript } from './script.js';
 import { calmWindow, sweep } from './boss.js';
@@ -28,9 +28,9 @@ export const ZONES = {
     fierce: 0.5
   }
 };
-const OPEN_ZONES = Object.keys(ZONES);
+const ALL_ZONES = Object.keys(ZONES);
+export const REQUIRED_ZONES = 2; // 깨야 하는 구역 수. 나머지 구역은 최종 보스가 흡수한다
 const PORTAL_SPEED = 300;
-const RETURN_Z = 420;
 
 const PORTALS = [
   { id: 'virus', label: '바이러스', color: '#7dff5a', locked: false, fx: -0.6, fy: -0.45 },
@@ -173,18 +173,48 @@ function* runZone(w, flow, source, id, { from = 0, skipFirst = false }, cleared)
   }
 }
 
+// 최종 보스가 흡수하는 구역: 깨지 않은 구역 순서대로. 모자라면(옛 저장 등) 깬 구역에서 앞부터 채운다.
+export function absorbedZones(cleared) {
+  const rest = ALL_ZONES.filter((id) => !cleared.has(id));
+  const done = ALL_ZONES.filter((id) => cleared.has(id));
+  return [...rest, ...done].slice(0, ALL_ZONES.length - REQUIRED_ZONES);
+}
+
+// 최종 보스. 깨지 않은 구역의 능력을 흡수한다.
+function* finalBoss(w, cleared) {
+  w.finalAbsorb = absorbedZones(cleared);
+  sweep(w, true);
+  clearOverlays(w);
+  w.emit('music', { track: 'none' });
+  w.emit('banner', { title: 'WARNING', subtitle: '남은 구역이 흡수되고 있다', duration: 2.6, style: 'warning' });
+  w.emit('sfx', { name: 'warn' });
+  w.spawnItem('life', -90, 40, 800);
+  w.spawnItem('power', 0, 40, 800);
+  w.spawnItem('bomb', 90, 40, 800);
+  yield 2.8;
+  w.emit('music', { track: 'finalBoss' });
+  const boss = w.spawnEnemy('kernel', { x: 0, y: 0, z: VIEW.Z_FAR });
+  yield () => boss.dead;
+  clearOverlays(w);
+  w.player.dashLock = 0;
+  w.player.bombLock = 0;
+}
+
 // 이어하기(world.checkpoint)는 저장 지점부터. world.startBoss(0~2)+startZone 은 테스트용.
 export function* stage4(w, flow, source) {
   const saved = w.checkpoint?.stage === 3 ? w.checkpoint : null;
   const cleared = new Set((saved?.zonesCleared ?? []).filter((id) => ZONES[id]));
   let entry = null;
-  if (Number.isInteger(w.startBoss)) {
+  const toFinal = saved?.zone === 'final';
+  if (toFinal) {
+    // 최종 보스 앞에서 이어하기
+  } else if (Number.isInteger(w.startBoss)) {
     entry = { id: ZONES[w.startZone] ? w.startZone : 'virus', from: clamp(w.startBoss, 0, 2), skipFirst: true };
   } else if (ZONES[saved?.zone]) {
     entry = { id: saved.zone, from: clamp(saved.bossIndex | 0, 0, 2) };
   }
 
-  if (!entry) {
+  if (!entry && !toFinal) {
     setZone(w, 'terminal', '터미널', 'terminal');
     w.emit('banner', { title: 'STAGE 4', subtitle: '터미널', duration: 2.5, style: 'stage' });
     w.emit('sfx', { name: 'glitch' });
@@ -207,7 +237,7 @@ export function* stage4(w, flow, source) {
     }
   }
 
-  while (OPEN_ZONES.some((id) => !cleared.has(id))) {
+  while (!toFinal && (entry || cleared.size < REQUIRED_ZONES)) {
     entry ??= { id: yield* choosePortal(w, cleared) };
     yield* runZone(w, flow, source, entry.id, entry, cleared);
     const done = ZONES[entry.id];
@@ -222,18 +252,19 @@ export function* stage4(w, flow, source) {
     w.emit('sfx', { name: 'portal' });
     w.emit('flash', { color: '#ffffff', duration: 0.5 });
     w.emit('banner', { title: `${done.title} 정화 완료`, subtitle: '터미널로 복귀', duration: 3, style: 'stage' });
-    if (OPEN_ZONES.some((id) => !cleared.has(id))) {
-      w.spawnItem('life', -40, 100, 700);
-      w.spawnItem('life', 40, 100, 700);
-      saveCheckpoint(w, { stage: 3, zone: null, bossIndex: 0, zonesCleared: [...cleared], label: `터미널 · ${done.title} 정화 후` });
-      yield 3;
-    }
+    w.spawnItem('life', -40, 100, 700);
+    w.spawnItem('life', 40, 100, 700);
+    saveCheckpoint(w, { stage: 3, zone: null, bossIndex: 0, zonesCleared: [...cleared], label: `터미널 · ${done.title} 정화 후` });
+    yield 3;
   }
 
-  // 완료 표시를 보여 준 뒤 승리
-  makePortals(w, cleared);
-  yield approach(w, VIEW.Z_FAR, RETURN_Z, PORTAL_SPEED * 1.5);
-  w.emit('sfx', { name: 'portal' });
-  w.emit('banner', { title: '모든 구역 정화 완료', subtitle: '시스템 복구', duration: 3, style: 'stage' });
+  // 두 구역을 깼다: 남은 구역을 흡수한 최종 보스
+  if (!toFinal) {
+    saveCheckpoint(w, { stage: 3, zone: 'final', bossIndex: 0, zonesCleared: [...cleared], label: '터미널 · 최종 보스 앞' });
+  }
+  setZone(w, 'terminal', '터미널', 'terminal');
+  yield* finalBoss(w, cleared);
+  yield 2.5;
+  w.emit('banner', { title: '시스템 복구', subtitle: '터미널 정화 완료', duration: 3, style: 'stage' });
   yield 3.5;
 }
