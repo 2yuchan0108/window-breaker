@@ -58,6 +58,39 @@ export function hover(e, dt, w, behaviour) {
   return true;
 }
 
+// ── 보스 연출 도구 ──
+// 자세 연출을 sec 초에 걸쳐 진행한다(렌더러가 e.data.pose 를 읽는다).
+export function* pose(e, name, sec) {
+  let t = 0;
+  yield (dt) => {
+    t += dt;
+    e.data.pose = { name, t: Math.min(1, t / sec) };
+    return t >= sec;
+  };
+  e.data.pose = null;
+}
+
+// 전투가 아닌 상태에서는 자세를 풀어 준다.
+export const calmPose = (boss) => ({
+  ...boss,
+  update(e, dt, w) {
+    boss.update(e, dt, w);
+    if (e.data.state !== 'fight') e.data.pose = null;
+  }
+});
+
+// 화면에 보이는 위치를 플레이어 평면 좌표로. 보스 몸에서 뻗는 장판의 시작점.
+export function onPlane(e) {
+  const s = VIEW.FOCAL / (VIEW.FOCAL + e.z);
+  return { x: e.x * s, y: e.y * s };
+}
+
+// 평면의 (x,y) 위에 겹쳐 보이도록 z 깊이의 보스 목표 위치를 구한다.
+export function above(x, y, z) {
+  const k = (VIEW.FOCAL + z) / VIEW.FOCAL;
+  return { x: x * k, y: y * k, z };
+}
+
 // ── 행동 스크립트 ──
 function* droneFire(e, w) {
   yield w.rng.range(0.2, 1.2);
