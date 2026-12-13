@@ -129,6 +129,7 @@ function* watchdogBarrage(w, e) {
   for (;;) {
     yield* kill(w, e, side);
     e.data.override = null;
+    yield 0.8;
     lattice(w, { parity, T: 3.0, color: '#8338ec' });
     parity ^= 1;
     yield pace(w, 2.2);
@@ -174,7 +175,7 @@ function* killProcess(w, e) {
     for (let i = 0; i < 2; i++) {
       yield* kill(w, e, side);
       side = -side;
-      yield 0.2;
+      yield 0.9;
     }
     yield* fork(w, e);
     e.data.override = null;
@@ -193,7 +194,7 @@ function* panicSpiral(w, e) {
   let rot = 0;
   let dir = 1;
   for (;;) {
-    for (let i = 0; i < amount(w, 12); i++) {
+    for (let i = 0; i < amount(w, 9); i++) {
       spokes(w, e, {
         cx: w.player.x * 0.6, cy: w.player.y * 0.6, arms: 4, radii: [90, 230], rot, twist: 0.35 * dir,
         T: 2.4, color: '#ff006e', r: 11
@@ -202,7 +203,7 @@ function* panicSpiral(w, e) {
       yield 0.26;
     }
     dir = -dir;
-    yield 3.2;
+    yield 3.8;
   }
 }
 
@@ -211,7 +212,9 @@ function* panicEvents(w, e) {
   let side = 1;
   for (;;) {
     yield* kill(w, e, side);
+    yield 0.8;
     yield* kill(w, e, -side);
+    yield 0.8;
     yield* sudo(w, e, side);
     e.data.override = null;
     wall(w, { gapX: safeX(w), gapY: safeY(w), gapR: 115, T: 3.0, color: '#8338ec' });
@@ -244,7 +247,7 @@ export default calmPose(createBoss({
   score: 60000,
   phases: [
     {
-      name: '권한 상승 「SUDO」', hp: 1000, time: 40,
+      name: '권한 상승 「SUDO」', hp: 950, time: 40,
       scripts: [pressure({ cycle: 2.0 }), sudoCables, hunter(['pincer', 'cage', 'strike'], { every: 1.2 })],
       enter(w) { windowCmd(w, 'wander', { radius: 70, speed: 0.8, duration: 40 }); }
     },
