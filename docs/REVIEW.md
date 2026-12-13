@@ -59,6 +59,6 @@
 
 ## 작업 약속 (개편 중)
 - 공통층은 patterns.js 의 COMMON_SPACING 으로 이미 절반으로 줄였다(리드). 고유 공격이 화면의 주인공이어야 한다.
-- 도구: patterns.js 의 movingBeam / rotatingBeam / movingZone. 장판 style: 'press'|'chain'|'cable'|'bar'|'blade'|'bus'|'like'|'disc'.
+- 도구: patterns.js 의 movingBeam / rotatingBeam / movingZone. 장판 style: 'press'|'chain'|'cable'|'bar'|'blade'|'bus'|'like'|'disc'|'gate' ('bar' 는 Youtube 전용, 'gate' 는 GATEKEEPER 전용).
 - 보스 움직임: e.data.override = {x,y,z} (boss.js 의 drift 가 따라간다). 자세 연출: e.data.pose = {name, t(0..1)} — name 은 'open'|'slam'|'spin'|'dash'|'charge'.
 - 공정성: 모든 공격에 피할 길, 장판 예고 0.8초 이상. 보스 피해 상한(PHASE_MIN)과 원복 규칙 유지.

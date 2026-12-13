@@ -136,6 +136,33 @@ const lines = {
     ink(g, ghost, '#ffc247', DARK, 1.5);
   },
 
+  // 철문: 위아래 강철 레일 사이의 창살, 가운데 경고 띠
+  gate(g, len, w, P, t, u, ghost) {
+    const h = w / 2;
+    box(g, 0, -h, len, w);
+    ink(g, ghost, '#151a2b', P.c, 2);
+    const step = Math.max(18, w * 0.5);
+    for (let x = step / 2; x < len - 4; x += step) {
+      box(g, x - 3, -h * 0.86, 6, h * 1.72);
+      ink(g, ghost, P.metal);
+    }
+    for (const y of [-h, h - w * 0.16]) {
+      box(g, 0, y, len, w * 0.16);
+      ink(g, ghost, P.d, P.l, 1.5);
+    }
+    if (!ghost) {
+      // 경고 띠 (노랑·검정 빗금)
+      const band = w * 0.22;
+      g.fillStyle = '#ffc247';
+      g.fillRect(0, -band / 2, len, band);
+      g.fillStyle = DARK;
+      for (let x = -band; x < len; x += band * 2) {
+        pathPoints(g, [Math.max(0, x), -band / 2, Math.min(len, x + band), -band / 2, Math.min(len, x + band * 2), band / 2, Math.max(0, x + band), band / 2]);
+        g.fill();
+      }
+    }
+  },
+
   // 영상 재생 막대: 트랙, 재생된 구간, 손잡이
   bar(g, len, w, P, t, u, ghost) {
     const h = w / 2;

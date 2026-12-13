@@ -23,7 +23,7 @@ function arena() {
 }
 
 const BOSSES = [
-  ['gatekeeper', ['bar']],
+  ['gatekeeper', ['gate']],
   ['compressor', ['press']],
   ['root', ['cable']],
   ['wormqueen', ['cable']],
