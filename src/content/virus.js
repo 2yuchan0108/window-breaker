@@ -8,6 +8,8 @@ import { amount, pace, aimed, ring, shot, predict } from './patterns.js';
 export const BOMB_TARGETS = ['virus', 'worm', 'trojan'];
 const onDeath = (e, w) => notifyKill(w, e.type);
 
+const COPY_AT = 0.4;
+
 // 바이러스체: 지금 위치와 이동 앞쪽을 번갈아 노린다.
 function* virusFire(e, w) {
   yield w.rng.range(0.4, 1.4);
@@ -24,8 +26,25 @@ function* virusFire(e, w) {
 
 const virus = {
   hp: 9, r: 32, score: 150, sprite: 'virus', color: '#7dff5a',
-  init: (e, w, o) => setup(e, w, o, { hz: 580, stay: 10, bob: 34 }),
+  init: (e, w, o) => setup(e, w, o, { hz: 580, enter: o.copy ? 0.5 : 1.4, stay: 10, bob: 34 }),
   update: (e, dt, w) => { hover(e, dt, w, virusFire); },
+  // 죽기 직전에 한 번, 둘로 복제한다
+  onDamage(e, amount, w) {
+    const d = e.data;
+    if (d.copied || e.hp <= 0 || e.hp > e.maxHp * COPY_AT) return;
+    d.copied = true;
+    const hp = Math.max(1, Math.round(e.maxHp * COPY_AT));
+    e.hp = hp;
+    const side = d.fx > 0 ? -1 : 1;
+    const twin = w.spawnEnemy('virus', {
+      x: e.x, y: e.y, z: e.z, sx: e.x, sy: e.y, sz: e.z, copy: true,
+      fx: clamp(d.fx + side * 0.35, -1, 1), fy: d.fy, stay: Math.max(3, d.stay - d.t)
+    });
+    twin.data.copied = true;
+    twin.hp = hp;
+    w.emit('sfx', { name: 'glitch' });
+    w.emit('fx', { kind: 'spark', x: e.x, y: e.y, z: e.z, color: e.color ?? '#7dff5a' });
+  },
   onDeath
 };
 
