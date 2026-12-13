@@ -162,11 +162,11 @@ export default calmPose(createBoss({
       enter(w) { press(w, 800, 660, 1.6); }
     },
     {
-      name: '유압 프레스 「HYDRAULIC PRESS」', hint: '압착판 사이로', hp: 900, time: 38,
+      name: '유압 프레스 「HYDRAULIC PRESS」', hint: '압착판 사이로', hp: 780, time: 38,
       scripts: [pressure({ cycle: 0.8 }), hydraulic, hunter(['snipe', 'line', 'cage'])]
     },
     {
-      name: '단편화 「FRAGMENTATION」', hint: '남아 있는 기뢰를 조심', hp: 900, time: 36,
+      name: '단편화 「FRAGMENTATION」', hint: '남아 있는 기뢰를 조심', hp: 800, time: 36,
       scripts: [pressure({ cycle: 0.85 }), fragmentation, hunter(['pincer', 'rail', 'cage'])],
       enter(w) { press(w, 760, 600); }
     },
