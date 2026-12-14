@@ -22,6 +22,9 @@ html, body {
   user-select: none;
 }
 
+/* 창 분열·지우기 중에는 잘린 자리가 비쳐야 한다 (src/render/windowClip.js) */
+html.cut, html.cut body { background: transparent; }
+
 #game {
   position: fixed;
   inset: 0;
