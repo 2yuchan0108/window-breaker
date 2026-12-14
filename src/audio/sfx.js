@@ -79,6 +79,31 @@ export const SFX = {
       notes(s, o, t, [[67, 0, 0.1], [71, 0.06, 0.1], [74, 0.12, 0.1], [79, 0.18, 0.28]], { type: 'square', gain: 0.1, filter: { f0: 4000 } });
     }
   },
+  support: {
+    gap: 0.2,
+    play(s, o, t) {
+      notes(s, o, t, [[79, 0, 0.12], [86, 0.11, 0.2]], { type: 'sine', gain: 0.14 });
+    }
+  },
+  supportGet: {
+    gap: 0.1,
+    play(s, o, t) {
+      notes(s, o, t, [[72, 0, 0.08], [76, 0.05, 0.08], [79, 0.1, 0.08], [84, 0.15, 0.1], [88, 0.2, 0.3]], { type: 'triangle', gain: 0.16 });
+    }
+  },
+  shieldBreak: {
+    gap: 0.1,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.18, gain: 0.22, type: 'highpass', f0: 3000 });
+      s.tone(o, t, { type: 'triangle', f0: 1400, f1: 300, dur: 0.3, gain: 0.22 });
+    }
+  },
+  buffEnd: {
+    gap: 0.2,
+    play(s, o, t) {
+      notes(s, o, t, [[76, 0, 0.09], [69, 0.09, 0.18]], { type: 'square', gain: 0.07, filter: { f0: 2400 } });
+    }
+  },
   warn: {
     gap: 0.25,
     play(s, o, t) {

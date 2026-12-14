@@ -101,7 +101,7 @@ export function drawImpactMarkers(ctx, world, view, t) {
   marks.length = 0;
   let n = 0;
   // 되감는 중에는 뒤에서 되돌아오는 탄의 자리를 알려 준다
-  const flow = world.bulletTime < 0 ? world.bulletTime : 1;
+  const flow = world.bulletTime < 0 ? world.bulletTime : world.bulletSlow ?? 1; // 감속 중이면 늦게 닿는다
   for (const b of world.bullets ?? []) {
     const vz = b.vz * flow;
     if (b.dead || !(flow < 0 ? b.z * vz < 0 : vz < 0 && b.z > 0)) continue;

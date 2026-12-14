@@ -157,11 +157,23 @@ export function howto({ tab = 0 }) {
         ${item('save', '<b>백업 서버</b>가 복원하기 전에 연동된 <b>저장 장치</b>를 부수세요.')}
         ${item('drop', '<b>DROP TABLE</b>은 전장, 화면 정보, 창까지 지웁니다. 피해를 주면 되돌아옵니다. 조준선이 지워지면 <b>흰 점</b>이 조준 위치입니다.')}
       </ul>`;
-  const pages = [basic, terminal, network, hardware, database];
+  const support = `
+      <ul>
+        ${item('sp', '전투 중에 <b>흰 점선 고리</b>를 두른 <b>지원 아이콘</b>이 떠다닙니다. <b>조준해서 쏘아</b> 부수면 효과를 얻고, 놓치면 사라집니다. 체력이 적으면 더 자주 옵니다.')}
+        ${item('sp-shield', '<b>보호막</b>(하늘색 방패): 다음 피격 <b>한 번</b>을 막습니다. 맞을 때까지 남습니다.')}
+        ${item('sp-scan', '<b>백신</b>(민트색 십자): 탄과 장판을 지우고 <b>2초</b> 동안 새 탄도 지웁니다. 지워진 칸과 쿼리는 남습니다.')}
+      </ul>
+      <ul>
+        ${item('sp-slow', '<b>감속</b>(보라색 모래시계): <b>6초</b> 동안 적 탄이 느려집니다. 장판의 속도는 그대로입니다.')}
+        ${item('sp-helper', '<b>도우미</b>(주황색 지원기): <b>10초</b> 동안 지원기 2대가 적을 알아서 쏩니다.')}
+        ${item('sp-restore', '<b>복원</b>(분홍색 화살표): 체력 <b>+2</b>. 다쳤을 때만 나옵니다.')}
+        ${item('reticle', '마우스를 아이콘에 올려 <b>조준이 잡힌 동안</b> 쏴야 합니다. 흘린 탄에는 터지지 않습니다(마우스 없이 할 때는 <kbd>Shift</kbd>·<kbd>RB</kbd> 정밀 이동 중 사격). 폭탄으로는 부서지지 않습니다. 남은 시간은 왼쪽 아래에 보입니다.')}
+      </ul>`;
+  const pages = [basic, terminal, network, hardware, database, support];
   return `
   <section class="panel wide">
     <h2>조작법</h2>
-    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}${tabButton(3, '하드웨어')}${tabButton(4, '데이터베이스')}</div>
+    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}${tabButton(3, '하드웨어')}${tabButton(4, '데이터베이스')}${tabButton(5, '지원 아이콘')}</div>
     <div class="howto">${pages[tab] ?? basic}</div>
     <div class="menu horizontal">${button('back', '돌아가기', 'data-default')}</div>
   </section>`;

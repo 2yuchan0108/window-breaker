@@ -145,6 +145,9 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     restore,
     hazards: [],
     items: [],
+    supports: [],   // 떠다니는 지원 아이콘 (content/support.js)
+    buffs: { shield: 0, scan: 0, slow: 0, helper: 0 },
+    bulletSlow: 1,  // 감속 효과의 적 탄 속도 배율
     boss: null,
     score: 0,
     combo: 0,
@@ -163,8 +166,16 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     damageEnemy,
     damagePlayer,
     killEnemy,
+    spawnSupport,
+    damageSupport,
     win
   };
+
+  // 지원 아이콘은 content 가 SUPPORTS 를 내보낼 때만 있다
+  const support = content.SUPPORTS ?? null;
+  support?.initSupports(world, seed);
+  function spawnSupport(kind, o) { return support?.spawnSupport(world, kind, o) ?? null; }
+  function damageSupport(u, amount) { return support?.damageSupport(world, u, amount) ?? false; }
 
   const emit = emitter.emit;
   const fx = (kind, x, y, z, extra) => emit('fx', { kind, x, y, z, ...extra });
@@ -392,6 +403,11 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
   function damagePlayer(amount = 1, source, { force = false } = {}) {
     const p = player;
     if (world.god || !p.alive || world.state !== 'playing' || (p.invuln > 0 && !force) || !(amount > 0)) return false;
+    // 보호막: 체력·화력·콤보를 잃지 않고 한 번 막는다
+    if (support?.absorbHit(world)) {
+      clearNear();
+      return true;
+    }
     p.hp = Math.max(0, p.hp - amount);
     world.stats.damageTaken += amount;
     p.invuln = TUNE.hitInvuln;
@@ -400,13 +416,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     world.combo = 0;
     world.comboTimer = 0;
 
-    // 연속 피격을 막기 위해 가까운 탄은 지운다.
-    const r2 = TUNE.hitClearR * TUNE.hitClearR;
-    for (const b of world.bullets) {
-      const dx = b.x - p.x;
-      const dy = b.y - p.y;
-      if (!b.dead && b.z < 260 && dx * dx + dy * dy < r2) removeBullet(b, false);
-    }
+    clearNear();
 
     fx('playerHit', p.x, p.y, 0, { source });
     sfx('playerHit');
@@ -418,7 +428,19 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     return true;
   }
 
+  // 연속 피격을 막기 위해 가까운 탄은 지운다.
+  function clearNear() {
+    const p = player;
+    const r2 = TUNE.hitClearR * TUNE.hitClearR;
+    for (const b of world.bullets) {
+      const dx = b.x - p.x;
+      const dy = b.y - p.y;
+      if (!b.dead && b.z < 260 && dx * dx + dy * dy < r2) removeBullet(b, false);
+    }
+  }
+
   function die() {
+    support?.clearSupports(world);
     player.alive = false;
     player.firing = false;
     player.overdriveTime = 0;
@@ -437,6 +459,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     world.state = 'clear';
     player.firing = false;
     for (const h of world.hazards) h.dead = true;
+    support?.clearSupports(world);
     sfx('clear');
     emit('state', { state: 'clear' });
   }
@@ -711,6 +734,8 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
       s.vz += (dz * f - s.vz) * k;
       return;
     }
+    // 지원 아이콘을 조준 중이면 뒤의 큰 적에게 끌려가지 않는다
+    if (world.aim?.target?.support) return;
     // 조준 보조: 앞쪽에서 거의 맞을 위치의 가장 가까운 적에게 살짝 끌린다.
     let target = null;
     for (const e of world.enemies) {
@@ -750,6 +775,23 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
         const rr = e.r + s.r;
         if (dx * dx + dy * dy < rr * rr) hit = e;
       }
+      // 지원 아이콘은 겨눠서 쏴야 닳는다(흘린 탄에는 안 터진다). 마우스 조준이 없으면 정밀 이동 중의 사격.
+      // 샷은 뚫고 지나간다: 앞을 지나가도 적에게 갈 화력을 뺏지 않는다
+      if (!s.drone && !s.icon) {
+        for (const u of world.supports) {
+          if (!(world.aim ? world.aim.target === u : player.focus)) continue;
+          if (u.dead || (hit && u.z >= hit.z) || s.z < u.z - 12 || s.prevZ > u.z + 12) continue;
+          const dx = u.x - s.x;
+          const dy = u.y - s.y;
+          const rr = u.r + s.r;
+          if (dx * dx + dy * dy >= rr * rr) continue;
+          s.icon = true; // 한 발은 한 번만
+          fx('spark', s.x, s.y, u.z, { color: u.color });
+          damageSupport(u, s.power);
+          sfx('hit', 0.05);
+          break;
+        }
+      }
       s.prevZ = s.z;
 
       if (hit) {
@@ -779,7 +821,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     const live = p.alive && world.state === 'playing';
     const grazeable = live && p.hitInvuln <= 0 && p.bombTime <= 0;
     const flow = world.bulletTime;
-    if (flow > 0) dt *= flow; // 1 보다 크면 탄만 배속
+    if (flow > 0) dt *= flow * world.bulletSlow; // 1 보다 크면 탄만 배속, 감속 효과면 감속
     if (flow > 0) {
       bulletClock += dt;
       while (passed.length && passed[0].at < bulletClock - REWIND_MEMORY) passed.shift();
@@ -1002,6 +1044,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     if (world.state === 'playing') director.update(dt);
     updateEnemies(dt);
     updateShots(dt);
+    support?.updateSupports(world, dt);
     updateBomb(dt);
     updateBullets(dt);
     updateHazards(dt);
@@ -1012,6 +1055,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     compact(world.enemies);
     compact(world.hazards);
     compact(world.items);
+    compact(world.supports);
     if (world.boss?.dead) world.boss = null;
   }
 

@@ -37,6 +37,11 @@ world 필드/메서드:
 - 적이 z<=20 까지 돌진해 겹치면 접촉 피해.
 - world 생성 시 `content.createDirector(world)` 를 만들고 update 마다 `director.update(dt)` 호출.
 
+## 지원 아이콘 — `src/content/support.js`
+content 가 `SUPPORTS` 를 내보내면 엔진이 매 프레임 갱신하고, 샷 판정·보호막·게임 종료 원복에서 부른다.
+`world.supports`(아이콘), `world.buffs = {shield, scan, slow, helper}`, `world.bulletSlow`, `world.spawnSupport(kind)`, `world.damageSupport(s, amount)`.
+`'support'` 이벤트 `{phase:'spawn'|'get'|'end'|'block'|'miss', kind, x,y,z}`. 그림은 `src/render/support.js`.
+
 ## 이벤트 (world.emit)
 - `'sfx'` `{name}`: shoot, hit, explode, bigExplode, graze, playerHit, bomb, dash, item, power, warn, laser, bossIntro, bossPhase, bossDie, overdrive, gameover, clear, select, window, shatter
 - `'music'` `{track}`: 'title'|'stage1'|'stage2'|'stage3'|'boss'|'finalBoss'|'none'
