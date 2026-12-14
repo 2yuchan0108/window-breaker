@@ -5,6 +5,7 @@ import { wave, row, gates, tunnelRings, checker, scanLines, blooms } from './sta
 import { spawnIdiot, spawnBomb } from './overlays.js';
 import { spawnWorm } from './virus.js';
 import { queryRound } from './query.js';
+import { calmWindow } from './boss.js';
 import { spawnPackets, firewalls, spawnFiber, flock } from './network.js';
 
 const virusRow = (n, fy) =>
@@ -349,3 +350,61 @@ export const DATABASE_WAVES = [
       ...row('charger', 3, 0.6, 0.7, { wait: 1.6 })], 12);
   }
 ];
+
+// ── 터미널의 잔여 웨이브 ── 두 구역을 깬 뒤, 깨지 않은 구역의 몹이 터미널까지 번진다. 구역당 60~80초.
+// 구역의 창 기믹은 한두 개만 섞는다. (과열·웜 감속은 world.residue 를 보고 effects.js 가 켠다)
+export const RESIDUE_WAVES = {
+  virus: function* (w) {
+    yield* theme(w, '감염 잔재', '바이러스가 터미널까지 번졌다');
+    yield* mixed(w, [...virusRow(3, -0.3), ...row('drone', 3, 0.35, 0.4), ...trojans([-0.5, 0.1], [0.5, -0.2])], [{ fy: 0.3, dir: 1 }], 10);
+    yield* gates(w, 4, '#7dff5a');
+    yield* theme(w, '남은 폭탄', 'Danger 창의 몹은 쏘지 마라');
+    spawnBomb(w, 'virus');
+    spawnIdiot(w);
+    yield* mixed(w, [...virusRow(2, -0.1), ['turret', -0.6, -0.35], ['shield', 0, 0], ...row('charger', 3, 0.5, 0.7, { wait: 1.4 })], [], 11);
+    supply(w, 'life', 'power');
+    yield* wormParade(w, [-0.4, 0.35, -0.05]);
+    yield* mixed(w, [['splitter', -0.4, -0.2], ['splitter', 0.4, -0.2, {}, 1], ...trojans([-0.7, 0.4], [0.7, 0.4])], [{ fy: 0.1, dir: -1 }], 11);
+    yield* tunnelRings(w, 5, '#7dff5a');
+    yield* mixed(w, [['turret', 0, -0.35], ['sniper', -0.8, -0.6], ['sniper', 0.8, -0.6, {}, 1], ...virusRow(3, 0.45)], [{ fy: -0.45, dir: 1 }], 11);
+  },
+  network: function* (w) {
+    yield* theme(w, '열린 연결', '패킷이 터미널로 흘러든다');
+    yield* traffic(w, row('drone', 4, -0.35), [{ fy: 0.15, dir: 1 }, { fy: -0.5, dir: -1 }], 10);
+    yield* fiberStorm(w, 3, 1.0);
+    yield* theme(w, '스팸과 지연', '웜이 있는 동안 모든 것이 느려진다');
+    yield* mixed(w, [['spam', -0.55, -0.4], ['turret', 0.55, -0.2], ...row('drone', 3, 0.4, 0.4)], [{ fy: 0, dir: 1 }], 10);
+    supply(w, 'life', 'power');
+    yield* firewalls(w, 3);
+    yield* packetStorm(w, [-0.5, 0.2, -0.15, 0.4]);
+    yield* theme(w, '새 떼', '돌격하는 새는 쏘아서 막아라');
+    yield* flock(w, { share: 0.7 });
+    yield* traffic(w, [['splitter', 0, -0.1], ['turret', -0.6, -0.3], ...row('charger', 3, 0.5, 0.7, { wait: 1.4 })], [{ fy: 0.35, dir: -1 }], 11);
+    yield* tunnelRings(w, 2, '#48dbfb');
+  },
+  hardware: function* (w) {
+    yield* theme(w, '장치 잔류 전류', '총이 달아오른다. 끊어 쏴라');
+    yield* wave(w, [...row('drone', 4, -0.3), ...usbs(3, 0.3)], 10);
+    yield* wave(w, [fanAt(-0.75), ['turret', 0.4, -0.35], ...usbs(2, 0.1)], 11);
+    yield* gates(w, 4, '#ff9f43');
+    supply(w, 'life', 'power');
+    yield* theme(w, '배터리 폭주', '터진 자리에 전기가 남는다');
+    yield* wave(w, [...batteries([-0.55, -0.35], [0.55, -0.35], [0, 0.2]), ...row('charger', 3, -0.5, 0.8, { wait: 1.5 })], 11);
+    yield* tunnelRings(w, 6, '#ffe066');
+    yield* wave(w, [...batteries([-0.7, 0.3], [0.7, 0.3]), ['splitter', 0, -0.1], ...usbs(3, -0.45)], 11);
+    yield* wave(w, [['shield', 0, -0.1], ['turret', -0.6, -0.35], ...usbs(3, 0.45), ...row('mine', 3, 0.55, 0.4)], 11);
+  },
+  database: function* (w) {
+    yield* theme(w, '새어 나온 기록', '똑같은 둘은 함께 없애라');
+    yield* wave(w, [dupes(-0.3), ...row('drone', 3, 0.35, 0.4), ['turret', 0, -0.35]], 10);
+    yield* wave(w, [['index', 0, -0.4], ['nullobj', -0.55, 0.1], ['nullobj', 0.55, 0.1, {}, 0.6]], 11);
+    yield* theme(w, '마지막 질의', '문장을 읽고 안전한 칸으로');
+    yield* queries(w, 2, 2);
+    calmWindow(w);
+    supply(w, 'life', 'power');
+    yield* wave(w, [['injector', -0.6, -0.35], ['injector', 0.6, -0.35, {}, 1], dupes(0.3), ...row('mine', 3, 0.5, 0.5)], 11);
+    yield* gates(w, 3, '#c77dff');
+    yield* wave(w, [['index', -0.55, -0.3], dupes(0.25, -0.5), ['shield', 0, 0], ['sniper', 0.8, -0.6], ...row('charger', 2, 0.5, 0.8, { wait: 1.4 })], 11);
+    yield* tunnelRings(w, 4, '#c77dff');
+  }
+};

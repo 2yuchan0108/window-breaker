@@ -72,6 +72,7 @@ export function createDirector(world, { startStage = 0 } = {}) {
     restoreEffects(world);
     clearOverlays(world);
     calmWindow(world);
+    if (world.portals) world.portals.length = 0;
   });
   return {
     update(dt) {
