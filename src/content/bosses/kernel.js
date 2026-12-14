@@ -14,8 +14,10 @@ const COLOR = '#e8f1ff';
 export const KERNEL_MIN_PHASE = 42; // 화력이 높아도 페이즈마다 이 시간은 버틴다
 
 const source = (e) => () => ({ x: e.x, y: e.y, z: Math.max(e.z, 750) });
+// 핵은 흰빛이라 탄까지 흰색이면 겹쳤을 때 안 보인다. 탄은 따로 눈에 띄는 색을 쓴다.
+const SHOT = '#ffb347';
 const layers = () => [
-  gated('hold', (w, e) => pressureLoop(w, source(e), { cycle: 0.55, color: COLOR })),
+  gated('hold', (w, e) => pressureLoop(w, source(e), { cycle: 0.55, color: SHOT })),
   gated('hold', (w, e) => huntLoop(w, source(e), ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.41), delay: 2 }))
 ];
 
@@ -109,7 +111,7 @@ function* collect(w, e) {
   e.data.pull = null;
   const gap = w.rng.range(0, TAU);
   for (let i = 0; i < 2; i++) {
-    ring(w, e, { cx: w.player.x, cy: w.player.y, R: 80 + i * 55, n: amount(w, 11 + i * 4), gapAt: gap + i * 0.7, gapW: 1.4, T: 2.0 + i * 0.3, kind: 'shard', color: COLOR, r: 11 });
+    ring(w, e, { cx: w.player.x, cy: w.player.y, R: 80 + i * 55, n: amount(w, 11 + i * 4), gapAt: gap + i * 0.7, gapW: 1.4, T: 2.0 + i * 0.3, kind: 'shard', color: SHOT, r: 11 });
     yield* acting(e, 'slam', 0.4);
   }
   e.data.override = null;
