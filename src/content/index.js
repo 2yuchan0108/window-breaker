@@ -23,6 +23,7 @@ import { kernel } from './bosses/kernel.js';
 
 export { DIFFICULTIES } from './difficulty.js';
 export { createDirector } from './director.js';
+export * as SUPPORTS from './support.js';
 
 export const ENEMY_TYPES = {
   ...BASIC_ENEMIES, gatekeeper, compressor, root,

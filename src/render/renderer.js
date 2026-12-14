@@ -20,6 +20,7 @@ import { createTimeFx } from './timefx.js';
 import { createHwFx } from './hwfx.js';
 import { createDbFx, safeArea } from './dbfx.js';
 import { loadSettings } from '../ui/settings.js';
+import { createSupportView, drawSupport } from './support.js';
 
 const BUCKETS = 72;
 const SLIM_AT = 900; // 이보다 탄이 많으면 광원 생략
@@ -30,7 +31,7 @@ const Z_SPAN = VIEW.Z_FAR * 1.1 - Z_MIN;
 function createLayers() {
   const make = () => Array.from({ length: BUCKETS }, () => []);
   // front: 탄막의 구멍을 막고 선 방화벽은 같은 깊이의 탄보다 앞에 그린다
-  const layers = { enemy: make(), shot: make(), item: make(), bullet: make(), front: make() };
+  const layers = { enemy: make(), support: make(), shot: make(), item: make(), bullet: make(), front: make() };
   const index = (z) => clamp(Math.floor(((z - Z_MIN) / Z_SPAN) * BUCKETS), 0, BUCKETS - 1) | 0;
   const split = index(0); // 이 버킷 이하는 플레이어보다 앞(카메라 쪽)
 
@@ -66,6 +67,7 @@ export function createRenderer(canvas) {
   const timeFx = createTimeFx();
   const hwFx = createHwFx();
   const dbFx = createDbFx();
+  const supportView = createSupportView();
   const depth = createLayers();
   const base = { dpr: 1, ox: 0, oy: 0, tilt: 0, margin: 0, m: [1, 0, 0, 1, 0, 0] };
   const view = { cx: VIEW.W / 2, cy: VIEW.H / 2, camX: 0, camY: 0 };
@@ -164,6 +166,7 @@ export function createRenderer(canvas) {
     timeFx.reset();
     hwFx.reset();
     dbFx.reset();
+    supportView.reset();
     background.setStage(world.startStage ?? 0, world.zone);
     background.setTint(world.tint, true);
     const mine = (fn) => (data) => { if (current === world) fn(data ?? {}); };
@@ -172,6 +175,7 @@ export function createRenderer(canvas) {
       world.on?.('shake', mine((d) => overlay.shake(d))),
       world.on?.('flash', mine((d) => overlay.flash(d))),
       world.on?.('banner', mine((d) => overlay.banner(d))),
+      world.on?.('support', mine((d) => supportView.on(d))),
       // 창/사운드와 같은 신호로 화면 연출을 맞춘다
       world.on?.('sfx', mine((d) => {
         if (d.name === 'locked') portals.deny(world);
@@ -181,11 +185,12 @@ export function createRenderer(canvas) {
   }
 
   function drawDepth(world, from, to, t) {
-    const { enemy, shot, item, bullet, front } = depth.layers;
+    const { enemy, support, shot, item, bullet, front } = depth.layers;
     const player = world.player;
     const slim = (world.bullets?.length ?? 0) > SLIM_AT;
     for (let i = from; i >= to; i--) {
       for (const e of enemy[i]) drawEnemy(ctx, e, view, player, t);
+      for (const u of support[i]) drawSupport(ctx, u, view, t);
       for (const s of shot[i]) drawShot(ctx, s, view);
       for (const it of item[i]) drawItem(ctx, it, view, t);
       for (const b of bullet[i]) drawBullet(ctx, b, view, base, t, W, H, slim);
@@ -246,6 +251,7 @@ export function createRenderer(canvas) {
     const pace = (p.overdriveTime ?? 0) > 0 ? 1.8 : world.boss ? 0.75 : 1;
     background.update(dt * slow, pace * transition.speed() * timeFx.still());
     particles.update(dt * slow);
+    supportView.update(dt);
     overlay.update(dt, world);
     playerView.update(dt, p);
     hud.update(dt, world);
@@ -272,6 +278,7 @@ export function createRenderer(canvas) {
     netFx.drawUnder(ctx, world, view, W, H, t, dt * slow);
 
     depth.fill('enemy', world.enemies);
+    depth.fill('support', world.supports);
     depth.fill('shot', world.shots);
     depth.fill('item', world.items);
     depth.fill('bullet', world.bullets);
@@ -282,6 +289,7 @@ export function createRenderer(canvas) {
     if (!noReticle) playerView.drawLock(ctx, world, view);
     for (const h of hazards) if (!h.dead) drawHazardFire(ctx, h, view, t);
     playerView.draw(ctx, world, view, t);
+    supportView.drawShip(ctx, world, view, t);
     drawImpactMarkers(ctx, world, view, t); // 기체에 가려지지 않게 위에
     drawDepth(world, depth.split, 0, t);
     particles.draw(ctx, view);
@@ -304,6 +312,8 @@ export function createRenderer(canvas) {
         drawHazardFire(ctx, h, view, t);
       }
       drawImpactMarkers(ctx, world, view, t);
+      // 지원 아이콘은 스스로 빛난다
+      for (const u of world.supports ?? []) if (!u.dead) drawSupport(ctx, u, view, t);
       netFx.drawOver(ctx, world, view, W, H, t);
       playerView.drawHitbox(ctx, world, view, t);
       // 전원 버튼의 대기등: 어디 있는지는 알 수 있게
@@ -322,6 +332,7 @@ export function createRenderer(canvas) {
     overlay.drawScreen(ctx, world, W, H);
     timeFx.drawScreen(ctx, world, W, H, area);
     overlay.drawCracks(ctx, W, H);
+    supportView.drawScreen(ctx, world, view, W, H, t);
     hud.draw(ctx, world, view, W, H, dt, t, area);
     timeFx.drawChip(ctx, world, area);
     hwFx.drawWindChip(ctx, area, tilt);

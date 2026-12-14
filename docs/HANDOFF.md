@@ -11,7 +11,15 @@
 구역 2개를 깨면 남은 구역의 잡몹 웨이브 뒤에 최종 보스 KERNEL(남은 두 구역의 능력 흡수, 4페이즈)이 나온다.
 설계와 약속은 [TERMINAL.md](TERMINAL.md), 6조합 테스트는 `tests/terminal.test.mjs`.
 
+## 지원 아이콘 (`feature/support-objects`)
+전투 중에 떠다니는 아이콘(보호막·백신·감속·도우미·복원)을 쏘면 효과를 얻는다. 수치는 `src/content/support.js` 의 `SUPPORT`,
+그림은 `src/render/support.js`, 테스트는 `tests/support.test.mjs`. 적 목록과 분리된 `world.supports` 를 쓰고,
+조준한 아이콘만 닳고(`world.aim.target`) 샷은 뚫고 지나간다
+(흘린 탄에 터지거나 화력을 뺏으면 탄 수 상한·착탄 마커·랜섬웨어 시간 같은 균형 테스트가 흔들린다). 감속은 `world.bulletSlow` 로
+보스의 `bulletTime` 과 곱해진다.
+
 ## 다음 할 일
+- 지원 아이콘의 빈도·세기를 사용자가 직접 플레이하고 조정하기.
 - 사용자가 직접 플레이한 피드백 받기(최종 보스 난이도·길이, 잔여 웨이브가 늘어지는지).
 - 새 기믹의 그림 설명 카드(`docs/REVIEW.md`).
 

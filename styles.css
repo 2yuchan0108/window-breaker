@@ -633,3 +633,11 @@ body.playing #game, body.playing #ui { cursor: none; }
 .ico.syringe { border-radius: 2px; height: 7px; margin-top: 7px; background: linear-gradient(90deg, #fff 3px, #a8ff3a 3px 13px, #fff 13px); }
 .ico.deadlock { border: 3px double #ff6a9a; }
 .ico.drop { border-radius: 2px; background: conic-gradient(#ff5a4a 0 25%, transparent 0 50%, #ff5a4a 0 75%, transparent 0); border: 1px solid #ff5a4a; }
+
+/* 지원 아이콘 */
+.ico.sp { border: 2px dashed #fff; }
+.ico.sp-shield { border-radius: 3px 3px 50% 50%; border: 2px solid #46d9ff; background: #0a1024; }
+.ico.sp-scan { border-radius: 0; background: linear-gradient(#5dffc0 0 0) center / 6px 16px no-repeat, linear-gradient(#5dffc0 0 0) center / 16px 6px no-repeat; }
+.ico.sp-slow { border-radius: 0; background: #b79bff; clip-path: polygon(8% 0, 92% 0, 58% 50%, 92% 100%, 8% 100%, 42% 50%); }
+.ico.sp-helper { border-radius: 0; background: #ffc14d; clip-path: polygon(50% 5%, 95% 90%, 50% 68%, 5% 90%); }
+.ico.sp-restore { border: 2px solid #ff6fb5; border-right-color: transparent; background: radial-gradient(#ff6fb5 0 3px, transparent 4px); }

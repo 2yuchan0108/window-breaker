@@ -4,6 +4,8 @@ import { rgba, pathPoints, polyPath, fitText, FONT_UI, FONT_MONO } from './util.
 import { THEMES, themeIndex } from './background.js';
 import { padlock } from './spritekit.js';
 import { largestPiece } from './split.js';
+import { drawGlyph } from './support.js';
+import { SUPPORT_KINDS, BUFF_KINDS } from '../content/support.js';
 
 const TOP = 36; // 타이틀 바(28px) 아래
 
@@ -303,6 +305,34 @@ export function createHud() {
       ctx.fillText(`${left.toFixed(1)}s`, 132, y + 15);
       y -= 26;
     }
+    return y;
+  }
+
+  // 지원 효과: 이름과 남은 시간(보호막은 남은 횟수). 체력 패널 위에 쌓는다.
+  function drawBuffs(ctx, world, y, t) {
+    for (const kind of BUFF_KINDS) {
+      const left = world.buffs?.[kind] ?? 0;
+      if (!(left > 0)) continue;
+      const { name, color, time } = SUPPORT_KINDS[kind];
+      panel(ctx, 12, y, 148, 22, color, 6);
+      ctx.save();
+      ctx.translate(25, y + 11);
+      drawGlyph(ctx, kind, 8, t);
+      ctx.restore();
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+      ctx.font = `800 11px ${FONT_UI}`;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(name, 39, y + 14);
+      ctx.textAlign = 'right';
+      ctx.font = `700 12px ${FONT_MONO}`;
+      // 끝나 갈 때는 깜빡인다
+      ctx.fillStyle = time && left < 2 && (left * 4) % 1 < 0.5 ? '#ff8aa0' : '#ffffff';
+      ctx.fillText(time ? `${left.toFixed(1)}s` : '1회', 152, y + 15);
+      ctx.fillStyle = color;
+      ctx.fillRect(39, y + 17, 76 * (time ? clamp(left / time, 0, 1) : 1), 2);
+      y -= 26;
+    }
   }
 
   // 랜섬웨어: 체력 대신 포인트 게이지와 남은 시간
@@ -418,7 +448,7 @@ export function createHud() {
     const rw = gone.power ? (compact ? 160 : 208) : drawPower(ctx, world, W, H, compact, t);
     if (gone.power) nulled(ctx, W - 12 - rw, H - 70, rw, 58);
     ctx.globalAlpha = 1;
-    drawLocks(ctx, p, H);
+    drawBuffs(ctx, world, drawLocks(ctx, p, H), t);
 
     // 포탈이 다가올 때의 안내
     const gates = world.portals ?? [];
