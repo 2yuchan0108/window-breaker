@@ -59,3 +59,17 @@ export function project(x, y, z, view) {
 
 // 화면에 떠 있는 창형 객체(world.overlays)의 X 버튼 위치. x,y 는 게임 창 중심 기준 논리 px.
 export const closeButton = (o) => ({ x: o.x + o.w / 2 - 22, y: o.y - o.h / 2 + 18, r: 20 });
+
+/** 바람 목록 [{x, y, band}] 이 높이 y 에서 미는 힘. band: -1 위 절반, 1 아래 절반, 0(없음) 전체. 없으면 null. */
+export function windAt(winds, y) {
+  let wx = 0;
+  let wy = 0;
+  let any = false;
+  for (const w of winds ?? []) {
+    if (w.band && (y < 0 ? -1 : 1) !== w.band) continue;
+    any = true;
+    wx += w.x;
+    wy += w.y;
+  }
+  return any ? { x: wx, y: wy } : null;
+}

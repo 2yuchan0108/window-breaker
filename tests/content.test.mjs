@@ -1379,7 +1379,9 @@ test('쿨링 팬: 예고 뒤 바람이 나와 탄을 밀고 총을 식힌다. �
   advance(w, 1.9);
   assert.equal(w.wind, null, '예고 중');
   advance(w, 1.0);
-  assert.ok(w.wind.x > 0 && Math.hypot(w.wind.x, w.wind.y) <= 170);
+  assert.equal(w.wind.length, 1);
+  assert.equal(w.wind[0].band, w.player.y < 0 ? -1 : 1, '플레이어가 있던 절반');
+  assert.ok(w.wind[0].x >= 220 && Math.hypot(w.wind[0].x, w.wind[0].y) <= 300);
   const x = w.player.x;
   w.player.heat = 0.8;
   const bullet = w.spawnBullet({ x: 0, y: 200, z: 1500, vz: -300 });

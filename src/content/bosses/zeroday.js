@@ -89,20 +89,51 @@ function* slash(w, e, { count = 1 } = {}) {
   e.data.override = { x: e.x * 0.5, y: -w.bounds.halfH * 0.2, z: HOME_Z };
 }
 
-// 분신: 진짜와 가짜가 나란히 선다.
+// 분신: 진짜 하나와 가짜 셋이 나타나 빠르게 순간이동한다. 멈춘 뒤 깜빡이지 않는 것이 진짜다.
+export const SPLIT_FAKES = 3;
+export const SHUFFLES = 4;
+const SHUFFLE_STEP = 0.32;
+// 위아래 두 줄, 여덟 자리. 넷이 늘 비어 있던 자리로 뛰어야 옮긴 것이 보인다.
+const SPOTS = [-0.55, 0].flatMap((y) => [-0.75, -0.25, 0.25, 0.75].map((x) => [x, y]));
+
 function* split(w, e) {
   blink(w, e, true);
   yield 0.8;
-  const { halfW, halfH } = w.bounds;
-  const slots = [-0.65, 0, 0.65].map((k) => ({ x: k * halfW, y: -halfH * 0.25 + Math.abs(k) * halfH * 0.2 }));
-  const real = w.rng.int(0, 2);
+  const spot = (i) => ({ x: SPOTS[i][0] * w.bounds.halfW, y: SPOTS[i][1] * w.bounds.halfH });
+  const shuffle = (list) => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = w.rng.int(0, i);
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  };
+  let at = shuffle(SPOTS.map((_, i) => i)).slice(0, SPLIT_FAKES + 1);
   const fakes = [];
-  slots.forEach((s, i) => {
-    if (i !== real) fakes.push(w.spawnEnemy('decoy', { x: s.x, y: s.y, z: HOME_Z, tx: s.x, ty: s.y, phase: e.phase }));
-  });
-  warp(e, slots[real].x, slots[real].y);
+  for (let i = 1; i <= SPLIT_FAKES; i++) {
+    const s = spot(at[i]);
+    fakes.push(w.spawnEnemy('decoy', { x: s.x, y: s.y, z: HOME_Z, tx: s.x, ty: s.y, phase: e.phase }));
+  }
+  warp(e, spot(at[0]).x, spot(at[0]).y);
   blink(w, e, false);
-  yield 1.6;
+  yield 0.5;
+  for (let k = 0; k < SHUFFLES; k++) {
+    yield SHUFFLE_STEP;
+    // 모두가 비어 있던 자리로 옮겨 간다
+    at = shuffle(SPOTS.map((_, i) => i).filter((i) => !at.includes(i)));
+    [e, ...fakes].forEach((o, n) => {
+      if (o.dead) return;
+      w.emit('fx', { kind: 'spark', x: o.x, y: o.y, z: o.z, color: COLOR });
+      const s = spot(at[n]);
+      if (o === e) warp(e, s.x, s.y);
+      else {
+        Object.assign(o.data, { tx: s.x, ty: s.y });
+        Object.assign(o, s);
+      }
+      w.emit('fx', { kind: 'spark', x: o.x, y: o.y, z: o.z, color: COLOR });
+    });
+    w.emit('sfx', { name: 'glitch' });
+  }
+  yield 0.9;
   for (let i = 0; i < 2; i++) {
     aimed(w, e, { n: 1, T: 1.8, kind: 'needle', color: '#ffffff', r: 13 });
     yield pace(w, 0.8);

@@ -52,6 +52,30 @@ const virus = {
 const SEG_DELAY = 0.2;
 const WORM_STAY = 11;
 
+const SPLIT_TIME = 0.9;
+
+// 몸통이 끊기면 뒤쪽은 새 웜이 되어 반대 방향, 다른 높이로 갈라진다 (센티피드처럼)
+function splitWorm(w, dead) {
+  const { leader } = dead.data;
+  if (!leader || leader.dead) return; // 머리를 맞으면 갈라질 것이 없다
+  const follower = (of) => w.enemies.find((o) => o.type === 'worm' && !o.dead && o.data.leader === of);
+  let seg = follower(dead);
+  if (!seg) return;
+  const dir = -seg.data.dir;
+  const fy = seg.data.fy <= 0 ? seg.data.fy + 0.7 : seg.data.fy - 0.7;
+  seg.data.leader = null;
+  seg.data.shoot = Math.max(seg.data.shoot, 0.8);
+  for (; seg; seg = follower(seg)) {
+    const d = seg.data;
+    Object.assign(d, { dir, fy });
+    const to = wormAt(d, w, Math.max(0, d.t));
+    // 순간이동하지 않게 지금 자리에서 새 길로 서서히 옮겨 간다
+    d.off = { x: seg.x - to.x, y: seg.y - to.y, z: seg.z - to.z, k: 1 };
+  }
+  w.emit('sfx', { name: 'glitch' });
+  w.emit('fx', { kind: 'spark', x: dead.x, y: dead.y, z: dead.z, color: dead.color });
+}
+
 function wormAt(d, w, t) {
   const { halfW, halfH } = w.bounds;
   return {
@@ -77,6 +101,16 @@ const worm = {
     const d = e.data;
     d.t += dt;
     Object.assign(e, wormAt(d, w, Math.max(0, d.t)));
+    if (d.off) {
+      d.off.k -= dt / SPLIT_TIME;
+      if (d.off.k <= 0) d.off = null;
+      else {
+        const k = d.off.k * d.off.k * (3 - 2 * d.off.k);
+        e.x += d.off.x * k;
+        e.y += d.off.y * k;
+        e.z += d.off.z * k;
+      }
+    }
     if (d.t > WORM_STAY && e.z > VIEW.Z_FAR) { e.dead = true; return; }
     // 앞 마디가 사라지면 그다음 마디가 머리가 되어 쏜다
     if ((d.leader && !d.leader.dead) || w.state !== 'playing' || d.t < 1.6 || d.t > WORM_STAY) return;
@@ -85,7 +119,10 @@ const worm = {
     d.shoot = pace(w, 1.9);
     aimed(w, e, { n: 1, T: 1.8, kind: 'needle', color: '#c6ff4d', r: 11 });
   },
-  onDeath
+  onDeath(e, w) {
+    onDeath(e, w);
+    splitWorm(w, e);
+  }
 };
 
 export function spawnWorm(w, { length = 5, fy = -0.3, dir = 1 } = {}) {
