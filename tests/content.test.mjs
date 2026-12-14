@@ -12,7 +12,8 @@ const ZONE_BOSSES = ['RANSOMWARE', 'WORM QUEEN', 'ZERO-DAY'];
 const NET_BOSSES = ['MULTITASK', 'Youtube', 'DDoS'];
 const HW_BOSSES = ['CPU', 'GPU', 'POWER'];
 const DB_BOSSES = ['DEADLOCK', 'BACKUP SERVER', 'DROP TABLE'];
-const ALL_BOSSES = ['GATEKEEPER', 'COMPRESSOR', 'ROOT', ...ZONE_BOSSES, ...NET_BOSSES, ...DB_BOSSES, ...HW_BOSSES];
+// 구역은 두 개만 깨면 된다. 포탈은 순서대로 바이러스, 네트워크를 고르므로 그 둘과 최종 보스가 나온다.
+const ALL_BOSSES = ['GATEKEEPER', 'COMPRESSOR', 'ROOT', ...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL'];
 const ZONE_IDS = ['virus', 'network', 'hardware', 'database'];
 
 // 계약에 있는 API 만 가진 최소 world. 판정은 하지 않고, 적은 일정 피해를 계속 받는다.
@@ -162,7 +163,7 @@ for (const difficulty of DIFFS) {
       const seen = run(w);
       assert.equal(w.state, 'clear');
       assert.deepEqual([...seen.bosses], ALL_BOSSES);
-      assert.equal(seen.phases.size, 3 + 4 + 4 + 3 * 12);
+      assert.equal(seen.phases.size, 3 + 4 + 4 + 3 * 6 + 1); // 스테이지 1~3, 구역 둘, 최종 보스
       assert.equal(w.overlays.length, 0, '창형 객체가 남음');
       assert.ok(seen.maxBullets < 2500, `bullets ${seen.maxBullets}`);
       assert.equal(win.satellites.size, 0, '위성 창이 남음');
@@ -189,7 +190,7 @@ test('중간 스테이지 시작', () => {
   const w = mockWorld('normal');
   w.startStage = 2;
   const seen = run(w);
-  assert.deepEqual([...seen.bosses], ['ROOT', ...ZONE_BOSSES, ...NET_BOSSES, ...DB_BOSSES, ...HW_BOSSES]);
+  assert.deepEqual([...seen.bosses], ['ROOT', ...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL']);
 });
 
 test('패배하면 창을 원복하고 더 이상 창 명령을 내지 않는다', () => {
@@ -342,7 +343,7 @@ const overlayWorld = () => createWorld({
   content: { ...content, createDirector: (w) => ({ update: (dt) => updateOverlays(w, dt) }) }
 });
 
-test('스테이지 4: 터미널 → 포탈 → 네 구역 → 복귀 → clear', () => {
+test('스테이지 4: 터미널 → 포탈 → 두 구역 → 복귀 → 최종 보스 → clear', () => {
   const w = stage4World();
   w.god = true;
   const zones = [];
@@ -364,15 +365,16 @@ test('스테이지 4: 터미널 → 포탈 → 네 구역 → 복귀 → clear',
     sawCleared ||= w.portals.some((p) => p.id === 'virus' && p.cleared);
   }
   assert.equal(w.state, 'clear');
-  assert.deepEqual(zones, ['terminal', 'virus', 'terminal', 'network', 'terminal', 'database', 'terminal', 'hardware', 'terminal']);
-  assert.deepEqual([...bosses], [...ZONE_BOSSES, ...NET_BOSSES, ...DB_BOSSES, ...HW_BOSSES]);
-  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'query', 'ransom', 'video']);
+  assert.deepEqual(zones, ['terminal', 'virus', 'terminal', 'network', 'terminal']);
+  assert.deepEqual([...bosses], [...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL']);
+  assert.deepEqual(w.finalAbsorb, ['hardware', 'database']);
+  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'ransom', 'video']);
   assert.equal(sawPortals, 4);
   assert.ok(sawCleared, '완료 표시');
   assert.equal(w.overlays.length, 0);
   assert.equal(w.player.dashLock, 0);
   assert.equal(w.player.bombLock, 0);
-  for (const track of ['terminal', ...ZONE_IDS, 'boss', 'finalBoss']) assert.ok(musics.includes(track), track);
+  for (const track of ['terminal', 'virus', 'network', 'boss', 'finalBoss']) assert.ok(musics.includes(track), track);
 });
 
 test('스테이지 3 을 깨면 스테이지 4 로 이어진다', () => {
@@ -798,7 +800,7 @@ function toPhase(boss, phase) {
   return w;
 }
 
-test('네트워크 먼저: 포탈로 들어가 네 구역을 모두 깨야 승리한다', () => {
+test('네트워크 먼저: 포탈로 들어가 두 구역을 깨고 최종 보스를 이겨야 승리한다', () => {
   const w = stage4World();
   w.god = true;
   const zones = [];
@@ -820,9 +822,9 @@ test('네트워크 먼저: 포탈로 들어가 네 구역을 모두 깨야 승�
     assert.ok(w.overlays.length <= 14, `창 ${w.overlays.length}`);
   }
   assert.equal(w.state, 'clear');
-  assert.deepEqual(zones, ['terminal', 'network', 'terminal', 'virus', 'terminal', 'database', 'terminal', 'hardware', 'terminal']);
-  assert.deepEqual(bosses, [...NET_BOSSES, ...ZONE_BOSSES, ...DB_BOSSES, ...HW_BOSSES]);
-  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'query', 'ransom', 'video']);
+  assert.deepEqual(zones, ['terminal', 'network', 'terminal', 'virus', 'terminal']);
+  assert.deepEqual(bosses, [...NET_BOSSES, ...ZONE_BOSSES, 'KERNEL']);
+  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'ransom', 'video']);
   assert.ok(slowed, '웜 감속');
   calm(w);
   assert.equal(w.overlays.length, 0);
@@ -1053,9 +1055,7 @@ test('중간 저장: 스테이지 시작, 보스를 깰 때마다, 터미널 복
     [3, null, 0, 'virus'],
     [3, 'network', 1, 'virus'], [3, 'network', 2, 'virus'],
     [3, null, 0, 'virus,network'],
-    [3, 'database', 1, 'virus,network'], [3, 'database', 2, 'virus,network'],
-    [3, null, 0, 'virus,network,database'],
-    [3, 'hardware', 1, 'virus,network,database'], [3, 'hardware', 2, 'virus,network,database']
+    [3, 'final', 0, 'virus,network']
   ]);
   assert.ok(saves.every((c) => typeof c.label === 'string' && c.label));
   assert.equal(saves[5].label, '구역 「네트워크」 · 보스 2 앞');
@@ -1086,18 +1086,38 @@ test('중간 저장에서 이어하기: 구역 중간이면 그 보스 앞 웨�
     if (!bosses.length) waveTime += DT;
   }
   assert.equal(w.state, 'clear');
-  assert.deepEqual(bosses, ['Youtube', 'DDoS', ...DB_BOSSES, ...HW_BOSSES]);
+  assert.deepEqual(bosses, ['Youtube', 'DDoS', 'KERNEL']);
   assert.ok(waveTime > 30, `보스 앞 웨이브 ${waveTime.toFixed(0)}초`);
-  assert.deepEqual(zones, ['network', 'terminal', 'database', 'terminal', 'hardware', 'terminal']);
+  assert.deepEqual(zones, ['network', 'terminal']);
 });
 
-test('세 구역만 있던 때의 저장도 이어진다: 데이터베이스만 남는다', () => {
+test('옛 저장(세 구역을 깬 터미널)은 구역을 더 고르지 않고 최종 보스로 간다', () => {
   const w = resume({ stage: 3, zone: null, bossIndex: 0, zonesCleared: ['virus', 'network', 'hardware'] });
-  until(w, () => w.portals.length === 4, () => ({}), 10);
-  assert.deepEqual(w.portals.map((p) => [p.id, p.cleared, p.locked]), [
-    ['virus', true, false], ['network', true, false], ['database', false, false], ['hardware', true, false]
-  ]);
-  until(w, () => w.zone === 'database', () => steer(w, openPortal(w) ?? { x: 0, y: 0 }), 20);
+  until(w, () => w.boss?.type === 'kernel', () => ({}), 40);
+  assert.equal(w.portals.length, 0);
+  // 깨지 않은 구역(데이터베이스)이 먼저, 모자란 만큼은 깬 구역 앞에서부터
+  assert.deepEqual(w.finalAbsorb, ['database', 'virus']);
+});
+
+test('최종 보스 앞 저장에서 이어하기: 구역 없이 곧바로 최종 보스, 이긴 뒤 clear', () => {
+  const w = resume({ stage: 3, zone: 'final', bossIndex: 0, zonesCleared: ['virus', 'hardware'] });
+  const saves = [];
+  w.on('checkpoint', (c) => saves.push(c));
+  until(w, () => w.boss?.type === 'kernel', () => ({}), 40);
+  assert.deepEqual(w.finalAbsorb, ['network', 'database']);
+  assert.equal(w.zone, 'terminal');
+  while (w.state === 'playing' && w.t < 1500) {
+    w.update(DT, { ...steer(w, w.boss ?? { x: 0, y: 80 }), fire: true });
+  }
+  assert.equal(w.state, 'clear');
+  assert.equal(saves.length, 0, '이어하기에서 같은 저장을 또 보내지 않는다');
+});
+
+test('깨야 하는 구역은 둘이다: 둘 깨면 포탈이 더는 나오지 않는다', () => {
+  const w = resume({ stage: 3, zone: null, bossIndex: 0, zonesCleared: ['database', 'hardware'] });
+  until(w, () => w.boss?.type === 'kernel', () => ({}), 40);
+  assert.equal(w.portals.length, 0);
+  assert.deepEqual(w.finalAbsorb, ['virus', 'network']);
 });
 
 test('중간 저장에서 이어하기: 터미널 복귀 지점과 이전 스테이지', () => {
@@ -1778,7 +1798,7 @@ test('데이터베이스: 모든 종료 경로에서 좌우 반전·쿼리·지�
   }
 });
 
-test('데이터베이스 중간 저장에서 이어하기: 마지막 보스 앞부터 승리까지', () => {
+test('데이터베이스 중간 저장에서 이어하기: 마지막 보스 앞부터 최종 보스를 넘어 승리까지', () => {
   const w = resume({ stage: 3, zone: 'database', bossIndex: 2, zonesCleared: ['virus', 'network', 'hardware'] });
   const bosses = [];
   while (w.state === 'playing' && w.t < 900) {
@@ -1787,7 +1807,7 @@ test('데이터베이스 중간 저장에서 이어하기: 마지막 보스 앞�
     if (w.boss && !bosses.includes(w.boss.name)) bosses.push(w.boss.name);
   }
   assert.equal(w.state, 'clear');
-  assert.deepEqual(bosses, ['DROP TABLE']);
+  assert.deepEqual(bosses, ['DROP TABLE', 'KERNEL']); // 구역을 마치면 최종 보스
   calm(w);
 });
 
