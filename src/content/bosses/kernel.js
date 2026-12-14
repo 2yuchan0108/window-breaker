@@ -15,8 +15,8 @@ export const KERNEL_MIN_PHASE = 42; // 화력이 높아도 페이즈마다 이 �
 
 const source = (e) => () => ({ x: e.x, y: e.y, z: Math.max(e.z, 750) });
 const layers = () => [
-  gated('hold', (w, e) => pressureLoop(w, source(e), { cycle: 0.8, color: COLOR })),
-  gated('hold', (w, e) => huntLoop(w, source(e), ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.55), delay: 2 }))
+  gated('hold', (w, e) => pressureLoop(w, source(e), { cycle: 0.55, color: COLOR })),
+  gated('hold', (w, e) => huntLoop(w, source(e), ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.41), delay: 2 }))
 ];
 
 // ── 기본 공격: 핵의 모습에서 나온다 ──
