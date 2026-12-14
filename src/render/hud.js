@@ -421,7 +421,8 @@ export function createHud() {
     drawLocks(ctx, p, H);
 
     // 포탈이 다가올 때의 안내
-    if (!boss && world.portals?.some((o) => !o.locked && !o.cleared)) {
+    const gates = world.portals ?? [];
+    if (!boss && gates.some((o) => !o.locked && !o.cleared && !(o.cracked > 0) && !(o.absorbed > 0))) {
       const roomy = W - lw - rw > 330;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
@@ -434,6 +435,13 @@ export function createHud() {
       ctx.strokeText(hint, hx, hy);
       ctx.fillStyle = '#b8ffd6';
       ctx.fillText(hint, hx, hy);
+      // 두 곳만 깨면 된다: 남긴 구역은 최종 보스의 힘이 된다
+      const left = Math.max(1, 2 - gates.filter((o) => o.cleared).length);
+      const note = `앞으로 ${left}곳 · 남긴 구역은 최종 보스가 흡수한다`;
+      ctx.font = `600 11px ${FONT_UI}`;
+      ctx.strokeText(note, hx, hy - 16);
+      ctx.fillStyle = '#ffd0a0';
+      ctx.fillText(note, hx, hy - 16);
       return;
     }
 

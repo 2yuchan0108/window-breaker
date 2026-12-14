@@ -45,6 +45,16 @@ function amount(name, t) {
   return smooth(t / 0.25) * smooth((1 - t) / 0.2);
 }
 
+// 스프라이트가 자세를 통째로 직접 연출할 때: {name, t, k(들어간 정도), dir(좌우)}. 자세가 없으면 null.
+export function poseState(e, time) {
+  const pose = e.data?.pose;
+  if (!pose) return null;
+  const t = glide(e, pose.name, clamp(pose.t ?? 0, 0, 1), time);
+  return { name: pose.name, t, k: amount(pose.name, t), dir: pose.name === 'dash' ? heading(e, 1) : 0 };
+}
+
+export { slam as slamShape };
+
 // 이동 방향(좌우). 게임 좌표의 변화로 알아낸다.
 const motion = new WeakMap();
 function heading(e, fallback) {

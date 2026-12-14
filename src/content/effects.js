@@ -17,6 +17,8 @@ export function restoreEffects(w) {
   if (w.overlays?.some((o) => o.kind === 'query')) w.overlays = w.overlays.filter((o) => o.kind !== 'query');
   w.erased = [];
   w.hudHidden = null;
+  w.residue = null; // 터미널에 남은 구역의 기믹(과열·쿼리 화력·웜 감속)
+  w.tint = null;
 }
 
 export const WORM_SLOW = 0.5;
@@ -74,16 +76,18 @@ function relaxPose(w, dt) {
 export function updateAmbient(w, dt) {
   relaxPose(w, dt);
   // 데이터베이스는 표와 문장을 읽어야 하므로 탄을 덜 쏜다
-  w.thin = w.zone === 'database' ? DB_THIN : 1;
+  const at = w.residue ?? w.zone;
+  const fight = w.boss?.data.state === 'fight' ? w.boss.data : null;
+  w.thin = at === 'database' ? DB_THIN : 1;
   // 네트워크 구역에 웜이 있으면 모든 것이 느려진다. 디도스의 과부하(data.lag)도 여기서 반영.
   let scale = 1;
-  if (w.zone === 'network' && w.enemies.some((e) => e.type === 'worm' && !e.dead)) scale = WORM_SLOW;
+  if (at === 'network' && w.enemies.some((e) => e.type === 'worm' && !e.dead)) scale = WORM_SLOW;
   else if (w.boss?.data.lag) scale = w.boss.data.lag;
   if (scale < 1 && !(w.timeScale < 1)) w.emit('sfx', { name: 'lag' });
   w.timeScale = scale;
 
-  w.heatEnabled = w.zone === 'hardware';
-  w.wind = windOf(w);
+  w.heatEnabled = at === 'hardware' || !!fight?.heat;
+  w.wind = fight?.pull ?? windOf(w); // 핵이 빨아들이는 힘도 바람처럼
   pushBullets(w);
   const p = w.player;
   if (w.wind && !(p.overheat > 0) && p.heat > 0) p.heat = Math.max(0, p.heat - WIND_COOL * dt);
