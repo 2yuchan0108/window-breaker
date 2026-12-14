@@ -163,7 +163,7 @@ for (const difficulty of DIFFS) {
       const seen = run(w);
       assert.equal(w.state, 'clear');
       assert.deepEqual([...seen.bosses], ALL_BOSSES);
-      assert.equal(seen.phases.size, 3 + 4 + 4 + 3 * 6 + 1); // 스테이지 1~3, 구역 둘, 최종 보스
+      assert.equal(seen.phases.size, 3 + 4 + 4 + 3 * 6 + 4); // 스테이지 1~3, 구역 둘, 최종 보스
       assert.equal(w.overlays.length, 0, '창형 객체가 남음');
       assert.ok(seen.maxBullets < 2500, `bullets ${seen.maxBullets}`);
       assert.equal(win.satellites.size, 0, '위성 창이 남음');
@@ -1055,7 +1055,7 @@ test('중간 저장: 스테이지 시작, 보스를 깰 때마다, 터미널 복
     [3, null, 0, 'virus'],
     [3, 'network', 1, 'virus'], [3, 'network', 2, 'virus'],
     [3, null, 0, 'virus,network'],
-    [3, 'final', 0, 'virus,network']
+    [3, 'final', 0, 'virus,network'], [3, 'final', 1, 'virus,network'], [3, 'final', 2, 'virus,network']
   ]);
   assert.ok(saves.every((c) => typeof c.label === 'string' && c.label));
   assert.equal(saves[5].label, '구역 「네트워크」 · 보스 2 앞');
@@ -1100,7 +1100,7 @@ test('옛 저장(세 구역을 깬 터미널)은 구역을 더 고르지 않고 
 });
 
 test('최종 보스 앞 저장에서 이어하기: 구역 없이 곧바로 최종 보스, 이긴 뒤 clear', () => {
-  const w = resume({ stage: 3, zone: 'final', bossIndex: 0, zonesCleared: ['virus', 'hardware'] });
+  const w = resume({ stage: 3, zone: 'final', bossIndex: 2, zonesCleared: ['virus', 'hardware'] });
   const saves = [];
   w.on('checkpoint', (c) => saves.push(c));
   until(w, () => w.boss?.type === 'kernel', () => ({}), 40);
