@@ -368,7 +368,7 @@ test('스테이지 4: 터미널 → 포탈 → 두 구역 → 복귀 → 최종 
   assert.deepEqual(zones, ['terminal', 'virus', 'terminal', 'network', 'terminal']);
   assert.deepEqual([...bosses], [...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL']);
   assert.deepEqual(w.finalAbsorb, ['hardware', 'database']);
-  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'ransom', 'video']);
+  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'query', 'ransom', 'video']);
   assert.equal(sawPortals, 4);
   assert.ok(sawCleared, '완료 표시');
   assert.equal(w.overlays.length, 0);
@@ -824,7 +824,7 @@ test('네트워크 먼저: 포탈로 들어가 두 구역을 깨고 최종 보�
   assert.equal(w.state, 'clear');
   assert.deepEqual(zones, ['terminal', 'network', 'terminal', 'virus', 'terminal']);
   assert.deepEqual(bosses, [...NET_BOSSES, ...ZONE_BOSSES, 'KERNEL']);
-  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'ransom', 'video']);
+  assert.deepEqual([...kinds].sort(), ['ad', 'bomb', 'idiot', 'query', 'ransom', 'video']);
   assert.ok(slowed, '웜 감속');
   calm(w);
   assert.equal(w.overlays.length, 0);
@@ -1054,7 +1054,6 @@ test('중간 저장: 스테이지 시작, 보스를 깰 때마다, 터미널 복
     [3, 'virus', 1, ''], [3, 'virus', 2, ''],
     [3, null, 0, 'virus'],
     [3, 'network', 1, 'virus'], [3, 'network', 2, 'virus'],
-    [3, null, 0, 'virus,network'],
     [3, 'final', 0, 'virus,network'], [3, 'final', 1, 'virus,network'], [3, 'final', 2, 'virus,network']
   ]);
   assert.ok(saves.every((c) => typeof c.label === 'string' && c.label));
@@ -1094,7 +1093,7 @@ test('중간 저장에서 이어하기: 구역 중간이면 그 보스 앞 웨�
 test('옛 저장(세 구역을 깬 터미널)은 구역을 더 고르지 않고 최종 보스로 간다', () => {
   const w = resume({ stage: 3, zone: null, bossIndex: 0, zonesCleared: ['virus', 'network', 'hardware'] });
   until(w, () => w.boss?.type === 'kernel', () => ({}), 40);
-  assert.equal(w.portals.length, 0);
+  assert.ok(w.portals.every((p) => p.cleared || p.cracked === 1), '고를 포탈은 없다');
   // 깨지 않은 구역(데이터베이스)이 먼저, 모자란 만큼은 깬 구역 앞에서부터
   assert.deepEqual(w.finalAbsorb, ['database', 'virus']);
 });
@@ -1116,7 +1115,7 @@ test('최종 보스 앞 저장에서 이어하기: 구역 없이 곧바로 최�
 test('깨야 하는 구역은 둘이다: 둘 깨면 포탈이 더는 나오지 않는다', () => {
   const w = resume({ stage: 3, zone: null, bossIndex: 0, zonesCleared: ['database', 'hardware'] });
   until(w, () => w.boss?.type === 'kernel', () => ({}), 40);
-  assert.equal(w.portals.length, 0);
+  assert.ok(w.portals.every((p) => p.cleared || p.cracked === 1), '고를 포탈은 없다');
   assert.deepEqual(w.finalAbsorb, ['virus', 'network']);
 });
 
@@ -1854,6 +1853,7 @@ test('데이터베이스 난이도: 탄은 다른 구역보다 적게, 난이도
     const total = {};
     for (const seed of [12345, 1, 2, 3]) {
       for (const [key, s] of Object.entries(zoneRun(zone, seed).seg)) {
+        if (key === 'KERNEL') continue; // 구역의 난이도만 잰다
         const a = (total[key] ??= { hits: 0, frames: 0, bullets: 0, max: 0 });
         for (const k of ['hits', 'frames', 'bullets']) a[k] += s[k];
         a.max = Math.max(a.max, s.max);

@@ -207,7 +207,8 @@ export const kernel = {
     const base = make(ids);
     instances.set(e, base);
     base.init(e, w, o);
-    Object.assign(e.data, { absorbed: ids, absorbing: null, fusion: false });
+    // absorbed 는 다 붙은 구역만. 등장하면서 하나씩 늘어난다(날아오는 중인 것은 absorbing)
+    Object.assign(e.data, { ids, absorbed: [], absorbing: null, fusion: false });
   },
   update(e, dt, w) {
     instances.get(e).update(e, dt, w);
@@ -217,15 +218,17 @@ export const kernel = {
       // 등장하면서 금이 간 두 포탈을 차례로 빨아들인다
       const u = Math.min(1, d.pt / 2.8) * 2;
       const i = Math.min(1, Math.floor(u));
-      d.absorbing = { zone: d.absorbed[i], t: clamp(u - i, 0, 1) };
+      d.absorbed = d.ids.slice(0, i);
+      d.absorbing = { zone: d.ids[i], t: clamp(u - i, 0, 1) };
       for (const p of w.portals) {
-        const k = d.absorbed.indexOf(p.id);
+        const k = d.ids.indexOf(p.id);
         if (k >= 0) p.absorbed = clamp(u - k, 0, 1);
       }
       return;
     }
     if (d.absorbing) {
       d.absorbing = null;
+      d.absorbed = [...d.ids];
       w.portals.length = 0;
       w.tint = null;
     }

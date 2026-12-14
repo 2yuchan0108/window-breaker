@@ -151,9 +151,9 @@ for (const [absorb, cleared] of PAIRS) {
       if (!w.boss) continue;
       const d = w.boss.data;
       assert.equal(w.boss.sprite, 'boss_kernel');
-      assert.deepEqual(d.absorbed, absorb);
       if (d.absorbing) absorbing.add(d.absorbing.zone);
       if (d.state !== 'fight') continue;
+      assert.deepEqual(d.absorbed, absorb);
       fight += DT;
       phases.add(w.boss.phaseName);
       assert.equal(w.portals.length, 0);
