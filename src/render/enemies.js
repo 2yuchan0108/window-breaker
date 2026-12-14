@@ -8,6 +8,7 @@ import { sprites4, MOB_COLORS } from './sprites4.js';
 import { sprites5 } from './sprites5.js';
 import { sprites6 } from './sprites6.js';
 import { sprites7, DB_COLORS } from './sprites7.js';
+import { drawKernel } from './kernel.js';
 
 const palCache = new Map();
 
@@ -526,9 +527,9 @@ const sprites = {
   }
 };
 
-Object.assign(sprites, sprites4, sprites5, sprites6, sprites7);
+Object.assign(sprites, sprites4, sprites5, sprites6, sprites7, { boss_kernel: drawKernel });
 
-const look = { x: 0, y: 0 };
+const look = { x: 0, y: 0, flash: 0 };
 const glowState = new WeakMap();
 
 // 창 속 그림이나 방향 표시에 쓰는 정지 아이콘
@@ -569,6 +570,7 @@ export function drawEnemy(ctx, e, view, player, t) {
   const m = Math.min(1, d / 200) / d;
   look.x = dx * m;
   look.y = dy * m;
+  look.flash = flash; // 팔레트를 따로 만드는 스프라이트(KERNEL)용
 
   let alpha = e.isBoss || fake || twin ? 1 : 1 - clamp((z - 500) / VIEW.Z_FAR, 0, 0.4);
   if (age < 0.35) alpha *= age / 0.35;
@@ -586,7 +588,8 @@ export function drawEnemy(ctx, e, view, player, t) {
   // 배경과 분리되는 어두운 후광
   if (veil > 0.5 && reveal > 0.6) drawGlow(ctx, '#000000', 0, 0, R * 1.7, 0.5);
   const draw = sprites[e.sprite] ?? sprites[e.type] ?? sprites.drone;
-  if (e.data?.pose && veil === 1) drawPosed(ctx, draw, R, age, P, e, look, t, OWN_POSE[e.sprite]);
+  // KERNEL 은 부위마다 자세가 달라 직접 연출한다
+  if (e.data?.pose && veil === 1 && draw !== drawKernel) drawPosed(ctx, draw, R, age, P, e, look, t, OWN_POSE[e.sprite]);
   else draw(ctx, R, age, P, e, look);
   ctx.restore();
   if (veil < 0.5 || reveal < 0.4) return;

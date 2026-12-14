@@ -1,6 +1,6 @@
 // 구역 포탈: 깊이에서 다가오는 문. 열림/잠김/완료 상태, 착지 지점 안내, 접근 거부 표시.
-import { VIEW, TAU, clamp, project } from '../core/shared.js';
-import { rgba, mix, polyPath, FONT_UI, FONT_MONO } from './util.js';
+import { VIEW, TAU, clamp, project, createRng } from '../core/shared.js';
+import { rgba, mix, polyPath, pathPoints, FONT_UI, FONT_MONO } from './util.js';
 import { drawGlow } from './sprites.js';
 import { padlock } from './spritekit.js';
 
@@ -42,7 +42,7 @@ export function createPortalView() {
   // 평면(z=0)에서 어디로 가면 들어가는지
   function guide(ctx, view, o, player, t) {
     const z = o.z ?? 0;
-    if (z <= 25 || o.locked || o.cleared) return;
+    if (z <= 25 || o.locked || o.cleared || o.cracked > 0 || o.absorbed > 0) return;
     const q = project(o.x, o.y, 0, view);
     const r = o.r ?? 70;
     const inside = Math.hypot(player.x - o.x, player.y - o.y) < r;
@@ -86,7 +86,140 @@ export function createPortalView() {
     ctx.fillText(state, x, y + size * 0.66);
   }
 
+  // 문마다 고정된 금 모양
+  const crackCache = new Map();
+  function cracksOf(id) {
+    let list = crackCache.get(id);
+    if (list) return list;
+    const rng = createRng([...String(id)].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) >>> 0);
+    list = Array.from({ length: 7 }, (_, i) => {
+      let a = (i / 7) * TAU + rng.range(-0.3, 0.3);
+      const pts = [[0, 0]];
+      for (let s = 1; s <= 5; s++) {
+        a += rng.range(-0.45, 0.45);
+        const r = (s / 5) * 1.12;
+        pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+      }
+      return { pts, delay: rng.range(0, 0.35), fork: rng.range(-1, 1) };
+    });
+    crackCache.set(id, list);
+    return list;
+  }
+
+  // 0..1: 가운데에서 금이 뻗고 틈으로 빛이 샌다
+  function drawCracks(ctx, o, R, k, color, t) {
+    drawGlow(ctx, '#ffffff', 0, 0, R * (0.3 + k * 0.8), 0.6 * k);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const c of cracksOf(o.id)) {
+      const grow = clamp((k - c.delay) / (1 - c.delay), 0, 1) * (c.pts.length - 1);
+      if (grow <= 0) continue;
+      const path = () => {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let i = 1; i <= Math.ceil(grow); i++) {
+          const u = Math.min(1, grow - (i - 1));
+          const [ax, ay] = c.pts[i - 1];
+          const [bx, by] = c.pts[i];
+          ctx.lineTo((ax + (bx - ax) * u) * R, (ay + (by - ay) * u) * R);
+        }
+        if (grow > 3) {
+          const [x, y] = c.pts[3];
+          ctx.moveTo(x * R, y * R);
+          ctx.lineTo((x - y * c.fork * 0.45) * R, (y + x * c.fork * 0.45) * R);
+        }
+      };
+      path();
+      ctx.strokeStyle = rgba(color, 0.55 + Math.sin(t * 7 + c.delay * 9) * 0.15);
+      ctx.lineWidth = Math.max(3, R * 0.09 * k);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1, R * 0.022);
+      ctx.stroke();
+    }
+  }
+
+  // 0..1: 문이 여덟 조각으로 부서져 소용돌이치며 화면 가운데(핵)로 빨려 든다
+  function swallowed(ctx, view, o, t) {
+    const k = clamp(o.absorbed, 0, 1);
+    if (k >= 1) return;
+    const color = o.color ?? DEFAULTS[o.id]?.[1] ?? '#2bff84';
+    const q = project(o.x, o.y, o.z ?? 0, view);
+    const R = Math.max(6, (o.r ?? 70) * q.s);
+    const cx = view.cx;
+    const cy = view.cy;
+    const dx = q.x - cx;
+    const dy = q.y - cy;
+    // 문 자리에서 u 만큼 빨려 든 지점 (나선)
+    const at = (u, ox = 0, oy = 0) => {
+      const e = u * u;
+      const turn = e * 1.9;
+      const x = (dx + ox) * (1 - e);
+      const y = (dy + oy) * (1 - e);
+      return [cx + x * Math.cos(turn) - y * Math.sin(turn), cy + x * Math.sin(turn) + y * Math.cos(turn)];
+    };
+    ctx.save();
+    ctx.lineCap = 'round';
+    // 빨려 가는 빛줄기
+    const pull = Math.sin(clamp(k * 1.15, 0, 1) * Math.PI);
+    for (let i = 0; i < 14; i++) {
+      const u = (t * 1.3 + i * 0.137) % 1;
+      const ox = Math.cos(i * 2.4) * R * 0.7;
+      const oy = Math.sin(i * 2.4) * R * 0.7;
+      const a = at(u, ox, oy);
+      const b = at(Math.min(1, u + 0.1), ox, oy);
+      ctx.strokeStyle = rgba(i % 3 ? color : '#ffffff', 0.85 * pull * (1 - u * 0.4));
+      ctx.lineWidth = Math.max(1, 5 * (1 - u));
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    }
+    // 남은 안쪽
+    const rest = clamp(1 - k * 2.2, 0, 1);
+    if (rest > 0) {
+      ctx.save();
+      ctx.translate(...at(k * 0.6));
+      ctx.scale(rest, rest);
+      ctx.fillStyle = rgba(color, 0.35);
+      polyPath(ctx, 8, R, Math.PI / 8);
+      ctx.fill();
+      drawCracks(ctx, o, R, 1, color, t);
+      ctx.restore();
+    }
+    for (let i = 0; i < 8; i++) {
+      const u = clamp((k - (i % 4) * 0.07) / 0.78, 0, 1);
+      if (u >= 1) continue;
+      const a0 = Math.PI / 8 + (i / 8) * TAU;
+      const a1 = a0 + TAU / 8;
+      const mx = ((Math.cos(a0) + Math.cos(a1)) / 2) * R;
+      const my = ((Math.sin(a0) + Math.sin(a1)) / 2) * R;
+      const [x, y] = at(u, mx * (1 + u * 0.5), my * (1 + u * 0.5));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(u * (i % 2 ? 5 : -4));
+      const s = 1 - u * 0.75;
+      ctx.scale(s, s);
+      pathPoints(ctx, [
+        Math.cos(a0) * R - mx, Math.sin(a0) * R - my,
+        Math.cos(a1) * R - mx, Math.sin(a1) * R - my,
+        -mx * 0.45, -my * 0.45
+      ]);
+      ctx.fillStyle = rgba(mix(color, '#0d0a18', 0.55), 0.92);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1.5, R * 0.07);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // 가운데로 모이는 빛
+    drawGlow(ctx, color, cx, cy, 30 + 120 * k, 0.75 * Math.sin(k * Math.PI));
+    ctx.restore();
+  }
+
   function portal(ctx, view, o, t) {
+    if (o.absorbed > 0) {
+      swallowed(ctx, view, o, t);
+      return;
+    }
+    const cracked = clamp(o.cracked ?? 0, 0, 1);
     const z = o.z ?? 0;
     const color = o.color ?? DEFAULTS[o.id]?.[1] ?? '#2bff84';
     const tint = o.locked ? mix(color, '#5a6470', 0.55) : color;
@@ -96,7 +229,7 @@ export function createPortalView() {
     const alpha = clamp((VIEW.Z_FAR * 1.4 - z) / 500, 0, 1) * clamp(1 + z / 180, 0, 1);
     if (alpha <= 0.02) return;
     const shaking = denied && denied.id === o.id ? Math.max(0, 1 - denied.age * 2.2) : 0;
-    const dx = shaking ? Math.sin(denied.age * 34) * 7 * shaking : 0;
+    const dx = (shaking ? Math.sin(denied.age * 34) * 7 * shaking : 0) + (cracked ? Math.sin(t * 43 + (o.x ?? 0)) * 4 * cracked : 0);
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -190,12 +323,14 @@ export function createPortalView() {
       padlock(ctx, 0, R * 0.06, R * 0.46, shaking ? '#ff6a88' : '#c3cfdd');
     }
 
+    if (cracked) drawCracks(ctx, o, R, cracked, color, t);
+
     // 이름표: 겹치지 않게 위쪽 문은 위에, 아래쪽 문은 아래에
     const size = Math.round(clamp(8 + q.s * 8, 10, 15));
     const below = (o.y ?? 0) > 0;
     const labelY = below ? R * 1.12 + size + 8 : -R * 1.12 - size - 8;
-    const state = o.cleared ? '완료' : o.locked ? '잠김' : '진입 가능';
-    tag(ctx, 0, labelY, o.label ?? DEFAULTS[o.id]?.[0] ?? '???', state, tint, o.cleared ? '#8dffbb' : o.locked ? '#ff9aae' : '#d8ff5e', size);
+    const state = cracked ? '흡수당하는 중' : o.cleared ? '완료' : o.locked ? '잠김' : '진입 가능';
+    tag(ctx, 0, labelY, o.label ?? DEFAULTS[o.id]?.[0] ?? '???', state, tint, cracked || o.locked ? '#ff9aae' : o.cleared ? '#8dffbb' : '#d8ff5e', size);
 
     if (shaking) {
       ctx.globalAlpha = alpha * Math.min(1, shaking * 2);

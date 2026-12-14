@@ -8,7 +8,7 @@ const DIFFS = [
 export const STAGES = ['부팅 섹터', '메모리 협곡', '커널 코어', '터미널'];
 
 export const stageNote = (stage) => (stage > 0
-  ? `연습 모드: STAGE ${stage + 1}부터 시작하면 최고 점수가 저장되지 않습니다`
+  ? `연습 모드: STAGE ${stage + 1}부터 시작하면 최고 점수가 저장되지 않습니다${stage === 3 ? ' · 구역 2곳 + 최종 보스' : ''}`
   : 'STAGE 1부터 끝까지 · 최고 점수 기록');
 
 const num = (v) => Math.max(0, Math.round(Number(v) || 0)).toLocaleString('en-US');
@@ -108,7 +108,8 @@ export function howto({ tab = 0 }) {
       </ul>`;
   const terminal = `
       <ul>
-        ${item('portal', '<b>포탈</b>은 점선 원 안에 서서 들어갑니다. <b>바이러스·네트워크·하드웨어·데이터베이스</b>를 원하는 순서로 모두 깨면 클리어. 잠긴 곳은 <em>접근 거부</em>.')}
+        ${item('portal', '<b>포탈</b>은 점선 원 안에 서서 들어갑니다. <b>바이러스·네트워크·하드웨어·데이터베이스</b> 중 <b>아무 두 곳</b>만 깨면 됩니다. 이미 깬 곳은 <em>접근 거부</em>.')}
+        ${item('kernel', '두 곳을 깨면 남은 구역의 적이 터미널로 쏟아지고, 그 힘을 <b>흡수한</b> 최종 보스 <b>KERNEL</b> 이 나타납니다. <b>남긴 구역의 공격</b>을 쓰니 골라서 남기세요.')}
         ${item('popup', '<b>You are an idiot</b> 창은 조준점을 <b>X</b>에 두고 <kbd>클릭</kbd> 3번이면 터집니다. 누를 때마다 달아납니다.')}
         ${item('bomb', '<b>Danger</b> 창 속의 몹을 없애면 창이 <b>논리 폭탄</b>이 되어 돌진합니다. <kbd>Space</kbd> 대시로 피하세요. 화면 밖의 창은 가장자리 화살표로 표시됩니다.')}
       </ul>
@@ -213,7 +214,7 @@ function results(r, clear, stage = 0) {
   return `
   <section class="panel medium result ${clear ? 'clear' : 'over'}">
     <h2>${clear ? 'ALL CLEAR' : 'GAME OVER'}</h2>
-    <p class="subtitle">${clear ? '바이러스, 네트워크, 하드웨어, 데이터베이스까지 네 구역을 모두 정화했다. 시스템이 돌아왔다.' : '프로세스가 응답을 멈췄습니다.'}</p>
+    <p class="subtitle">${clear ? '두 구역을 정화하고, 남은 구역을 삼킨 KERNEL 까지 멈춰 세웠다. 시스템이 돌아왔다.' : '프로세스가 응답을 멈췄습니다.'}</p>
     <div class="score-line">
       ${clear ? `<span class="rank rank-${rank(r)}" title="피해와 폭탄 사용이 적을수록 높다">${rank(r)}</span>` : ''}
       <div>

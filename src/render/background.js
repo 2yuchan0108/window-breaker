@@ -73,6 +73,7 @@ export function createBackground() {
       for (const k of Object.keys(to)) pal[k] = k === 'name' ? to[k] : mix(from[k], to[k], blend);
       if (blend >= 1) pal = to;
     }
+    tint += clamp(tintGoal - tint, -dt * 0.8, dt * 0.8);
     for (const s of stars) {
       s.z -= dt * 520 * speed;
       if (s.z < 0) s.z += DEPTH;
@@ -222,6 +223,71 @@ export function createBackground() {
     ctx.stroke();
   }
 
+  // 구역 색이 터미널로 번진다(world.tint = {color, amount}). 서서히 들어오고 빠진다.
+  let tintColor = null;
+  let tintGoal = 0;
+  let tint = 0;
+
+  function setTint(next, instant = false) {
+    if (next?.color) tintColor = next.color;
+    tintGoal = next?.color ? clamp(next.amount ?? 1, 0, 1) : 0;
+    if (instant) tint = tintGoal;
+  }
+
+  // 가장자리에서 뻗어 들어오는 감염 줄기의 모양(고정)
+  const veins = Array.from({ length: 18 }, (_, i) => ({
+    a: (i / 18) * TAU + rng.range(-0.15, 0.15), len: rng.range(0.35, 0.95), phase: rng.range(0, TAU),
+    bends: Array.from({ length: 6 }, () => rng.range(-1, 1))
+  }));
+
+  function drawTint(ctx, view, w, h) {
+    if (tint < 0.005 || !tintColor) return;
+    const cx = view.cx;
+    const cy = view.cy;
+    const R = Math.hypot(w, h) * 0.55;
+    const wave = (inner, outer) => {
+      const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, R);
+      g.addColorStop(0, rgba(tintColor, inner));
+      g.addColorStop(1, rgba(tintColor, outer));
+      ctx.fillStyle = g;
+      ctx.fillRect(-30, -30, w + 60, h + 60);
+    };
+    ctx.save();
+    // 색조 자체를 바꾼 뒤(초록 코드가 구역 색이 된다), 가장자리에 빛을 얹는다
+    ctx.globalCompositeOperation = 'color';
+    wave(0.45 * tint, 0.95 * tint);
+    ctx.globalCompositeOperation = 'source-over';
+    wave(0, (0.2 + Math.sin(time * 1.6) * 0.04) * tint);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const v of veins) {
+      const reach = v.len * tint * (0.88 + 0.12 * Math.sin(time * 0.9 + v.phase));
+      // 화면 가장자리에서 시작해 안으로
+      const edge = (a) => Math.min(w * 0.52 / Math.max(1e-3, Math.abs(Math.cos(a))), h * 0.52 / Math.max(1e-3, Math.abs(Math.sin(a))));
+      const pts = [[cx + Math.cos(v.a) * edge(v.a), cy + Math.sin(v.a) * edge(v.a)]];
+      for (let i = 0; i < v.bends.length; i++) {
+        const u = (i + 1) / v.bends.length;
+        const a = v.a + v.bends[i] * 0.13 + Math.sin(time * 0.7 + v.phase + i) * 0.025;
+        const r = edge(a) * (1 - reach * u * 0.55);
+        pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+      }
+      for (let i = 1; i < pts.length; i++) {
+        ctx.strokeStyle = rgba(tintColor, 0.4 * tint * (1 - (i - 1) / pts.length));
+        ctx.lineWidth = Math.max(0.8, (pts.length - i) * 1.1);
+        ctx.beginPath(); ctx.moveTo(...pts[i - 1]); ctx.lineTo(...pts[i]); ctx.stroke();
+      }
+      // 줄기를 타고 안으로 흐르는 조각
+      const u = (time * 0.35 + v.phase) % 1;
+      const k = u * (pts.length - 1);
+      const i = Math.floor(k);
+      const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * (k - i);
+      const y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * (k - i);
+      ctx.fillStyle = rgba(mix(tintColor, '#ffffff', 0.4), 0.8 * tint * (1 - u));
+      ctx.fillRect(x - 3, y - 3, 6, 6);
+    }
+    ctx.restore();
+  }
+
   function draw(ctx, view, w, h) {
     drawSky(ctx, view, w, h);
     const HW = Math.max(w * 0.68, 460);
@@ -249,9 +315,10 @@ export function createBackground() {
     };
     if (blend < 1) layer(fromStage, 1 - blend);
     layer(stage, blend);
+    drawTint(ctx, view, w, h);
     // 터미널/바이러스 구역에서는 별을 옅게
     drawStars(ctx, view, w, h, stage >= TERMINAL ? 0.4 : 1);
   }
 
-  return { setStage, update, draw, get palette() { return pal; } };
+  return { setStage, setTint, update, draw, get palette() { return pal; } };
 }

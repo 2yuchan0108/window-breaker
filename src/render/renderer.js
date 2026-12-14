@@ -11,6 +11,7 @@ import { createParticles } from './particles.js';
 import { createOverlay } from './overlay.js';
 import { createHud } from './hud.js';
 import { createPortalView } from './portals.js';
+import { setKernelColors } from './kernel.js';
 import { createTransition } from './transition.js';
 import { createWindowLayer } from './windows.js';
 import { createSplitFx, largestPiece } from './split.js';
@@ -164,6 +165,7 @@ export function createRenderer(canvas) {
     hwFx.reset();
     dbFx.reset();
     background.setStage(world.startStage ?? 0, world.zone);
+    background.setTint(world.tint, true);
     const mine = (fn) => (data) => { if (current === world) fn(data ?? {}); };
     unsubscribe = [
       world.on?.('fx', mine((d) => particles.emit(d))),
@@ -238,6 +240,8 @@ export function createRenderer(canvas) {
     transition.update(dt, world);
     portals.update(dt);
     background.setStage(world.stageIndex ?? 0, world.zone);
+    background.setTint(world.tint);
+    setKernelColors(world.finalColors);
     timeFx.update(dt, world);
     const pace = (p.overdriveTime ?? 0) > 0 ? 1.8 : world.boss ? 0.75 : 1;
     background.update(dt * slow, pace * transition.speed() * timeFx.still());
@@ -373,6 +377,7 @@ export function createRenderer(canvas) {
       current = null;
       document.body.classList.remove('split');
       background.setStage(0);
+      background.setTint(null, true);
     }
     idleTime += dt;
     view.camX = Math.sin(idleTime * 0.23) * 50;
