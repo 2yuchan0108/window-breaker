@@ -1,6 +1,6 @@
 # 터미널 개편 — 설계안 (확인 대기)
 
-상태: **설계 단계. 코드는 아직 고치지 않았다.** 사용자 확정 사항은 [HANDOFF.md](HANDOFF.md), 기존 구조는 [STAGE4.md](STAGE4.md).
+상태: **1단계 완료(클라우드), 2~6단계 진행 중.** 질문 3개는 추천안으로 결정. 사용자 확정 사항은 [HANDOFF.md](HANDOFF.md), 기존 구조는 [STAGE4.md](STAGE4.md).
 
 ## 1. 확정된 것 (사용자)
 | 항목 | 내용 |
@@ -105,3 +105,10 @@
 1. 최종 보스 구성: **(추천) 능력 모듈 합성** / 6가지 조합을 각각 따로
 2. 잔여 구역 잡몹 웨이브: **(추천) 두 번째 구역을 깬 뒤에만, 구역당 약 70초** / 구역을 깰 때마다 하나씩
 3. 최종 보스 이름과 모습: **(추천) KERNEL(시스템 핵) — 몸통 하나에 흡수한 구역의 부품이 붙는다** / 다른 이름·모습
+
+## 10. 콘텐츠 ↔ 그래픽 약속
+- 최종 보스 sprite 는 `boss_kernel`. `e.data.absorbed = ['virus','database']` 처럼 흡수한 구역 id 2개(부품 색·모양), `e.data.absorbing = {zone, t}` (0..1, 조각이 날아와 붙는 연출, 없으면 null), `e.data.fusion = true` (융합 페이즈).
+- 터미널 잔여 웨이브·흡수 중에는 `world.tint = {color, amount(0..1)}` (배경에 구역 색이 번짐, 끝나면 null).
+- 흡수 연출의 포탈은 `world.portals[i].cracked`(0..1: 금이 감), `absorbed`(0..1: 화면 중앙으로 빨려 듦).
+- 구역 색: virus #7dff5a, network·hardware·database 는 `ZONES[id].color` 를 쓴다(`world.finalColors = {id: color}` 로 콘텐츠가 알려 준다).
+- 원복: 종료 경로에서 `tint=null`.
