@@ -287,6 +287,7 @@ export function createRenderer(canvas) {
     particles.draw(ctx, view);
     playerView.drawHitbox(ctx, world, view, t);
     hwFx.drawWind(ctx, world, view, W, H);
+    timeFx.drawFrozen(ctx, world, view);
     netFx.drawOver(ctx, world, view, W, H, t);
     splitFx.preview(ctx, world, view, W, H, t);
 

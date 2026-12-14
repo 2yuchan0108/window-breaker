@@ -418,7 +418,7 @@ test('바람은 플레이어를 민다', () => {
   const { world } = setup();
   world.setBounds(444, 324);
   const x = world.player.x;
-  world.wind = { x: 100, y: 0 };
+  world.wind = [{ x: 100, y: 0, band: 0 }];
   run(world, 1, {});
   assert.ok(world.player.x - x > 80);
 });

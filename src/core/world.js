@@ -1,5 +1,5 @@
 // 게임 엔진: 플레이어, 탄, 적, 장판, 아이템, 판정, 점수. DOM 의존 없음.
-import { VIEW, clamp, createRng, createEmitter } from './shared.js';
+import { VIEW, clamp, createRng, createEmitter, windAt } from './shared.js';
 
 // 손맛 관련 수치는 전부 여기서 조정한다.
 export const TUNE = {
@@ -94,6 +94,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     dashLock: 0, bombLock: 0, // 남은 시간 동안 대시/폭탄 사용 불가
     heat: 0, overheat: 0,     // 과열 구역에서의 총 온도(0~1)와 사격 불가 시간
     confused: 0,              // 남은 시간 동안 좌우 조작이 반대
+    frozen: false,            // 버퍼링: 이동·대시 불가, 장판도 함께 멈춘다
     focus: false, hitR: TUNE.hitR, grazeR: TUNE.grazeR,
     firing: false, alive: true
   };
@@ -307,6 +308,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
   }
 
   function clearBullets({ toScore = false } = {}) {
+    passed.length = 0;
     for (const b of world.bullets) {
       if (!b.dead) removeBullet(b, toScore);
     }
@@ -474,7 +476,9 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     }
     p.focus = !!input.focus;
 
-    if (input.dashPressed) dashBuffer = TUNE.dashBuffer;
+    if (p.frozen) {
+      mx = my = p.vx = p.vy = p.dashTime = dashBuffer = 0;
+    } else if (input.dashPressed) dashBuffer = TUNE.dashBuffer;
     p.dashLock = Math.max(0, p.dashLock - dt);
     p.bombLock = Math.max(0, p.bombLock - dt);
     if (dashBuffer > 0 && p.dashCooldown <= 0 && p.dashLock <= 0) startDash(mx, my);
@@ -764,6 +768,11 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
 
   // ---------------------------------------------------------------- 적 탄
 
+  // 되감기: 화면 뒤로 지나가 사라진 탄을 잠시 기억했다가, 시간을 거꾸로 돌릴 때 되살린다
+  const REWIND_MEMORY = 2; // 기억하는 탄 시간(초)
+  const passed = [];
+  let bulletClock = 0;
+
   function updateBullets(dt) {
     const list = world.bullets;
     const p = player;
@@ -771,15 +780,30 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     const grazeable = live && p.hitInvuln <= 0 && p.bombTime <= 0;
     const flow = world.bulletTime;
     if (flow > 0) dt *= flow; // 1 보다 크면 탄만 배속
+    if (flow > 0) {
+      bulletClock += dt;
+      while (passed.length && passed[0].at < bulletClock - REWIND_MEMORY) passed.shift();
+    } else if (flow < 0) {
+      bulletClock += dt * flow;
+      while (passed.length && passed[passed.length - 1].at >= bulletClock) {
+        const { b } = passed.pop();
+        b.dead = false;
+        list.push(b);
+      }
+    }
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
       if (b.dead) continue;
       b.prevZ = b.z;
       if (flow <= 0) {
-        // 정지/되감기: 나이와 판정 없이 위치만 거꾸로 움직인다
+        // 정지/되감기: 나이 없이 위치만 거꾸로 움직인다. 되돌아오며 평면을 지나는 탄은 맞는다.
         b.x += b.vx * dt * flow;
         b.y += b.vy * dt * flow;
         b.z = Math.min(VIEW.Z_FAR, b.z + b.vz * dt * flow);
+        if (live && flow < 0 && (b.prevZ <= 0) !== (b.z <= 0)) {
+          const d = Math.hypot(b.x - p.x, b.y - p.y);
+          if (d < b.r * 0.7 + p.hitR && damagePlayer(b.damage ?? 1, b)) b.dead = true;
+        }
         continue;
       }
       b.age += dt;
@@ -823,6 +847,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
           b.z < VIEW.Z_BEHIND || b.z > VIEW.Z_FAR + 400 ||
           b.x > 3000 || b.x < -3000 || b.y > 3000 || b.y < -3000) {
         b.dead = true;
+        if (b.z < VIEW.Z_BEHIND) passed.push({ b, at: bulletClock });
       }
     }
   }
@@ -841,6 +866,7 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
   function updateHazards(dt) {
     const list = world.hazards;
     const p = player;
+    if (p.frozen) return; // 버퍼링: 장판도 멈춘다(못 움직이는 동안 맞지 않게)
     for (let i = 0; i < list.length; i++) {
       const h = list[i];
       if (h.dead) continue;
@@ -967,9 +993,10 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
     }
 
     updatePlayer(dt, input);
-    if (world.wind && player.alive) {
-      player.x = clamp(player.x + world.wind.x * dt, -bounds.halfW, bounds.halfW);
-      player.y = clamp(player.y + world.wind.y * dt, -bounds.halfH, bounds.halfH);
+    const gust = player.alive && !player.frozen ? windAt(world.wind, player.y) : null;
+    if (gust) {
+      player.x = clamp(player.x + gust.x * dt, -bounds.halfW, bounds.halfW);
+      player.y = clamp(player.y + gust.y * dt, -bounds.halfH, bounds.halfH);
     }
     confineToPiece();
     if (world.state === 'playing') director.update(dt);

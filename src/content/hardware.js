@@ -1,17 +1,29 @@
 // 스테이지 4 「하드웨어」 구역의 몹: 쿨링 팬, 배터리, USB.
 import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
 import { setup, hover } from './enemies.js';
-import { amount, pace, aimed, ring, zone } from './patterns.js';
+import { amount, pace, aimed, ring, shot, zone } from './patterns.js';
 
-// ── 쿨링 팬: 예고 뒤 바람을 일으켜 나와 탄을 민다. 대신 총이 식는다. 부수면 멎는다. ──
+// ── 쿨링 팬: 나선 탄막을 풀고, 예고 뒤 위나 아래 절반에 센 바람을 일으켜 나와 탄을 민다.
+//    대신 바람 속에서는 총이 식는다. 부수면 멎는다. ──
 export const FAN_WARN = 1.2;
-const FAN_WIND = 140;
+const FAN_WIND = 220;
 
 function* fanFire(e, w) {
   yield 1.0;
   for (;;) {
-    ring(w, e, { cx: w.player.x, cy: w.player.y, R: 90, n: amount(w, 8), gapAt: w.rng.range(0, TAU), gapW: 1.6, T: 2.4, color: '#a0e7ff', r: 11 });
-    yield pace(w, 2.6);
+    // 노린 자리에서 바깥으로 풀려 나가는 나선: 감기는 반대쪽으로 빠져나간다
+    const cx = w.player.x;
+    const cy = w.player.y;
+    const turn = w.rng.sign();
+    const from = w.rng.range(0, TAU);
+    const n = amount(w, 10);
+    for (let i = 0; i < n; i++) {
+      const a = from + turn * i * 0.75;
+      const R = 30 + i * 18;
+      shot(w, e, cx + Math.cos(a) * R, cy + Math.sin(a) * R, 2.2, { color: '#a0e7ff', r: 11 });
+      yield 0.09;
+    }
+    yield pace(w, 2.2);
   }
 }
 
@@ -22,13 +34,19 @@ const fan = {
     setup(e, w, o, { hz: 680, stay: o.stay ?? 12, bob: 8 });
     // 왼쪽에 있으면 오른쪽으로 분다
     const dir = o.dir ?? ((o.fx ?? 0) <= 0 ? 1 : -1);
-    Object.assign(e.data, { wx: dir * FAN_WIND, wy: o.wy ?? 0, warn: FAN_WARN, blowing: false });
+    Object.assign(e.data, { wx: dir * FAN_WIND, wy: o.wy ?? 0, warn: FAN_WARN, blowing: false, band: o.band });
   },
   update(e, dt, w) {
     const d = e.data;
     if (!hover(e, dt, w, fanFire)) {
       d.blowing = false;
       return;
+    }
+    // 바람 예고를 시작할 때 플레이어가 있는 절반을 고른다. 다른 팬이 쓰는 절반은 피한다.
+    if (d.band === undefined) {
+      const mine = w.player.y < 0 ? -1 : 1;
+      const taken = w.enemies.some((o) => o !== e && o.type === 'fan' && !o.dead && o.data.band === mine);
+      d.band = taken ? -mine : mine;
     }
     if (d.warn > 0) {
       d.warn = Math.max(0, d.warn - dt);

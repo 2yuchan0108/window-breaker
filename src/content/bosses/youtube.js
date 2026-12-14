@@ -41,8 +41,8 @@ export const CHANNELS = [
 ];
 
 const CONTROLS = {
-  buffering: { speed: 0, time: BUFFER_TIME, title: '버퍼링…', subtitle: '탄이 잠시 멈춘다', sfx: 'buffer' },
-  rewind: { speed: -1, time: REWIND_TIME, title: '되감기 ⏪', subtitle: '지나간 탄이 돌아온다', sfx: 'rewind' },
+  buffering: { speed: 0, time: BUFFER_TIME, title: '버퍼링…', subtitle: '곧 몸도 함께 멈춘다. 자리를 잡아라', sfx: 'buffer' },
+  rewind: { speed: -1, time: REWIND_TIME, title: '되감기 ⏪', subtitle: '지나간 탄이 돌아온다. 맞으면 아프다', sfx: 'rewind' },
   fast: { speed: 2, time: FAST_TIME, title: '2배속 ▶▶', subtitle: '탄이 두 배로 빨라진다', sfx: 'rewind' }
 };
 
@@ -54,6 +54,7 @@ function* control(w, e, name) {
   setVideo(w, state, 0);
   w.emit('sfx', { name: 'warn' });
   e.data.hold = c.speed <= 0;
+  e.data.freeze = name === 'buffering';
   yield 1.0;
   w.bulletTime = c.speed;
   if (video(w)) video(w).speed = c.speed;
@@ -77,6 +78,7 @@ function* control(w, e, name) {
   w.bulletTime = 1;
   if (video(w)) video(w).speed = 1;
   e.data.hold = false;
+  e.data.freeze = false;
   setVideo(w, 'play', 0);
 }
 

@@ -1,6 +1,6 @@
 // 시간 이상 연출: LAG(전체 감속), 버퍼링(탄 정지), 되감기.
 // 광과민 배려: 서서히 나타나고 사라지며, 깜빡임 없이 천천히 움직인다.
-import { TAU, clamp, lerp } from '../core/shared.js';
+import { TAU, clamp, lerp, project } from '../core/shared.js';
 import { rgba, FONT_UI, FONT_MONO } from './util.js';
 
 export function createTimeFx() {
@@ -35,6 +35,15 @@ export function createTimeFx() {
       ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.17, 0, TAU);
       ctx.fill();
     }
+  }
+
+  // 버퍼링으로 멈춘 기체: 둘레에 로딩 고리
+  function drawFrozen(ctx, world, view) {
+    const p = world.player;
+    if (!p?.frozen || p.alive === false) return;
+    const q = project(p.x, p.y, 0, view);
+    spinner(ctx, q.x, q.y, 40, '#ffffff', 1);
+    label(ctx, '멈춤', q.x, q.y + 62, '#ffffff', 1);
   }
 
   // 월드 위, HUD 아래
@@ -121,5 +130,5 @@ export function createTimeFx() {
   const flowSpeed = (world) => clamp(world.timeScale ?? 1, 0.1, 1);
   const still = () => 1 - Math.max(buffering, rewind) * 0.9;
 
-  return { reset, update, drawScreen, drawChip, flowSpeed, still };
+  return { reset, update, drawFrozen, drawScreen, drawChip, flowSpeed, still };
 }

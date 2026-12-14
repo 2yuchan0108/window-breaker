@@ -100,12 +100,15 @@ export function drawImpactMarkers(ctx, world, view, t) {
   const pl = world.player ?? { x: 0, y: 0, hitR: 5 };
   marks.length = 0;
   let n = 0;
+  // 되감는 중에는 뒤에서 되돌아오는 탄의 자리를 알려 준다
+  const flow = world.bulletTime < 0 ? world.bulletTime : 1;
   for (const b of world.bullets ?? []) {
-    if (b.dead || !(b.vz < 0) || !(b.z > 0)) continue;
-    const eta = b.z / -b.vz;
+    const vz = b.vz * flow;
+    if (b.dead || !(flow < 0 ? b.z * vz < 0 : vz < 0 && b.z > 0)) continue;
+    const eta = -b.z / vz;
     if (eta > MARK_TIME) continue;
-    const x = b.x + (b.vx ?? 0) * eta;
-    const y = b.y + (b.vy ?? 0) * eta;
+    const x = b.x + (b.vx ?? 0) * flow * eta;
+    const y = b.y + (b.vy ?? 0) * flow * eta;
     if (Math.abs(x) > bounds.halfW + 30 || Math.abs(y) > bounds.halfH + 30) continue;
     const dist = Math.hypot(x - pl.x, y - pl.y);
     if (dist > 240) continue; // 기체에서 먼 곳은 표시하지 않는다
