@@ -5,6 +5,7 @@ import { createInput } from './core/input.js';
 import { aimFromScreen } from './core/aim.js';
 import { splitLayout, stageToLogical } from './core/splitLayout.js';
 import { erasedLayout } from './core/erased.js';
+import { clipPathFor } from './render/windowClip.js';
 import * as content from './content/index.js';
 import { createRenderer } from './render/renderer.js';
 import { createUI } from './ui/ui.js';
@@ -60,16 +61,27 @@ function stageSize() {
   };
 }
 
+// 조각 밖을 투명하게 해 바탕화면이 비치게 하고, 데스크톱 창에는 stage 크기를 알린다
+let clipShown = '';
+function showCut(cut) {
+  windowFx.setSplit?.(cut);
+  const path = desktop ? clipPathFor(cut, window.innerWidth, window.innerHeight) : '';
+  if (path === clipShown) return;
+  clipShown = path;
+  document.body.style.clipPath = path;
+  document.documentElement.classList.toggle('cut', !!path);
+}
+
 let erasedShown = false;
 
-// DROP TABLE 이 지운 영역: 창 모양에서 실제로 도려낸다
+// DROP TABLE 이 지운 영역: 그 자리를 투명하게 비워 바탕화면이 보인다
 function updateErased() {
   const holes = world.erased;
   if (holes.length && !world.overlaysInCanvas) {
-    windowFx.setSplit?.(erasedLayout(holes, logical.w, logical.h));
+    showCut(erasedLayout(holes, logical.w, logical.h));
     erasedShown = true;
   } else if (erasedShown) {
-    windowFx.setSplit?.(null);
+    showCut(null);
     erasedShown = false;
   }
 }
@@ -85,7 +97,7 @@ function updateSplit(dt) {
   const next = splitLayout(world.split, logical.w, logical.h, stage.w, stage.h, splitAge / SPLIT_OPEN);
   layout = next;
   world.splitView = next;
-  windowFx.setSplit?.(world.overlaysInCanvas ? null : next);
+  showCut(world.overlaysInCanvas ? null : next);
   input.setView({
     width: logical.w,
     height: logical.h,
@@ -98,7 +110,7 @@ function endSplit() {
   splitAge = 0;
   if (world) world.splitView = null;
   input.setView(null);
-  windowFx.setSplit?.(null);
+  showCut(null);
 }
 
 // 화면이 기울어져 있어도 조작과 조준은 보이는 화면 기준이 되도록 되돌린다

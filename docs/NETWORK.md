@@ -75,4 +75,5 @@ B 콘텐츠 `src/content/**`, `tests/content.test.mjs` · C 그래픽/UI `src/re
 - 구현: 게임은 분열 전 크기로 계산·렌더하고, 게임 창을 커다란 stage 로 키운 뒤 조각 위치에만 창 모양(`setShape`)을 남긴다.
 - 배치는 `src/core/splitLayout.js` (구현 완료). main.js 가 `world.splitView = {logicalW,logicalH,stageW,stageH,scale,pieces:[{src,dst}]}` 를 매 프레임 설정하고 `windowFx.setSplit(layout|null)` 을 부른다. `dst` 는 stage 좌표(stage 는 창 콘텐츠 중앙에 놓인다).
 - 렌더러: `world.splitView` 가 있으면 logical 크기의 화면을 따로 렌더한 뒤 조각별로 `src → dst` 에 그리고 제목 줄·테두리를 입힌다. 조각 밖은 투명 대신 검게(창 효과 off 일 때 보임).
-- 창(D): `setSplit(layout)` 이면 게임 창을 stage 크기로 키워(현재 위치 중심, 작업 영역 안) `dst` 사각형들만 남기고, 틈 가림 창도 새 모양에 맞춘다. 벌어지는 0.45초 동안 값이 매 프레임 바뀐다. null 이면 원래 크기·위치·모양으로 복원. zoom 반영.
+- 창(D): `setSplit(layout)` 이면 게임 창을 stage 크기로 키운다(현재 위치 중심, 작업 영역 안). 벌어지는 0.45초 동안 값이 매 프레임 바뀐다. null 이면 원래 크기·위치로 복원.
+- **정정(2026-12-14):** `setShape` 와 틈 가림 창은 쓰지 않는다. 조각 밖은 화면 쪽에서 투명하게 비운다(`src/render/windowClip.js`). 창 모양을 잘라내면 게임 창이 그 자리의 마우스를 못 받아, 잠근 커서가 창 밖으로 나가 뒤의 앱을 누르고 일시정지됐다(DROP TABLE). DROP TABLE 의 지운 영역도 같은 방식이다.

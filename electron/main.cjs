@@ -9,8 +9,7 @@ const { parseCommand } = require('./commands.cjs');
 const { createMotion, pixelStep, BASE_W, BASE_H } = require('./windowMotion.cjs');
 const { createSatellites } = require('./satellites.cjs');
 const { createOverlays } = require('./overlays.cjs');
-const { stageBounds, pieceRects, holeRects } = require('./windowShape.cjs');
-const { createGapGuard } = require('./gapGuard.cjs');
+const { stageBounds } = require('./windowShape.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const SMOKE = process.env.SMOKE === '1';
@@ -50,7 +49,6 @@ let applied = null; // 마지막으로 setBounds 한 값
 let dragging = false;
 let split = null; // 창 분열 중이면 {stageW, stageH, pieces}
 let beforeSplit = null; // 분열 직전의 창 bounds
-let shapeKey = '[]'; // 마지막으로 setShape 한 모양
 
 const alive = () => win && !win.isDestroyed();
 
@@ -99,22 +97,6 @@ const overlays = createOverlays({
   wake
 });
 
-const gapGuard = createGapGuard({ getMain: () => win });
-
-// 분열 중이면 조각 자리만 남기고, 나머지는 틈 가림 창이 덮는다. force 는 화면 배율이 바뀌었을 때.
-function applyShape(bounds = mainBounds(), force = false) {
-  if (!alive()) return;
-  const { width, height } = bounds;
-  const rects = split ? pieceRects(width, height, zoom, split) : [];
-  // 빈 목록은 "네모난 창"이라는 뜻이므로, 분열 중 조각이 하나도 없으면 직전 모양을 둔다
-  if (split && !rects.length) return;
-  gapGuard.cover(bounds, rects.length ? holeRects(width, height, rects) : []);
-  const key = JSON.stringify(rects);
-  if (key === shapeKey && !(force && split)) return;
-  shapeKey = key;
-  win.setShape(rects);
-}
-
 // 분열 중에는 창을 stage 크기로 고정한다. 그동안 온 resize/move/wander/shake 는
 // motion 에만 쌓이고, 분열이 끝나면 그 상태(= 원래 크기/위치)로 돌아간다.
 function targetBounds(t) {
@@ -131,7 +113,6 @@ function applyBounds(t) {
       b.width === applied.width && b.height === applied.height) return;
   applied = b;
   win.setBounds(b);
-  applyShape();
 }
 
 function setSplit(layout) {
@@ -140,17 +121,13 @@ function setSplit(layout) {
     dragging = false;
     beforeSplit = { ...mainBounds() };
     split = layout;
-    // 커진 네모가 번쩍이지 않게 모양을 먼저 정하고 키운다
-    applyShape(targetBounds(now()));
     applyBounds(now());
   } else if (layout) {
     split = layout;
     applyBounds(now()); // stage 크기가 같으면 아무것도 하지 않는다
-    applyShape();
   } else if (split) {
     split = null;
-    applyBounds(now()); // 먼저 줄이고 나서 모양을 푼다
-    applyShape();
+    applyBounds(now());
     wake();
   }
 }
@@ -160,7 +137,6 @@ function screenChanged(b) {
   if (!split) return rehome(b);
   applied = null;
   applyBounds(now());
-  applyShape(mainBounds(), true);
 }
 
 function tick() {
@@ -202,7 +178,6 @@ function setZoom(z) {
   win.webContents.setZoomFactor(zoom);
   satellites.zoomChanged();
   overlays.zoomChanged();
-  applyShape();
 }
 
 function rehome(b) {
@@ -301,7 +276,7 @@ function createMainWindow() {
     useContentSize: true,
     frame: false,
     thickFrame: false,
-    // 불투명 창을 setShape 로 도려내면 Windows 11 이 그 자리를 흰색으로 칠한다. 투명 창이어야 바탕화면이 비친다.
+    // 창 분열·지우기는 창 안을 투명하게 비워서 보여 준다(src/render/windowClip.js). 그래서 투명 창이어야 한다.
     transparent: true,
     resizable: false,
     maximizable: false,
@@ -347,7 +322,6 @@ function createMainWindow() {
   win.on('close', () => {
     satellites.destroyAll();
     overlays.destroyAll();
-    gapGuard.destroy();
   });
   win.on('closed', () => {
     stopLoop();
