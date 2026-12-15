@@ -135,6 +135,19 @@ const painters = {
     tri(BODY * 0.68);
     g.fillStyle = mix(color, '#ffffff', 0.75); g.fill();
   },
+  // 디스플레이 구역의 네모 탄: 어두운 칸 + 색 테두리 + 밝은 속
+  pixel(g, color) {
+    halo(g, color, 0, 0, BODY * 1.8, 0.55);
+    const sq = (h) => { g.beginPath(); g.rect(-h, -h, h * 2, h * 2); };
+    sq(BODY * 1.02);
+    g.fillStyle = 'rgba(10,4,20,0.85)'; g.fill();
+    sq(BODY * 0.92);
+    g.fillStyle = color; g.fill();
+    sq(BODY * 0.56);
+    g.fillStyle = mix(color, '#ffffff', 0.7); g.fill();
+    sq(BODY * 0.26);
+    g.fillStyle = '#ffffff'; g.fill();
+  },
   // 길이 방향 = +x
   needle(g, color) {
     g.save();

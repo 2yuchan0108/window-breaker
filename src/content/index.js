@@ -20,6 +20,7 @@ import { deadlock, deadtwin } from './bosses/deadlock.js';
 import { backup, backupdisk } from './bosses/backup.js';
 import { drop } from './bosses/drop.js';
 import { kernel } from './bosses/kernel.js';
+import { DISPLAY_ENEMIES } from './display.js';
 
 export { DIFFICULTIES } from './difficulty.js';
 export { createDirector } from './director.js';
@@ -31,5 +32,6 @@ export const ENEMY_TYPES = {
   ...NETWORK_ENEMIES, bot, multitask, youtube, ddos,
   ...HARDWARE_ENEMIES, cpucore, cpu, gpu, power,
   ...DATABASE_ENEMIES, deadtwin, backupdisk, deadlock, backup, drop,
-  kernel
+  kernel,
+  ...DISPLAY_ENEMIES
 };
