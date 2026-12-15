@@ -1,6 +1,6 @@
 // 스테이지 4 「데이터베이스」 구역의 몹: 중복 데이터, 인덱스, NULL, SQL 인젝션(과 주사기).
 import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
-import { setup, hover } from './enemies.js';
+import { setup, hover, telegraph, release } from './enemies.js';
 import { amount, pace, aimed, ring, zone, predict } from './patterns.js';
 import { pose, asking } from './network.js';
 
@@ -17,17 +17,26 @@ function mirror(e, dt, w) {
   e.x = clamp(d.fx * w.bounds.halfW * 0.85 + side * Math.sin(a) * 110, -w.bounds.halfW, w.bounds.halfW);
   e.y = clamp(d.fy * w.bounds.halfH * 0.85 + Math.sin(a * 2) * 60, -w.bounds.halfH, w.bounds.halfH);
   const beat = Math.floor(w.t / pace(w, DUPE_VOLLEY));
+  // 등장 직후 한 번은 박자를 기다리지 않고 쏜다(둘이 함께 쏘는 모습이 죽기 전에 보이게)
+  const t = d.t - d.enter;
+  d.tele = !d.opened && t > 0.15 ? Math.min(1, (t - 0.15) / 0.35) : 0;
+  if (!d.opened && t >= 0.5) {
+    d.opened = true;
+    d.tele = 0;
+    release(e);
+    aimed(w, e, { n: amount(w, 2), spacing: 70, T: 2.1, color: '#e0b3ff', r: 12 });
+  }
   if (beat === d.beat) return;
-  if (d.beat !== null) aimed(w, e, { n: amount(w, 2), spacing: 70, T: 2.1, color: '#e0b3ff', r: 12 });
+  if (d.beat !== null && d.opened) aimed(w, e, { n: amount(w, 2), spacing: 70, T: 2.1, color: '#e0b3ff', r: 12 });
   d.beat = beat;
 }
 
 const dupe = {
-  hp: 11, r: 34, score: 200, sprite: 'dupe', color: '#c77dff',
+  hp: 12, r: 34, score: 200, sprite: 'dupe', color: '#c77dff',
   dropTable: { score: 0.4, power: 0.08 },
   init(e, w, o) {
     const fx = o.fx || -0.4;
-    setup(e, w, { ...o, fx }, { hz: 580, stay: 12 });
+    setup(e, w, { ...o, fx }, { hz: 580, stay: 12, guard: true });
     Object.assign(e.data, { pair: null, revive: 0, beat: null });
     if (o.twinOf) {
       e.data.pair = o.twinOf;
@@ -98,8 +107,9 @@ const index = {
 
 // ── NULL: 몸이 보이지 않는다. 조준이 닿거나 맞으면 윤곽이 드러난다. ──
 function* nullFire(e, w) {
-  yield 0.8;
+  yield 0.5;
   for (let k = 0; ; k++) {
+    yield* telegraph(e, 0.3);
     if (k % 2) aimed(w, e, { n: amount(w, 3), spacing: 58, T: 2.0, color: '#f1f2f6', r: 11 });
     else ring(w, e, { cx: w.player.x, cy: w.player.y, R: 95, n: amount(w, 10), gapAt: w.rng.range(0, TAU), gapW: 1.5, T: 2.4, color: '#a4b0be', r: 11 });
     yield pace(w, 1.8);
@@ -110,7 +120,7 @@ const nullobj = {
   hp: 20, r: 40, score: 400, sprite: 'nullobj', color: '#a4b0be',
   dropTable: { score: 0.6, power: 0.15, bomb: 0.05 },
   init(e, w, o) {
-    setup(e, w, o, { hz: 600, stay: 11, bob: 40 });
+    setup(e, w, o, { hz: 600, stay: 11, bob: 40, guard: true });
     e.data.reveal = 0;
   },
   update(e, dt, w) {

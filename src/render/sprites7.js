@@ -89,7 +89,7 @@ export const sprites7 = {
     const lw = lineW(R);
     const reveal = clamp(e.data?.reveal ?? 1, 0, 1);
     const base = g.globalAlpha;
-    g.globalAlpha = base * (0.07 + reveal * 0.93);
+    g.globalAlpha = base * (0.18 + reveal * 0.82); // 처음 보는 사람도 "뭔가 있다"는 알아챌 만큼
     g.setLineDash([R * 0.22, R * 0.16]);
     g.lineDashOffset = -a * R * 0.4;
     circle(g, 0, 0, R, rgba(P.d, 0.2 + reveal * 0.55), P.l, lw * 1.3);

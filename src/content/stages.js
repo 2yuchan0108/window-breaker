@@ -13,7 +13,7 @@ export function* wave(w, list, timeout = 9) {
   }
   let t = 0;
   yield (dt) => (t += dt) >= timeout || spawned.every((e) => e.dead);
-  yield 0.8;
+  yield 0.4;
 }
 
 export const row = (type, n, fy, delay = 0.25, opt = {}) =>

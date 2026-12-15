@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/core/world.js';
 import * as content from '../src/content/index.js';
+import { release } from '../src/content/enemies.js';
 
 const DT = 1 / 60;
 
@@ -80,6 +81,7 @@ test('ransomware: 암호화 파일이 본체를 공전하고 사슬이 걸린다
 test('바이러스는 죽기 직전에 한 번만 둘로 복제한다', () => {
   const w = arena();
   const v = w.spawnEnemy('virus', { x: 0, y: 0, z: 600, fx: 0.2, fy: 0 });
+  release(v); // 등장 보호는 mobs.test.mjs 에서 따로 본다
   const count = () => w.enemies.filter((e) => e.type === 'virus' && !e.dead).length;
   w.damageEnemy(v, v.maxHp * 0.7);
   assert.equal(count(), 2);
