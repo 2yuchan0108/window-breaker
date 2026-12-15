@@ -1,6 +1,6 @@
 // 스테이지 4 「바이러스」 구역의 몹.
 import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
-import { setup, hover } from './enemies.js';
+import { setup, hover, telegraph } from './enemies.js';
 import { notifyKill } from './overlays.js';
 import { amount, pace, aimed, ring, shot, predict } from './patterns.js';
 
@@ -12,21 +12,22 @@ const COPY_AT = 0.4;
 
 // 바이러스체: 지금 위치와 이동 앞쪽을 번갈아 노린다.
 function* virusFire(e, w) {
-  yield w.rng.range(0.4, 1.4);
+  yield w.rng.range(0.15, 0.7);
   for (let k = 0; ; k++) {
+    yield* telegraph(e, 0.3);
     if (k % 3 === 2) {
       aimed(w, e, { n: amount(w, 3, 2), spacing: 85, T: 2.2, color: '#7dff5a', r: 12 });
     } else {
       const aim = k % 3 ? predict(w, 0.8, 1, 'linear') : w.player;
       shot(w, e, aim.x, aim.y, 2.1, { color: '#7dff5a', r: 12 });
     }
-    yield pace(w, 1.7);
+    yield pace(w, 1.4);
   }
 }
 
 const virus = {
-  hp: 9, r: 32, score: 150, sprite: 'virus', color: '#7dff5a',
-  init: (e, w, o) => setup(e, w, o, { hz: 580, enter: o.copy ? 0.5 : 1.4, stay: 10, bob: 34 }),
+  hp: 10, r: 32, score: 150, sprite: 'virus', color: '#7dff5a',
+  init: (e, w, o) => setup(e, w, o, { hz: 580, enter: o.copy ? 0.5 : 1.4, stay: 10, bob: 34, guard: !o.copy }),
   update: (e, dt, w) => { hover(e, dt, w, virusFire); },
   // 죽기 직전에 한 번, 둘로 복제한다
   onDamage(e, amount, w) {
@@ -115,6 +116,7 @@ const worm = {
     // 앞 마디가 사라지면 그다음 마디가 머리가 되어 쏜다
     if ((d.leader && !d.leader.dead) || w.state !== 'playing' || d.t < 1.6 || d.t > WORM_STAY) return;
     d.shoot -= dt;
+    d.tele = d.shoot < 0.3 ? 1 - Math.max(0, d.shoot) / 0.3 : 0;
     if (d.shoot > 0) return;
     d.shoot = pace(w, 1.9);
     aimed(w, e, { n: 1, T: 1.8, kind: 'needle', color: '#c6ff4d', r: 11 });

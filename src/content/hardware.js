@@ -1,6 +1,6 @@
 // 스테이지 4 「하드웨어」 구역의 몹: 쿨링 팬, 배터리, USB.
 import { VIEW, TAU, clamp, lerp } from '../core/shared.js';
-import { setup, hover } from './enemies.js';
+import { setup, hover, telegraph } from './enemies.js';
 import { amount, pace, aimed, ring, shot, zone } from './patterns.js';
 
 // ── 쿨링 팬: 나선 탄막을 풀고, 예고 뒤 위나 아래 절반에 센 바람을 일으켜 나와 탄을 민다.
@@ -77,10 +77,11 @@ function discharge(w, e) {
 }
 
 function* batteryFire(e, w) {
-  yield w.rng.range(0.6, 1.4);
+  yield w.rng.range(0.3, 0.9);
   for (;;) {
+    yield* telegraph(e, 0.4);
     aimed(w, e, { n: 1, T: 2.1, color: '#ffe066', r: 12 });
-    yield pace(w, 2.0);
+    yield pace(w, 1.7);
   }
 }
 
@@ -89,7 +90,7 @@ const BATTERY_LIFE = 7;
 const battery = {
   hp: 16, r: 36, score: 250, sprite: 'battery', color: '#ffe066',
   dropTable: { score: 0.5, power: 0.1 },
-  init: (e, w, o) => setup(e, w, o, { hz: 560, stay: 99, bob: 20 }),
+  init: (e, w, o) => setup(e, w, o, { hz: 560, stay: 99, bob: 20, guard: true }),
   update(e, dt, w) {
     if (!hover(e, dt, w, batteryFire)) return;
     e.data.charge = Math.min(1, (e.data.charge ?? 0) + dt / BATTERY_LIFE);

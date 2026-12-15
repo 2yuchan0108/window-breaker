@@ -151,29 +151,38 @@ const sprites = {
   },
 
   sniper(g, R, a, P, e, look) {
-    const lw = Math.max(1, R * 0.06);
+    const lw = Math.max(1.6, R * 0.1);
+    const tele = e.data?.tele ?? 0;
+    // 충전 중에는 조준선이 플레이어 쪽으로 뻗는다
+    if (tele > 0) {
+      g.strokeStyle = rgba('#ffffff', 0.35 + tele * 0.5);
+      g.lineWidth = Math.max(1, lw * 0.6);
+      g.setLineDash([R * 0.2, R * 0.16]);
+      g.beginPath(); g.moveTo(look.x * R * 0.4, look.y * R * 0.4); g.lineTo(look.x * R * 3.2, look.y * R * 3.2); g.stroke();
+      g.setLineDash([]);
+    }
     // 위아래로 긴 날개
     for (const side of [-1, 1]) {
       g.save();
       g.scale(1, side);
-      pathPoints(g, [0, -R * 1.55, R * 0.34, -R * 0.42, 0, -R * 0.55, -R * 0.34, -R * 0.42]);
-      paint(g, P.m, P.c, lw);
+      pathPoints(g, [0, -R * 1.55, R * 0.4, -R * 0.42, 0, -R * 0.55, -R * 0.4, -R * 0.42]);
+      paint(g, P.c, P.l, lw);
       g.restore();
       g.save();
       g.scale(side, 1);
-      pathPoints(g, [R * 0.5, -R * 0.1, R * 1.25, 0, R * 0.5, R * 0.1]);
-      paint(g, P.metal, P.c, lw);
+      pathPoints(g, [R * 0.5, -R * 0.16, R * 1.25, 0, R * 0.5, R * 0.16]);
+      paint(g, P.c, P.l, lw);
       g.restore();
     }
-    polyPath(g, 4, R * 0.78, 0);
-    paint(g, P.d, P.l, lw);
+    polyPath(g, 4, R * 0.82, 0);
+    paint(g, P.m, P.l, lw);
     circle(g, 0, 0, R * 0.46, P.k, P.c, lw * 1.5);
     const lx = look.x * R * 0.1;
     const ly = look.y * R * 0.1;
     circle(g, lx, ly, R * 0.24, P.c);
     circle(g, lx, ly, R * 0.09, P.w);
     g.strokeStyle = rgba(P.l, 0.75);
-    g.lineWidth = Math.max(1, lw * 0.6);
+    g.lineWidth = Math.max(1.4, lw * 0.6);
     g.save();
     g.rotate(a * 1.3);
     for (let i = 0; i < 4; i++) {
@@ -184,7 +193,7 @@ const sprites = {
     drawGlow(g, P.c, lx, ly, R, 0.3 + 0.3 * Math.max(0, Math.sin(a * 3)));
   },
 
-  mine(g, R, a, P) {
+  mine(g, R, a, P, e) {
     const lw = Math.max(1, R * 0.07);
     g.save();
     g.rotate(a * 0.8);
@@ -199,9 +208,11 @@ const sprites = {
     g.lineWidth = lw;
     g.beginPath(); g.moveTo(-R * 0.8, 0); g.lineTo(R * 0.8, 0); g.moveTo(0, -R * 0.8); g.lineTo(0, R * 0.8); g.stroke();
     g.restore();
-    const blink = 0.5 + 0.5 * Math.sin(a * 5);
+    // 가까워질수록 점멸이 빨라지고, 점화되면 환하게 켜진다
+    const near = e.data?.fuse != null ? 1 : 0;
+    const blink = 0.5 + 0.5 * Math.sin(a * (5 + near * 14));
     circle(g, 0, 0, R * 0.3, mix(P.m, '#ff3050', blink), P.k, lw);
-    drawGlow(g, '#ff3050', 0, 0, R * 1.1, blink * 0.65);
+    drawGlow(g, '#ff3050', 0, 0, R * (1.1 + near * 0.5), 0.3 + blink * 0.5);
   },
 
   shield(g, R, a, P, e, look) {
@@ -541,6 +552,9 @@ export function drawIcon(ctx, name, x, y, R, age, color = MOB_COLORS[name] ?? DB
   ctx.restore();
 }
 
+// 몸집이 이미 큰 것(벽을 막는 방화벽, 코앞을 지나는 광섬유)은 키우지 않는다
+const MOB_SCALE = { firewall: 1, fiber: 1, backupdisk: 1, egg: 1, cryptfile: 1, bot: 1.15, syringe: 1.15 };
+
 const OWN_POSE = { boss_gatekeeper: ['open'], boss_compressor: ['open', 'slam'] };
 
 // 연사 중에는 hitFlash(0.08s)가 빠르게 켜졌다 꺼진다. 그대로 쓰면 깜빡이므로 천천히 사그라들게 한다.
@@ -552,6 +566,28 @@ function flashLevel(e, t) {
   return Math.round(s.v * 2) / 2;
 }
 
+// 등장 신호(퍼지는 고리)와 사격 예고(몸으로 모여드는 고리). e.data.tele = 0~1 (1 에서 발사)
+function drawMobCues(ctx, e, R, age, P) {
+  if (age < 0.7) {
+    const u = age / 0.7;
+    ctx.strokeStyle = rgba(P.l, (1 - u) * 0.8);
+    ctx.lineWidth = Math.max(1.5, R * 0.1);
+    ctx.beginPath();
+    ctx.arc(0, 0, R * (1.1 + u * 1.9), 0, TAU);
+    ctx.stroke();
+  }
+  const tele = e.data?.tele ?? 0;
+  if (tele > 0) {
+    const k = clamp(tele, 0, 1);
+    drawGlow(ctx, '#ffffff', 0, 0, R * (0.6 + k * 0.5), 0.25 + k * 0.6);
+    ctx.strokeStyle = rgba(P.l, 0.35 + k * 0.6);
+    ctx.lineWidth = Math.max(1.5, R * 0.09);
+    ctx.beginPath();
+    ctx.arc(0, 0, R * (2.1 - k * 1.0), 0, TAU);
+    ctx.stroke();
+  }
+}
+
 export function drawEnemy(ctx, e, view, player, t) {
   // 예고 중인 광섬유는 경로만 보인다 (netfx.js)
   if (e.type === 'fiber' && (e.data?.warn ?? 0) > 0) return;
@@ -559,7 +595,8 @@ export function drawEnemy(ctx, e, view, player, t) {
   const p = project(e.x ?? 0, e.y ?? 0, z, view);
   const fake = !!e.data?.fake; // 보스의 가짜 분신: 진짜처럼 보여야 한다
   const twin = e.sprite === 'boss_deadlock' && !!e.data?.owner; // 쌍둥이 보스의 다른 쪽
-  const R = Math.max(3, (e.r ?? 24) * p.s) * (e.isBoss || twin ? 1.18 : fake ? 1.45 : 1); // 보스는 존재감 있게
+  // 보스는 존재감 있게, 잡몹은 작고 먼 모습이 탄에 묻히지 않게 조금 키운다(판정은 그대로)
+  const R = Math.max(3, (e.r ?? 24) * p.s) * (e.isBoss || twin ? 1.18 : fake ? 1.45 : MOB_SCALE[e.sprite ?? e.type] ?? 1.3);
   const age = e.age ?? t;
   const flash = flashLevel(e, t) * (e.isBoss ? 0.26 : 0.55);
   const P = palette(e.color ?? DB_COLORS[e.sprite] ?? '#ff6a9a', flash * (e.data?.reveal ?? 1));
@@ -587,10 +624,14 @@ export function drawEnemy(ctx, e, view, player, t) {
   ctx.lineJoin = 'round';
   // 배경과 분리되는 어두운 후광
   if (veil > 0.5 && reveal > 0.6) drawGlow(ctx, '#000000', 0, 0, R * 1.7, 0.5);
+  const mob = !e.isBoss && !fake && !twin && veil > 0.5 && reveal > 0.6;
+  // 몸의 색으로 은은히 빛나는 테두리 후광: 어두운 몸이 배경과 탄 사이에서 묻히지 않게
+  if (mob) drawGlow(ctx, P.c, 0, 0, R * 1.45, 0.3);
   const draw = sprites[e.sprite] ?? sprites[e.type] ?? sprites.drone;
   // KERNEL 은 부위마다 자세가 달라 직접 연출한다
   if (e.data?.pose && veil === 1 && draw !== drawKernel) drawPosed(ctx, draw, R, age, P, e, look, t, OWN_POSE[e.sprite]);
   else draw(ctx, R, age, P, e, look);
+  if (mob) drawMobCues(ctx, e, R, age, P);
   ctx.restore();
   if (veil < 0.5 || reveal < 0.4) return;
 

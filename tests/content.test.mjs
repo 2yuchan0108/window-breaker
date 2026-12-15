@@ -746,7 +746,7 @@ for (const zone of ZONE_IDS) test(`${zone} 구역의 보스 앞 웨이브는 구
     p.hp = p.maxHp;
     const a = (w.t / 4) * Math.PI * 2;
     const to = openPortal(w) ?? { x: Math.cos(a) * 180, y: Math.sin(a) * 126 + 60 };
-    const t = w.boss && !w.boss.hidden ? w.boss : w.enemies.find((e) => !e.dead && !e.hidden);
+    const t = w.boss && !w.boss.hidden ? w.boss : w.enemies.find((e) => !e.dead && !e.hidden && !e.invulnerable) ?? w.enemies.find((e) => !e.dead && !e.hidden);
     const idiot = w.overlays.find((o) => o.kind === 'idiot' && o.state === 'open');
     w.update(DT, {
       moveX: cl((to.x - p.x) / 40), moveY: cl((to.y - p.y) / 40), fire: true,

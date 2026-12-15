@@ -11,14 +11,23 @@ const ease = (u) => 1 - (1 - u) * (1 - u) * (1 - u);
 const homeX = (e, w) => e.data.fx * w.bounds.halfW * 0.85;
 const homeY = (e, w) => e.data.fy * w.bounds.halfH * 0.85;
 
-export function setup(e, w, o, { hz = 600, enter = 1.4, stay = 12, bob = 24 } = {}) {
+// 등장 보호: 처음 한 번 공격(예고 포함)을 내보이기 전까지는 맞지 않는다. 멀리서 쏜 탄에 등장 직후 죽어
+// 공격을 한 번도 못 보여 주는 몹이 없게 한다(광섬유의 예고 시간과 같은 약속: 육각 테두리가 보이면 아직 안 맞는다).
+export const GUARD_MAX = 2.2; // 어떤 경우에도 이 시간(등장 후)이 지나면 풀린다
+export function release(e) {
+  if (!e.data?.guard) return;
+  e.data.guard = false;
+  e.invulnerable = false;
+}
+
+export function setup(e, w, o, { hz = 600, enter = 1.4, stay = 12, bob = 24, guard = false } = {}) {
   // 뒤 스테이지일수록 플레이어 화력이 올라가므로 조금 더 단단하게
   const hp = Math.max(1, Math.round(e.maxHp * w.diff.enemyHp * (1 + 0.25 * w.stageIndex)));
   e.hp = e.maxHp = hp;
   const fx = o.fx ?? 0;
   const fy = o.fy ?? 0;
   e.data = {
-    fx, fy, hz: o.hz ?? hz, enter, stay: o.stay ?? stay, bob,
+    guard, fx, fy, hz: o.hz ?? hz, enter, stay: o.stay ?? stay, bob,
     t: 0, phase: w.rng.range(0, TAU), script: null,
     // 등장 시작점: 따로 주지 않으면 목표 지점의 먼 뒤쪽
     sx: o.sx ?? fx * w.bounds.halfW * 0.4,
@@ -28,12 +37,14 @@ export function setup(e, w, o, { hz = 600, enter = 1.4, stay = 12, bob = 24 } = 
   e.x = e.data.sx;
   e.y = e.data.sy;
   e.z = e.data.sz;
+  e.invulnerable = guard;
 }
 
 // 공통 이동: 등장 → 제자리에서 흔들며 행동 → 퇴장. 행동 중이면 true.
 export function hover(e, dt, w, behaviour) {
   const d = e.data;
   d.t += dt;
+  if (d.guard && d.t > GUARD_MAX) release(e);
   if (d.t < d.enter) {
     const u = ease(d.t / d.enter);
     e.x = lerp(d.sx, homeX(e, w), u);
@@ -91,14 +102,28 @@ export function above(x, y, z) {
   return { x: x * k, y: y * k, z };
 }
 
+// 사격 예고: 몸이 빛나며 모여들다가(렌더러가 e.data.tele 을 읽는다) 쏜다. 맞아 죽더라도 "쏘려 했다"는 것은 보인다.
+export function* telegraph(e, sec, { guard = 0.5 } = {}) {
+  let t = 0;
+  yield (dt) => {
+    t += dt;
+    e.data.tele = Math.min(1, t / sec);
+    if (t >= sec * guard) release(e); // 예고가 절반쯤 차오르면 맞을 수 있다(막바지까지 보호하면 웨이브가 늘어진다)
+    return t >= sec;
+  };
+  e.data.tele = 0;
+  release(e);
+}
+
 // ── 행동 스크립트 ──
 function* droneFire(e, w) {
-  // 편대의 왼쪽부터 차례로 쏜다
-  yield 0.2 + (clamp(e.data.fx, -1, 1) + 1) * 0.45;
+  // 편대의 왼쪽부터 차례로 쏜다(등장하자마자 곧 쏘기 시작해야 잡히기 전에 모습이 보인다)
+  yield 0.05 + (clamp(e.data.fx, -1, 1) + 1) * 0.25;
   for (let k = 0; ; k++) {
+    yield* telegraph(e, 0.35);
     // 평소엔 한두 발, 세 번째마다 부채꼴
     aimed(w, e, { n: k % 3 === 2 ? amount(w, 3, 2) : amount(w, 1), spacing: 80, T: 2.2, color: '#ff4d8d', r: 12 });
-    yield pace(w, 1.3);
+    yield pace(w, 1.0);
   }
 }
 
@@ -128,8 +153,9 @@ function regroup(e, dt, w) {
 }
 
 function* turretFire(e, w) {
-  yield 0.4;
+  yield 0.1;
   for (let k = 0; ; k++) {
+    yield* telegraph(e, 0.45);
     const p = w.player;
     if (k % 2 === 0) {
       ring(w, e, { cx: p.x, cy: p.y, R: 105, n: amount(w, 11), gapAt: w.rng.range(0, TAU), T: 2.5, color: '#ffb703' });
@@ -148,20 +174,23 @@ function* turretFire(e, w) {
 }
 
 function* splitterFire(e, w) {
-  yield 0.8;
+  yield 0.3;
   for (;;) {
+    yield* telegraph(e, 0.5);
     splitShot(w, e, w.player.x, w.player.y, { n: 7, R: 85 });
-    yield pace(w, 3.2);
+    yield pace(w, 2.7);
   }
 }
 
 function* sniperFire(e, w) {
-  yield 0.5;
+  yield 0.2;
   for (;;) {
     const p = w.player;
     const angle = w.rng.pick([0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]);
     crossBeam(w, p.x, p.y, angle, { width: 38, warn: 1.3, active: 0.3, color: '#4cc9f0' });
-    yield 1.5;
+    // 빔이 예고되는 동안 저격수가 충전한다
+    yield* telegraph(e, 1.3);
+    yield 0.2;
     for (let i = 0; i < amount(w, 3); i++) {
       aimed(w, e, { n: 1, T: 1.6, kind: 'needle', color: '#4cc9f0', r: 8 });
       yield 0.18;
@@ -190,23 +219,24 @@ function* shieldFire(e, w) {
 }
 
 function* splitletFire(e, w) {
-  yield w.rng.range(0.6, 1.6);
+  yield w.rng.range(0.3, 0.9);
+  yield* telegraph(e, 0.25);
   aimed(w, e, { n: 1, T: 2.2, color: '#e0aaff', r: 9 });
 }
 
 // ── 타입 ── (hp 는 파워 1 에서 초당 약 24 피해 기준)
 const drone = {
-  hp: 7, r: 30, score: 100, sprite: 'drone', color: '#ff6b9d',
-  init: (e, w, o) => setup(e, w, o, { hz: 560, stay: 9 }),
+  hp: 8, r: 30, score: 100, sprite: 'drone', color: '#ff6b9d',
+  init: (e, w, o) => setup(e, w, o, { hz: 560, enter: 1.0, stay: 9, guard: true }),
   update: flyFormation
 };
 
 const charger = {
-  hp: 10, r: 32, score: 150, sprite: 'charger', color: '#ff7b00',
+  hp: 11, r: 32, score: 150, sprite: 'charger', color: '#ff7b00',
   init(e, w, o) {
-    setup(e, w, o, { hz: 700, enter: 1.1, stay: 99, bob: 8 });
+    setup(e, w, o, { hz: 700, enter: 0.9, stay: 99, bob: 8, guard: true });
     e.data.mode = 'hover';
-    e.data.wait = o.wait ?? 0.7;
+    e.data.wait = o.wait ?? 0.6;
   },
   update(e, dt, w) {
     const d = e.data;
@@ -215,6 +245,7 @@ const charger = {
       d.wait -= dt;
       if (d.wait > 0) return;
       d.mode = 'charge';
+      release(e);
       d.ct = 0;
       d.dur = 1.35 / w.diff.bulletSpeed;
       d.fromX = e.x; d.fromY = e.y; d.fromZ = e.z;
@@ -232,16 +263,16 @@ const charger = {
 };
 
 const turret = {
-  hp: 55, r: 46, score: 400, sprite: 'turret', color: '#ffb703',
+  hp: 66, r: 46, score: 400, sprite: 'turret', color: '#ffb703',
   dropTable: ['power'],
-  init: (e, w, o) => setup(e, w, o, { hz: 720, stay: 14, bob: 6 }),
+  init: (e, w, o) => setup(e, w, o, { hz: 720, stay: 14, bob: 6, guard: true }),
   update: (e, dt, w) => { hover(e, dt, w, turretFire); }
 };
 
 const splitter = {
-  hp: 36, r: 46, score: 300, sprite: 'splitter', color: '#c77dff',
+  hp: 38, r: 46, score: 300, sprite: 'splitter', color: '#c77dff',
   dropTable: { power: 0.4, score: 0.5 },
-  init: (e, w, o) => setup(e, w, o, { hz: 640, stay: 14, bob: 50 }),
+  init: (e, w, o) => setup(e, w, o, { hz: 640, stay: 14, bob: 50, guard: true }),
   update: (e, dt, w) => { hover(e, dt, w, splitterFire); },
   onDeath(e, w) {
     const n = w.diff.density > 1.1 ? 4 : 3;
@@ -264,8 +295,8 @@ const splitlet = {
 };
 
 const sniper = {
-  hp: 24, r: 30, score: 350, sprite: 'sniper', color: '#4cc9f0',
-  init: (e, w, o) => setup(e, w, o, { hz: 900, stay: 13, bob: 12 }),
+  hp: 26, r: 32, score: 350, sprite: 'sniper', color: '#4cc9f0',
+  init: (e, w, o) => setup(e, w, o, { hz: 800, stay: 13, bob: 12, guard: true }),
   update: (e, dt, w) => { hover(e, dt, w, sniperFire); }
 };
 
@@ -333,6 +364,7 @@ const satellite = {
     if (w.state !== 'playing') return;
     if (hover(e, dt, w)) {
       d.charge += dt / pace(w, 3.4);
+      d.tele = d.charge > 0.7 ? (d.charge - 0.7) / 0.3 : 0;
       if (d.charge >= 1) {
         d.charge = 0;
         const p = w.player;
