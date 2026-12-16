@@ -24,7 +24,8 @@ function* tileRain(w, e) {
   const cw = (halfW * 2) / cols;
   let safe = cellOf(w, cols, 1).c;
   let dir = safe <= 1 ? 1 : safe >= cols - 2 ? -1 : w.rng.sign();
-  for (let i = 0; i < 3; i++) {
+  const rounds = (e.phase ?? 0) >= 1 ? 4 : 3;
+  for (let i = 0; i < rounds; i++) {
     moveTo(e, w, ((safe + 0.5) / cols) * 2 - 1, -0.5, 780);
     pose(e, 'charge', 0.5);
     for (let c = 0; c < cols; c++) {
@@ -47,26 +48,33 @@ function* tileRain(w, e) {
 }
 
 // 칸 이동: 세 번 옮겨 다니며 내려선 자리에서 부채꼴로 쏜다.
-function* snapGrid(w, e, hops = 3) {
+// 윤곽이 뜬 칸에는 착지 충격 장판이 함께 깔린다(윤곽 위에 서 있으면 맞는다). 둘째·셋째 칸은 플레이어와 가까운 칸이라 자리를 비켜야 한다.
+export const SNAP_WARN = 0.9;
+function* snapGrid(w, e, hops = (e.phase ?? 0) >= 2 ? 4 : 3) {
   yield* ready(w);
-  w.emit('banner', { title: '격자 이동', subtitle: '윤곽이 뜬 칸으로 옮겨 간다', duration: 1.2, style: 'spell' });
+  w.emit('banner', { title: '격자 이동', subtitle: '윤곽이 뜬 칸은 내려찍는다', duration: 1.2, style: 'spell' });
   let from = null;
+  const { halfW, halfH } = w.bounds;
   for (let i = 0; i < hops; i++) {
     let to;
-    for (let tries = 0; tries < 8; tries++) {
-      to = w.rng.pick(CELLS);
-      if (to !== from && (!from || Math.hypot(to[0] - from[0], to[1] - from[1]) > 0.4)) break;
+    const pool = CELLS.filter((c) => !from || Math.hypot(c[0] - from[0], c[1] - from[1]) > 0.4);
+    if (i === 0) to = w.rng.pick(pool);
+    else {
+      // 플레이어에게 가까운 칸 둘 중 하나(너무 뻔하지 않게)
+      const near = [...pool].sort((a, b) => Math.hypot(a[0] * halfW - w.player.x, a[1] * halfH - w.player.y) - Math.hypot(b[0] * halfW - w.player.x, b[1] * halfH - w.player.y));
+      to = w.rng.pick(near.slice(0, 2));
     }
     from = to;
-    yield* hop(e, w, to[0], to[1], 760);
+    zone(w, to[0] * halfW, to[1] * halfH, 84, { warn: SNAP_WARN, color: COLOR });
+    yield* hop(e, w, to[0], to[1], 760, SNAP_WARN);
     pose(e, 'slam', 1);
     aimed(w, e, { n: amount(w, 5, 3), spacing: 74, T: 2.0, kind: 'pixel', color: SHOT, r: 12 });
     yield 0.35;
     pose(e, null);
-    yield pace(w, 0.55);
+    yield pace(w, 0.4);
   }
   e.data.override = null;
-  yield 0.8;
+  yield 0.6;
 }
 
 // 타일 던지기: 몸에서 큰 타일이 떨어져 나가 날아간다. 플레이어의 자리에는 장판이 먼저 깔린다.
@@ -95,7 +103,7 @@ function* pixelWall(w, e) {
   let gy = safeY(w);
   moveTo(e, w, 0, -0.4, 800);
   for (let i = 0; i < 2; i++) {
-    wall(w, { gapX: gx, gapY: gy, gapR: 135, T: 2.7, kind: 'pixel', color: COLOR });
+    wall(w, { gapX: gx, gapY: gy, gapR: 120, T: 2.7, kind: 'pixel', color: COLOR });
     yield* acting(e, 'charge', 0.9);
     yield 1.9; // 첫 벽이 지나간 뒤에 다음 벽(한 번에 한 장)
     gx = clamp(gx + w.rng.sign() * w.rng.range(150, 220), -w.bounds.halfW * 0.7, w.bounds.halfW * 0.7);
@@ -137,23 +145,27 @@ function* rasterDraw(w, e) {
   w.emit('banner', { title: '래스터 그리기', subtitle: '줄마다 비어 있는 칸', duration: 1.3, style: 'spell' });
   const { halfW, halfH } = w.bounds;
   const n = 9;
-  let gap = clamp(Math.round(((w.player.x + halfW) / (halfW * 2)) * (n - 1)), 1, n - 2);
+  // 비어 있는 칸은 g, g+1 두 칸. 줄마다 1~2칸씩 한쪽으로 옮겨 가다 끝에서 되돌아온다.
+  let g = clamp(Math.round(((w.player.x + halfW) / (halfW * 2)) * (n - 1)) - 1, 1, n - 3);
+  let dir = g <= 2 ? 1 : -1;
   moveTo(e, w, 0, -0.45, 800);
   const rows = 5;
   for (let r = 0; r < rows; r++) {
     const y = -halfH * 0.75 + (r / (rows - 1)) * halfH * 1.5;
     for (let c = 0; c < n; c++) {
-      if (Math.abs(c - gap) <= 1) continue;
+      if (c === g || c === g + 1) continue;
       const x = -halfW + (c / (n - 1)) * halfW * 2;
       shot(w, farFrom(x * 0.4, y * 0.4), x, y, 2.6, { kind: 'pixel', color: SHOT, r: 15 });
     }
-    gap = clamp(gap + (r % 2 ? -1 : 1) * 1, 1, n - 2);
+    const step = r % 2 ? 2 : 3;
+    if (g + dir * step < 1 || g + dir * step > n - 3) dir = -dir;
+    g = clamp(g + dir * step, 1, n - 3);
     pose(e, 'charge', r / (rows - 1));
     yield 0.5;
   }
   pose(e, null);
   e.data.override = null;
-  yield 2.2;
+  yield 1.4;
 }
 
 // 해상도가 떨어진다: 창이 계단식으로 줄었다가 돌아온다.
@@ -180,19 +192,19 @@ const base = createBoss({
   color: COLOR,
   r: 100,
   score: 90000,
-  minPhase: 30,
+  minPhase: 32,
   phases: [
     {
-      name: '픽셀 분해 「DECOMPOSE」', hint: '칸 하나가 한 번에 한 곳씩', hp: 700, time: 62,
+      name: '픽셀 분해 「DECOMPOSE」', hint: '칸 하나가 한 번에 한 곳씩', hp: 760, time: 66, minPhase: 32,
       scripts: [conductor([tileRain, snapGrid, tileToss]), ...layers(SHOT)]
     },
     {
-      name: '저해상도 「LOW-RES」', hint: '화면이 큰 네모로 뭉개진다', hp: 760, time: 68,
+      name: '저해상도 「LOW-RES」', hint: '화면이 큰 네모로 뭉개진다', hp: 860, time: 74, minPhase: 36,
       scripts: [conductor([pixelWall, tileRain, snapGrid, tileToss]), lowres, ...layers(SHOT)],
       enter(w, e) { e.data.pixel = 4; }
     },
     {
-      name: '모자이크 「MOSAIC」', hint: '칠해진 칸은 피하라', hp: 820, time: 72,
+      name: '모자이크 「MOSAIC」', hint: '칠해진 칸은 피하라', hp: 980, time: 84, minPhase: 42,
       scripts: [conductor([stamp, rasterDraw, snapGrid, tileRain, pixelWall]), lowres, ...layers(SHOT)],
       enter(w, e) { e.data.pixel = 6; calmWindow(w); }
     }

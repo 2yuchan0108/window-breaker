@@ -452,3 +452,33 @@ test('스테이지 5 가 내보내는 음악은 모두 합성할 곡이 있다',
   for (const t of tracks) assert.ok(t === 'none' || TRACKS[t], `곡 ${t}`);
   assert.ok(tracks.has('display') && tracks.has('glassBoss'));
 });
+
+// ── 난이도 곡선(docs/REVIEW.md "난이도 곡선 점검") ──
+test('난이도 곡선: 구간이 오를수록 추적 층이 촘촘하고, 보스 페이즈가 길어진다(MOSAIC < V-SYNC < GLASS, GLASS 는 KERNEL 이상)', async () => {
+  const { WAVE_FIERCE } = await import('../src/content/stage5.js');
+  assert.ok(WAVE_FIERCE.every((v, i) => i === 0 || v < WAVE_FIERCE[i - 1]), '구간마다 더 촘촘');
+  assert.ok(WAVE_FIERCE[0] >= 0.6 && WAVE_FIERCE.at(-1) >= 0.5, '스테이지 4 의 가장 사나운 구역(0.5)보다 더 촘촘하지는 않다');
+  const mean = [];
+  for (let i = 0; i < 3; i++) {
+    const w = at(i);
+    const mins = [];
+    let guard = 0;
+    while (w.state === 'playing' && guard++ < 60 * 400) {
+      w.player.hp = w.player.maxHp;
+      w.update(DT, {});
+      const b = w.boss;
+      if (b?.data.state === 'fight' && b.data.minPhase && mins.length === b.phase) {
+        mins.push(b.data.minPhase);
+        if (mins.length === PHASES[i]) break;
+        w.god = true;
+        w.damageEnemy(b, 1e6);
+        w.god = false;
+      }
+    }
+    assert.equal(mins.length, PHASES[i], `${BOSSES[i]} 단계 수`);
+    assert.ok(Math.min(...mins) >= 32, `${BOSSES[i]} 최소 페이즈 시간 ${mins}`);
+    mean.push(mins.reduce((a, b) => a + b, 0) / mins.length);
+  }
+  assert.ok(mean[0] < mean[1] && mean[1] < mean[2], `페이즈 시간 ${mean.map((m) => m.toFixed(0))}`);
+  assert.ok(mean[2] >= 46, 'GLASS 는 KERNEL 의 페이즈(약 40초)보다 길다');
+});

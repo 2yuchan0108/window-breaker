@@ -41,7 +41,7 @@ function startPhase(e, w, spec, index) {
   e.timeLeft = phase.time;
   e.invulnerable = false;
   d.lastHp = hp;
-  d.minPhase = spec.minPhase ?? PHASE_MIN;
+  d.minPhase = phase.minPhase ?? spec.minPhase ?? PHASE_MIN; // 페이즈마다 따로 줄 수 있다(공격 가짓수가 많은 페이즈는 더 오래)
   d.gap = spec.gap;
   d.budget = (hp / d.minPhase) * BURST;
   w.emit('banner', { title: phase.name, subtitle: phase.hint ?? '', duration: 2.2, style: 'spell' });
