@@ -20,6 +20,7 @@ import { createTimeFx } from './timefx.js';
 import { createHwFx } from './hwfx.js';
 import { createDbFx, safeArea } from './dbfx.js';
 import { createDisplayFx } from './displayfx.js';
+import { createArcadeFx } from './arcadefx.js';
 import { loadSettings } from '../ui/settings.js';
 import { createSupportView, drawSupport } from './support.js';
 
@@ -69,6 +70,7 @@ export function createRenderer(canvas) {
   const hwFx = createHwFx();
   const dbFx = createDbFx();
   const displayFx = createDisplayFx();
+  const arcadeFx = createArcadeFx();
   const supportView = createSupportView();
   const depth = createLayers();
   const base = { dpr: 1, ox: 0, oy: 0, tilt: 0, margin: 0, m: [1, 0, 0, 1, 0, 0] };
@@ -301,6 +303,7 @@ export function createRenderer(canvas) {
     timeFx.drawFrozen(ctx, world, view);
     netFx.drawOver(ctx, world, view, W, H, t);
     displayFx.drawMirror(ctx, world, view, t);
+    arcadeFx.drawGravity(ctx, world, view, W, H, t, dt);
     splitFx.preview(ctx, world, view, W, H, t);
     // 해상도 저하: 장면만 큰 네모로 뭉갠다(HUD 와 배너는 그 위에)
     if ((world.pixel ?? 1) > 1.2) displayFx.pixelate(ctx, world.pixel, base.dpr);

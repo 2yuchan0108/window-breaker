@@ -9,7 +9,7 @@ import { ready } from './network.js';
 export const DISPLAY_COLORS = { pixel: '#ff4fd8', cursor: '#e8f0ff', raster: '#4df3ff', burnin: '#ffb347', afterimage: '#ffb347' };
 
 // 천천히 목표 칸으로 미끄러진다(hover 의 홈 좌표를 옮긴다)
-function* glide(e, w, fx, fy, sec) {
+export function* glide(e, w, fx, fy, sec) {
   const d = e.data;
   let t = 0;
   const x0 = d.fx;

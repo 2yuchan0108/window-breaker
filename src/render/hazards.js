@@ -1,6 +1,6 @@
 // 플레이어 평면(z=0)의 장판과 레이저: 예고 → 발사
 import { TAU, clamp, project } from '../core/shared.js';
-import { rgba, mix } from './util.js';
+import { rgba, mix, FONT_UI } from './util.js';
 import { drawGlow } from './sprites.js';
 import { isLineStyle, isCircleStyle, capsulePath, ghostLine, ghostCircle, fireLine, fireCircle } from './hazardStyles.js';
 
@@ -199,6 +199,7 @@ export function drawHazardWarn(ctx, h, view, t) {
     ctx.strokeStyle = rgba(color, a);
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 2, y + 2, Math.max(0, w - 4), Math.max(0, hh - 4));
+    if (h.style === 'field') fieldLabel(ctx, h, view, 0.14 + k * 0.4, t);
     if (isLineStyle(h.style)) {
       const l = rectAsLine(ctx, h, view);
       ghostLine(ctx, h.style, l.len, l.width, color, k, motionOf(h, view), t);
@@ -295,6 +296,14 @@ export function drawHazardFire(ctx, h, view, t) {
     const p = project(h.x ?? 0, h.y ?? 0, 0, view);
     ctx.translate(p.x, p.y);
     fireCircle(ctx, h.style, h.r ?? 60, color, t, u, solid, motionOf(h, view));
+  } else if (h.shape === 'rect' && h.style === 'field') {
+    const { x, y, w, h: hh } = rectOf(h, view);
+    ctx.fillStyle = rgba(color, 0.2 * fade);
+    ctx.fillRect(x, y, w, hh);
+    ctx.strokeStyle = rgba('#ffffff', 0.85 * fade);
+    ctx.lineWidth = 5;
+    ctx.strokeRect(x + 3, y + 3, Math.max(0, w - 6), Math.max(0, hh - 6));
+    fieldLabel(ctx, h, view, 0.5 * fade, t);
   } else if (h.shape === 'rect') {
     // 삭제: 넓은 면이므로 번쩍이지 않게 어둡게 덮고 테두리만 밝게
     const { x, y, w, h: hh } = rectOf(h, view);

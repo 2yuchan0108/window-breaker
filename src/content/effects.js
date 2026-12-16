@@ -25,7 +25,7 @@ export function restoreEffects(w) {
   w.hudHidden = null;
   w.residue = null; // 터미널에 남은 구역의 기믹(과열·쿼리 화력·웜 감속)
   w.tint = null;
-  if (w.boss?.data) Object.assign(w.boss.data, { mirror: null, ghost: null });
+  if (w.boss?.data) Object.assign(w.boss.data, { mirror: null, ghost: null, pull: null, gravity: null });
 }
 
 export const WORM_SLOW = 0.5;
@@ -100,7 +100,7 @@ export function updateAmbient(w, dt) {
   w.timeScale = scale;
 
   w.heatEnabled = at === 'hardware' || !!fight?.heat;
-  w.wind = fight?.pull ? [{ ...fight.pull, band: 0 }] : windOf(w); // 핵이 빨아들이는 힘도 바람처럼
+  w.wind = fight?.pull ? [{ ...fight.pull, band: 0 }] : windOf(w); // 핵이 빨아들이는 힘, JACKPOT 의 중력도 바람처럼
   pushBullets(w);
   const p = w.player;
   if (windAt(w.wind, p.y) && !(p.overheat > 0) && p.heat > 0) p.heat = Math.max(0, p.heat - WIND_COOL * dt);

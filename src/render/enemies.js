@@ -9,6 +9,7 @@ import { sprites5 } from './sprites5.js';
 import { sprites6 } from './sprites6.js';
 import { sprites7, DB_COLORS } from './sprites7.js';
 import { sprites8 } from './sprites8.js';
+import { sprites9 } from './sprites9.js';
 import { drawKernel } from './kernel.js';
 
 const palCache = new Map();
@@ -539,7 +540,7 @@ const sprites = {
   }
 };
 
-Object.assign(sprites, sprites4, sprites5, sprites6, sprites7, sprites8, { boss_kernel: drawKernel });
+Object.assign(sprites, sprites4, sprites5, sprites6, sprites7, sprites8, sprites9, { boss_kernel: drawKernel });
 
 const look = { x: 0, y: 0, flash: 0 };
 const glowState = new WeakMap();

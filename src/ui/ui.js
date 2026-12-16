@@ -19,7 +19,7 @@ export function createUI(root, handlers = {}) {
   let col = 0;
   let lockUntil = 0;
   let returnTo = null; // 다시 그린 뒤 선택할 항목의 선택자
-  let stage = 0; // 타이틀에서 고른 시작 스테이지 (0~3)
+  let stage = 0; // 타이틀에서 고른 시작 스테이지 (0~5)
   let tab = 0; // 조작법 쪽
 
   const sound = () => handlers.onSound?.('select');
@@ -236,7 +236,7 @@ export function createUI(root, handlers = {}) {
   window.addEventListener('keydown', (e) => {
     if (!screen || e.ctrlKey || e.altKey || e.metaKey) return;
     const dir = KEY_DIRS[e.code];
-    const digit = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
+    const digit = /^(?:Digit|Numpad)([1-6])$/.exec(e.code);
     if (digit && onTitleScreen()) {
       e.preventDefault();
       if (!e.repeat) { setStage(Number(digit[1]) - 1); sound(); }

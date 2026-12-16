@@ -5,10 +5,10 @@ const DIFFS = [
   { id: 'hard', name: '어려움', desc: '빽빽하고 빠른 탄막', pips: 3 }
 ];
 
-export const STAGES = ['부팅 섹터', '메모리 협곡', '커널 코어', '터미널', '디스플레이'];
+export const STAGES = ['부팅 섹터', '메모리 협곡', '커널 코어', '터미널', '디스플레이', '아케이드'];
 
 export const stageNote = (stage) => (stage > 0
-  ? `연습 모드: STAGE ${stage + 1}부터 시작하면 최고 점수가 저장되지 않습니다${stage === 3 ? ' · 구역 2곳 + 최종 보스 KERNEL' : stage === 4 ? ' · 보스 3 + 최종 보스 GLASS' : ''}`
+  ? `연습 모드: STAGE ${stage + 1}부터 시작하면 최고 점수가 저장되지 않습니다${stage === 3 ? ' · 구역 2곳 + 최종 보스 KERNEL' : stage === 4 ? ' · 보스 3(GLASS 까지)' : stage === 5 ? ' · 보스 3 + 최종 보스 JACKPOT' : ''}`
   : 'STAGE 1부터 끝까지 · 최고 점수 기록');
 
 const num = (v) => Math.max(0, Math.round(Number(v) || 0)).toLocaleString('en-US');
@@ -40,7 +40,7 @@ export function title({ hiScores = {}, difficulty, stage = 0, checkpoint }) {
   const stages = STAGES.map((name, i) => `
     <button type="button" tabindex="-1" class="stage ${i === stage ? 'on last' : ''}" data-nav data-action="stage" data-stage="${i}"
       aria-pressed="${i === stage}">
-      <b>STAGE ${i + 1}</b><span>${name}</span>${i === 4 ? '<em>NEW</em>' : ''}
+      <b>STAGE ${i + 1}</b><span>${name}</span>${i === 5 ? '<em>NEW</em>' : ''}
     </button>`).join('');
   const cards = DIFFS.map((d) => `
     <button type="button" tabindex="-1" class="card ${d.id} ${d.id === difficulty ? 'last' : ''}"
@@ -64,7 +64,7 @@ export function title({ hiScores = {}, difficulty, stage = 0, checkpoint }) {
     <div class="menu horizontal" data-row>
       ${button('howto', '조작법')}${button('options', '옵션')}${button('quit', '종료')}
     </div>
-    <p class="hint"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 확인 <kbd>1</kbd>~<kbd>5</kbd> 스테이지 <span class="pad-hint">· 패드 LB/RB</span></p>
+    <p class="hint"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 확인 <kbd>1</kbd>~<kbd>6</kbd> 스테이지 <span class="pad-hint">· 패드 LB/RB</span></p>
   </section>`;
 }
 
@@ -182,11 +182,26 @@ export function howto({ tab = 0 }) {
         ${item('mirror', '<b>GLASS</b>의 <b>반사</b>: 유리에 비친 내 모습이 멈추면 그 자리에서 나를 쏩니다. 멈추기 전에 자리를 옮기세요.')}
         ${item('crack', '<b>균열</b>은 한 점에서 갈라지는 금입니다. 중심에서 벗어나 금과 금 사이로 서세요. 창이 흔들리고 네 조각으로 갈라지기도 합니다.')}
       </ul>`;
-  const pages = [basic, terminal, network, hardware, database, support, display];
+  const arcade = `
+      <ul>
+        ${item('token', '<b>토큰</b>은 던져 올린 동전입니다. 앞면은 조준 부채꼴, 뒷면은 <b>앞질러 쏘는</b> 직선.')}
+        ${item('stick', '<b>조이스틱</b>은 <b>8방향</b>으로만 기울여 쏩니다. 기운 방향이 눈금에 켜지고, 이어서 옆 방향으로 한 칸씩 돌아갑니다.')}
+        ${item('pinball', '<b>핀볼</b>은 용수철을 당겼다 놓으면 공이 <b>옆 벽에 한 번 튕겨</b> 날아옵니다. 벽을 보고 어디로 올지 읽으세요.')}
+        ${item('slot', '<b>슬롯머신</b>은 릴이 멈춘 그림이 곧 공격입니다. 체리 = 부채꼴, 종 = 고리, 막대 = 십자 띠, 7 = 장판과 고리.')}
+        ${item('ticket', '<b>티켓 배출기</b>는 종이띠를 길게 뽑습니다. 띠가 놓일 줄은 먼저 표시됩니다.')}
+      </ul>
+      <ul>
+        ${item('crane', '<b>CRANE</b>: 집게가 레일을 달려와 내려옵니다. 케이블 아래와 사슬이 휘두르는 곳을 피하세요. 3페이즈에서는 집게가 <b>창을 집어 올렸다 떨어뜨립니다</b>.')}
+        ${item('beat', '<b>BEAT</b>: 박자마다 한 레인씩 음표가 떨어집니다. 예고가 한 칸씩 먼저 보이니 빈 레인으로 옮기세요.')}
+        ${item('jackpot', '<b>JACKPOT</b>은 체력 1이지만 <b>모든 샷이 빗나갑니다</b>(MISS). 폭탄과 도우미도 소용없습니다. 뼈 공격을 6라운드 버티면 <b>지쳐서 7초 동안</b> 몸을 내줍니다. 그때 쏘면 끝납니다. 3라운드 끝의 지친 척은 낚시입니다.')}
+        ${item('bone', '<b>뼈</b>는 솟기 전에 모양이 먼저 보입니다. 틈이나 복도로 서세요. <b>하늘색</b>(STOP)은 멈춰 있어야, <b>연두색</b>(GO)은 움직여야 안전합니다.')}
+        ${item('gravity', '<b>중력</b>: 화살표 경고 뒤 <b>창이 그쪽 가장자리로 끌려가 찌그러지고</b> 기체도 같은 쪽으로 끌립니다. 뼈는 그쪽 바닥에서 솟습니다. 끝나면 창이 튕겨 돌아옵니다.')}
+      </ul>`;
+  const pages = [basic, terminal, network, hardware, database, support, display, arcade];
   return `
   <section class="panel wide">
     <h2>조작법</h2>
-    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}${tabButton(3, '하드웨어')}${tabButton(4, '데이터베이스')}${tabButton(5, '지원 아이콘')}${tabButton(6, '디스플레이')}</div>
+    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}${tabButton(3, '하드웨어')}${tabButton(4, '데이터베이스')}${tabButton(5, '지원 아이콘')}${tabButton(6, '디스플레이')}${tabButton(7, '아케이드')}</div>
     <div class="howto">${pages[tab] ?? basic}</div>
     <div class="menu horizontal">${button('back', '돌아가기', 'data-default')}</div>
   </section>`;
@@ -239,7 +254,7 @@ function results(r, clear, stage = 0) {
   return `
   <section class="panel medium result ${clear ? 'clear' : 'over'}">
     <h2>${clear ? 'ALL CLEAR' : 'GAME OVER'}</h2>
-    <p class="subtitle">${clear ? 'KERNEL 을 멈춰 세우고 화면 속까지 파고들어, 깨지지 않는 유리를 깼다. 창 밖으로 나왔다.' : '프로세스가 응답을 멈췄습니다.'}</p>
+    <p class="subtitle">${clear ? 'KERNEL 을 멈춰 세우고 화면 속까지 파고들어 유리를 깼다. 오락실에서 마지막 동전까지 넘겼다. 게임 끝.' : '프로세스가 응답을 멈췄습니다.'}</p>
     <div class="score-line">
       ${clear ? `<span class="rank rank-${rank(r)}" title="피해와 폭탄 사용이 적을수록 높다">${rank(r)}</span>` : ''}
       <div>
