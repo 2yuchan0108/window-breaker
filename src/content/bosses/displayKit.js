@@ -14,6 +14,9 @@ export const layers = (color, { aim = 2.2, hunt = 0.7 } = {}) => [
   fierce(['cage', 'snipe', 'cut'], { every: hunt, delay: 2.5 })
 ];
 
+// 주사선의 틈: 페이즈가 오를수록 조금씩 좁아진다(170 → 최소 135). 실험용 환경 변수는 없다.
+export const gapFor = (e) => Math.max(135, RASTER_GAP - 10 * (e.phase ?? 0));
+
 // 공격을 하나씩 차례로 (큰 위협끼리 겹쳐 갇히지 않게)
 export const conductor = (attacks, { delay = 1.6, rest = 0.6 } = {}) => function* (w, e) {
   yield delay;

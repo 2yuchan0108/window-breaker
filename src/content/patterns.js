@@ -27,8 +27,8 @@ export function shot(w, from, tx, ty, T, opt = {}) {
 }
 
 // 조준 산탄: 플레이어 위치를 중심으로 spacing 간격의 부채꼴.
-export function aimed(w, from, { n = 3, spacing = 60, T = 2.0, ...opt } = {}) {
-  const { x: tx, y: ty } = w.player;
+export function aimed(w, from, { n = 3, spacing = 60, T = 2.0, at = null, ...opt } = {}) {
+  const { x: tx, y: ty } = at ?? w.player; // at: 노릴 지점(없으면 지금 플레이어 자리). predict() 의 결과를 주면 앞질러 쏜다
   let px = -(ty - from.y);
   let py = tx - from.x;
   const len = Math.hypot(px, py);

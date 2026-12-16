@@ -11,6 +11,7 @@ import { wave, row, gates, tunnelRings, checker, blooms } from './stages.js';
 
 export const DISPLAY_STAGE = 4; // world.stageIndex / 저장의 stage
 export const DISPLAY_BOSSES = ['mosaic', 'vsync', 'glass'];
+export const WAVE_FIERCE = [0.75, 0.6, 0.5]; // 구간별 추적 층 간격 배율
 const COLOR = '#ff4fd8';
 const SHOT = '#ffa8ee';
 
@@ -41,6 +42,8 @@ export const DISPLAY_WAVES = [
     w.spawnItem('power', 0, 40, 900);
     yield* theme(w, '주사선', '선의 틈에 서라');
     yield* wave(w, [['raster', 0, -0.62], ...row('pixel', 2, 0.3, 0.4)], 13);
+    yield* gates(w, 2, COLOR);
+    yield* wave(w, [['turret', 0, -0.5], ['pixel', -0.65, 0.2, {}, 0.6], ['pixel', 0.65, 0.2, {}, 0.2]], 13);
     yield* checker(w, 3, COLOR);
     yield* wave(w, [['burnin', -0.5, -0.3], ['burnin', 0.5, -0.2, {}, 1.0]], 12);
     supply(w, 'life');
@@ -53,6 +56,8 @@ export const DISPLAY_WAVES = [
     yield* wave(w, [['raster', 0, -0.65], ['raster', 0, 0.62, {}, 1.2], ['pixel', 0.7, -0.1, {}, 0.4]], 15);
     yield* gates(w, 3, '#4df3ff');
     w.spawnItem('power', 0, 40, 900);
+    yield* wave(w, [['burnin', -0.6, -0.4], ['cursor', 0.5, -0.3, {}, 0.7], ['raster', 0, -0.66, {}, 1.2]], 15);
+    yield* blooms(w, 2, '#c8b6ff');
     yield* wave(w, [['cursor', -0.6, -0.4], ['cursor', 0.6, -0.4, {}, 1.2], ...row('pixel', 3, 0.3, 0.3)], 14);
     supply(w, 'life');
     yield* wave(w, [['shield', 0, 0], ['burnin', -0.6, -0.5, {}, 0.8], ['sniper', 0.8, -0.6, {}, 0.8]], 14);
@@ -68,6 +73,8 @@ export const DISPLAY_WAVES = [
     yield* gates(w, 3, '#ff4fd8');
     yield* wave(w, [['cursor', 0, -0.4], ['raster', 0, -0.68, {}, 0.6], ['raster', 0, 0.62, {}, 1.4], ['burnin', -0.7, 0.2, {}, 0.6]], 16);
     w.spawnItem('bomb', 0, 40, 900);
+    yield* wave(w, [['sniper', -0.75, -0.55], ['cursor', 0.5, -0.4, {}, 0.5], ['burnin', 0, 0.2, {}, 1.0], ['pixel', 0.7, 0.3, {}, 0.3]], 15);
+    yield* tunnelRings(w, 4, '#c8b6ff');
     yield* wave(w, [['turret', -0.55, -0.3], ['turret', 0.55, -0.3, {}, 0.6], ['cursor', 0, 0.1, {}, 1.0]], 14);
   }
 ];
@@ -107,10 +114,12 @@ export function* stage5(w, flow, source) {
     skipFirst = true;
   }
 
-  const layers = () => {
-    flow.hunt = createScript(huntLoop(w, source, ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.8), delay: 1.5 }));
-    flow.zone = createScript(huntLoop(w, source, ZONERS, { every: heated(w, 1.4), delay: 2.5 }));
-    flow.press = createScript(pressureLoop(w, source, { cycle: 1.0, delay: 1, color: SHOT }));
+  // 추적 층의 간격 배율(구간이 오를수록 촘촘). 스테이지 4 의 하드웨어·네트워크 구역은 0.6, 데이터베이스는 0.5.
+  const layers = (i) => {
+    const k = WAVE_FIERCE[i] ?? 1;
+    flow.hunt = createScript(huntLoop(w, source, ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.8 * k), delay: 1.5 }));
+    flow.zone = createScript(huntLoop(w, source, ZONERS, { every: heated(w, 1.4 * k), delay: 2.5 }));
+    flow.press = createScript(pressureLoop(w, source, { cycle: 1.0 * (0.5 + k / 2), delay: 1, color: SHOT }));
   };
   const quiet = () => { flow.hunt = flow.press = flow.zone = null; };
 
@@ -133,7 +142,7 @@ export function* stage5(w, flow, source) {
         label: i === 0 ? '스테이지 5 「디스플레이」' : `디스플레이 · 구간 ${i + 1}`
       });
       if (i > from || !saved) w.emit('music', { track: 'display' });
-      layers();
+      layers(i);
       yield* DISPLAY_WAVES[i](w);
       quiet();
       yield* settle(w);
