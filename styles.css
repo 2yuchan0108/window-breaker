@@ -220,10 +220,10 @@ body::after {
 /* 스테이지 선택 */
 .stages {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 6px;
   width: 100%;
-  max-width: 640px;
+  max-width: 720px;
   margin-top: -8px;
 }
 
@@ -246,8 +246,8 @@ body::after {
 .stage.on { color: var(--text); border-bottom-color: var(--cyan); background: rgba(24, 52, 88, 0.96); }
 .stage.on b { color: var(--cyan); }
 .stage.sel { border-color: var(--cyan); box-shadow: 0 0 14px rgba(111, 244, 255, 0.4); }
-.stage:last-child.on { border-bottom-color: #ff4fd8; }
-.stage:last-child.on b { color: #ff4fd8; }
+.stage:last-child.on { border-bottom-color: #ffd23f; }
+.stage:last-child.on b { color: #ffd23f; }
 
 .stage em {
   position: absolute;
@@ -263,10 +263,11 @@ body::after {
 .stage-note.practice { color: var(--gold); }
 
 /* 조작법 쪽 넘김 */
-.tabs { display: flex; justify-content: center; gap: 4px; margin-bottom: clamp(8px, 2vh, 16px); border-bottom: 1px solid var(--line); }
+.tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 4px; margin-bottom: clamp(8px, 2vh, 16px); border-bottom: 1px solid var(--line); }
 
 .tab {
-  padding: 5px 16px;
+  padding: 5px 7px;
+  white-space: nowrap;
   border: 1px solid transparent;
   border-bottom: 3px solid transparent;
   background: transparent;
@@ -592,7 +593,7 @@ kbd {
   .card strong { font-size: 17px; }
   .title-screen .menu.horizontal { margin-top: 8px; }
   .tabs { margin-bottom: 8px; }
-  .tab { padding: 4px 9px; font-size: 11.5px; }
+  .tab { padding: 4px 6px; font-size: 11.5px; }
   .continue { padding: 3px 12px; }
   .continue strong { font-size: 15px; }
   .title-screen > .continue { margin-top: 6px; }
@@ -649,3 +650,15 @@ body.playing #game, body.playing #ui { cursor: none; }
 .ico.sp-slow { border-radius: 0; background: #b79bff; clip-path: polygon(8% 0, 92% 0, 58% 50%, 92% 100%, 8% 100%, 42% 50%); }
 .ico.sp-helper { border-radius: 0; background: #ffc14d; clip-path: polygon(50% 5%, 95% 90%, 50% 68%, 5% 90%); }
 .ico.sp-restore { border: 2px solid #ff6fb5; border-right-color: transparent; background: radial-gradient(#ff6fb5 0 3px, transparent 4px); }
+
+/* 스테이지 6 안내 아이콘 */
+.ico.token { border: 2px solid #ffd23f; background: radial-gradient(#ffd23f 0 2px, #2a1f05 3px); }
+.ico.stick { border-radius: 50% 50% 3px 3px; border: 2px solid #ff5a6e; background: radial-gradient(circle at 50% 30%, #ff5a6e 0 4px, transparent 5px), #2a0a10; }
+.ico.pinball { border: 3px double #4de1ff; background: radial-gradient(#4de1ff 0 2px, #07202a 3px); }
+.ico.slot { border-radius: 2px; border: 2px solid #b48cff; background: linear-gradient(90deg, #b48cff 0 4px, #1b1030 4px 7px, #b48cff 7px 11px, #1b1030 11px 14px, #b48cff 14px); }
+.ico.ticket { border-radius: 2px; border: 1px dashed #8cffd0; background: repeating-linear-gradient(90deg, #8cffd0 0 2px, #0a2a1f 2px 5px); }
+.ico.crane { border-radius: 2px; border: 2px solid #ff7a45; background: linear-gradient(#ff7a45 0 0) 8px 0 / 2px 8px no-repeat, radial-gradient(circle at 50% 70%, #ff7a45 0 3px, transparent 4px); }
+.ico.beat { border-radius: 2px; border: 2px solid #b6ff3d; background: linear-gradient(90deg, #b6ff3d 0 3px, transparent 3px 5px, #b6ff3d 5px 8px, transparent 8px 12px, #b6ff3d 12px 14px, transparent 14px); }
+.ico.jackpot { border: 2px solid #ffe14d; background: radial-gradient(circle at 35% 40%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 65% 40%, #fff 0 1.5px, transparent 2px), radial-gradient(#ffe14d 0 8px, #2a2005 9px); }
+.ico.bone { border-radius: 4px; height: 8px; margin-top: 7px; border: 2px solid #f4f1e6; background: #f4f1e6; box-shadow: -3px 0 0 -1px #f4f1e6, 3px 0 0 -1px #f4f1e6; }
+.ico.gravity { border-radius: 0; border: 0; background: linear-gradient(#ffe14d 0 0) 8px 1px / 2px 12px no-repeat, linear-gradient(135deg, transparent 5px, #ffe14d 5px 7px, transparent 7px) 3px 9px / 9px 9px no-repeat, linear-gradient(225deg, transparent 5px, #ffe14d 5px 7px, transparent 7px) 6px 9px / 9px 9px no-repeat; }

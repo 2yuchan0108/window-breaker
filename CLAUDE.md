@@ -5,7 +5,7 @@ Electron + Canvas 2D 유사 3D 탄막 슈팅. 사용자와는 한국어로 대�
 ## 먼저 읽을 것
 - **`docs/HANDOFF.md` 지금 상태와 다음 할 일(가장 먼저)**
 - `README.md` 게임 설명 · `Plan.md` 계획 · `docs/CONTRACT.md` 모듈 계약
-- 구역 설계: `docs/STAGE4.md`, `NETWORK.md`, `HARDWARE.md`, `DATABASE.md`
+- 구역 설계: `docs/STAGE4.md`, `NETWORK.md`, `HARDWARE.md`, `DATABASE.md`, 스테이지 6 `docs/STAGE6.md`
 - `docs/REVIEW.md` 평가와 남은 작업 · `docs/TERMINAL.md` 터미널과 최종 보스(완료)
 
 ## 작업 규칙

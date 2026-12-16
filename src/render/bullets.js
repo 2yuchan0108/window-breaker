@@ -3,7 +3,7 @@ import { VIEW, TAU, clamp, project } from '../core/shared.js';
 import { bulletSprite, bulletAtlas, drawGlow, SIZE } from './sprites.js';
 import { rgba } from './util.js';
 
-const SPIN = { big: 1.6, mine: 0.9, star: 3.2, shard: 4.5 };
+const SPIN = { big: 1.6, mine: 0.9, star: 3.2, shard: 4.5, coin: 2.6 };
 
 // base = {dpr, m, tilt, margin} : 현재 화면 변환 m (흔들림·기울기 포함), margin = 기울었을 때 더 그릴 여백
 // slim: 탄이 아주 많으면 바깥 광원을 빼고 그리는 면적을 줄여 60fps 를 지킨다.
@@ -27,7 +27,7 @@ export function drawBullet(ctx, b, view, base, t, w, h, slim) {
   ctx.globalAlpha = alpha;
 
   // 원본에서 잘라 쓰는 반폭/반높이 (BODY = SIZE/4)
-  const needle = kind === 'needle';
+  const needle = kind === 'needle' || kind === 'bone';
   const hw = slim && !needle ? SIZE * 0.36 : SIZE / 2;
   const hh = slim ? (needle ? SIZE * 0.26 : SIZE * 0.36) : SIZE / 2;
   const k = (r * 4) / SIZE;

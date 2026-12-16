@@ -1,6 +1,6 @@
 // 플레이어 평면(z=0)의 장판과 레이저: 예고 → 발사
 import { TAU, clamp, project } from '../core/shared.js';
-import { rgba, mix } from './util.js';
+import { rgba, mix, FONT_UI } from './util.js';
 import { drawGlow } from './sprites.js';
 import { isLineStyle, isCircleStyle, capsulePath, ghostLine, ghostCircle, fireLine, fireCircle } from './hazardStyles.js';
 
@@ -150,6 +150,23 @@ function drawSweepPath(ctx, h, view, t, k) {
   ctx.restore();
 }
 
+// 색 뼈 구역(아레나 전체): 'STOP'(멈춰야 안전) / 'GO'(움직여야 안전)를 크게 적는다
+function fieldLabel(ctx, h, view, alpha, t) {
+  const c = project(h.x ?? 0, h.y ?? 0, 0, view);
+  const stop = h.mode === 'stop';
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = rgba(h.color ?? '#ffffff', alpha);
+  ctx.font = `900 ${Math.round(150 * c.s)}px ${FONT_UI}`;
+  ctx.fillText(stop ? 'STOP' : 'GO', c.x, c.y - 20 * c.s);
+  ctx.font = `800 ${Math.round(40 * c.s)}px ${FONT_UI}`;
+  ctx.fillStyle = rgba('#ffffff', alpha * 0.9);
+  ctx.fillText(stop ? '멈춰 있으면 안전' : '움직이면 안전', c.x, c.y + 70 * c.s + Math.sin(t * 10) * 2);
+  ctx.restore();
+}
+
 // 경계선 밝기: 점점 또렷해지고, 막바지에는 천천히(약 2Hz) 맥동한다
 const closing = (t, k) => clamp(0.6 + k * 0.35 + (k > 0.75 ? Math.sin(t * 13) * 0.12 : 0), 0, 1);
 
@@ -199,6 +216,7 @@ export function drawHazardWarn(ctx, h, view, t) {
     ctx.strokeStyle = rgba(color, a);
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 2, y + 2, Math.max(0, w - 4), Math.max(0, hh - 4));
+    if (h.style === 'field') fieldLabel(ctx, h, view, 0.14 + k * 0.4, t);
     if (isLineStyle(h.style)) {
       const l = rectAsLine(ctx, h, view);
       ghostLine(ctx, h.style, l.len, l.width, color, k, motionOf(h, view), t);
@@ -295,6 +313,14 @@ export function drawHazardFire(ctx, h, view, t) {
     const p = project(h.x ?? 0, h.y ?? 0, 0, view);
     ctx.translate(p.x, p.y);
     fireCircle(ctx, h.style, h.r ?? 60, color, t, u, solid, motionOf(h, view));
+  } else if (h.shape === 'rect' && h.style === 'field') {
+    const { x, y, w, h: hh } = rectOf(h, view);
+    ctx.fillStyle = rgba(color, 0.2 * fade);
+    ctx.fillRect(x, y, w, hh);
+    ctx.strokeStyle = rgba('#ffffff', 0.85 * fade);
+    ctx.lineWidth = 5;
+    ctx.strokeRect(x + 3, y + 3, Math.max(0, w - 6), Math.max(0, hh - 6));
+    fieldLabel(ctx, h, view, 0.5 * fade, t);
   } else if (h.shape === 'rect') {
     // 삭제: 넓은 면이므로 번쩍이지 않게 어둡게 덮고 테두리만 밝게
     const { x, y, w, h: hh } = rectOf(h, view);

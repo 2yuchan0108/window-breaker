@@ -14,7 +14,8 @@ const HW_BOSSES = ['CPU', 'GPU', 'POWER'];
 const DB_BOSSES = ['DEADLOCK', 'BACKUP SERVER', 'DROP TABLE'];
 // 구역은 두 개만 깨면 된다. 포탈은 순서대로 바이러스, 네트워크를 고르므로 그 둘과 최종 보스가 나온다.
 const DISPLAY_BOSSES = ['MOSAIC', 'V-SYNC', 'GLASS'];
-const ALL_BOSSES = ['GATEKEEPER', 'COMPRESSOR', 'ROOT', ...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL', ...DISPLAY_BOSSES];
+const ARCADE_BOSSES = ['CRANE', 'BEAT', 'JACKPOT'];
+const ALL_BOSSES = ['GATEKEEPER', 'COMPRESSOR', 'ROOT', ...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL', ...DISPLAY_BOSSES, ...ARCADE_BOSSES];
 const ZONE_IDS = ['virus', 'network', 'hardware', 'database'];
 
 // 계약에 있는 API 만 가진 최소 world. 판정은 하지 않고, 적은 일정 피해를 계속 받는다.
@@ -26,7 +27,7 @@ function mockWorld(difficulty, { dps = 40, small = false } = {}) {
     bounds: small ? { halfW: 244, halfH: 204 } : { halfW: 444, halfH: 324 },
     state: 'playing', startStage: 0, stageIndex: 0, difficulty,
     player: { x: 0, y: 100, invuln: 0, dashLock: 0, bombLock: 0 },
-    bullets: [], enemies: [], hazards: [], items: [], boss: null,
+    bullets: [], enemies: [], hazards: [], items: [], shots: [], boss: null,
     overlays: [], portals: [], click: null,
     timeScale: 1, bulletTime: 1, split: null,
     heatEnabled: false, wind: null, tilt: 0, darkness: 0,
@@ -164,7 +165,7 @@ for (const difficulty of DIFFS) {
       const seen = run(w);
       assert.equal(w.state, 'clear');
       assert.deepEqual([...seen.bosses], ALL_BOSSES);
-      assert.equal(seen.phases.size, 3 + 4 + 4 + 3 * 6 + 4 + 3 + 3 + 5); // 스테이지 1~3, 구역 둘, KERNEL, 스테이지 5(보스 3종)
+      assert.equal(seen.phases.size, 3 + 4 + 4 + 3 * 6 + 4 + 3 + 3 + 5 + 3 + 3 + 6); // 스테이지 1~3, 구역 둘, KERNEL, 스테이지 5(보스 3종), 스테이지 6(CRANE, BEAT, JACKPOT)
       assert.equal(w.overlays.length, 0, '창형 객체가 남음');
       assert.ok(seen.maxBullets < 2500, `bullets ${seen.maxBullets}`);
       assert.equal(win.satellites.size, 0, '위성 창이 남음');
@@ -183,6 +184,7 @@ test('공격하지 못해도 제한시간으로 진행된다 (랜섬웨어는 �
   const later = mockWorld('normal', { dps: 0 });
   later.startStage = 3;
   later.startBoss = 1;
+  later.lastStage = 4; // JACKPOT 은 제한시간이 없다(지쳤을 때 맞혀야 끝난다). 스테이지 5 의 GLASS 까지만 본다
   run(later, 4000);
   assert.equal(later.state, 'clear');
 });
@@ -191,7 +193,7 @@ test('중간 스테이지 시작', () => {
   const w = mockWorld('normal');
   w.startStage = 2;
   const seen = run(w);
-  assert.deepEqual([...seen.bosses], ['ROOT', ...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL', ...DISPLAY_BOSSES]);
+  assert.deepEqual([...seen.bosses], ['ROOT', ...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL', ...DISPLAY_BOSSES, ...ARCADE_BOSSES]);
 });
 
 test('패배하면 창을 원복하고 더 이상 창 명령을 내지 않는다', () => {

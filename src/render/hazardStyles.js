@@ -170,6 +170,45 @@ const lines = {
     void u;
   },
 
+  // 뼈(아케이드): 가운데 대롱 + 양 끝의 두 마디. 뿌리(0)와 끝(len) 모두 마디가 있다. 하늘색은 네모 마디(멈춰), 연두색은 둥근 마디(움직여)
+  bone(g, len, w, P) {
+    const k = w * 0.5;
+    const square = P.c === '#4de1ff';
+    const knob = (x, sy) => {
+      if (square) rect(g, x - k * 0.4, sy * k * 0.62 - k * 0.4, k * 0.8, k * 0.8);
+      else dot(g, x, sy * k * 0.62, k * 0.42);
+    };
+    rect(g, k * 0.5, -k * 0.34, Math.max(0, len - k), k * 0.68);
+    paint(g, rgba(P.c, 0.92), P.w, 2);
+    for (const x of [k * 0.5, Math.max(k * 0.5, len - k * 0.5)]) for (const sy of [-1, 1]) { knob(x, sy); paint(g, rgba(P.c, 0.95), P.w, 2); }
+    line(g, k * 0.9, 0, Math.max(k, len - k * 0.9), 0);
+    paint(g, null, rgba(P.d, 0.7), 3);
+  },
+
+  // 티켓(아케이드): 구멍줄이 있는 종이띠와 가운데 별
+  ticket(g, len, w, P, t) {
+    rect(g, 0, -w * 0.5, len, w);
+    paint(g, P.d, P.c, 2);
+    each(len, 70, (x) => { line(g, x, -w * 0.46, x, w * 0.46); paint(g, null, rgba(P.l, 0.7), 2); });
+    each(len, 140, (x, i) => { dot(g, x + 35, 0, w * 0.13 + (i % 2) * 2); paint(g, P.l); });
+    line(g, 0, -w * 0.38, len, -w * 0.38); paint(g, null, P.m, 2);
+    line(g, 0, w * 0.38, len, w * 0.38); paint(g, null, P.m, 2);
+    void t;
+  },
+
+  // 음표(리듬 게임기): 진행 방향(+x)을 가리키는 큰 꺾쇠가 줄지어 있다
+  note(g, len, w, P, t) {
+    rect(g, 0, -w * 0.5, len, w);
+    paint(g, rgba(P.d, 0.9), P.c, 2.5);
+    const gap = Math.max(54, w * 0.7);
+    for (let x = (t * 160) % gap; x < len; x += gap) {
+      pathPoints(g, [x - w * 0.16, -w * 0.3, x + w * 0.14, 0, x - w * 0.16, w * 0.3], false);
+      paint(g, null, P.l, Math.max(3, w * 0.08));
+    }
+    rect(g, 0, -w * 0.5, len, w * 0.12); paint(g, P.c);
+    rect(g, 0, w * 0.38, len, w * 0.12); paint(g, P.c);
+  },
+
   // 칼날: 축에서 뻗는 긴 날, 가운데 빛줄기
   blade(g, len, w, P, t, u, motion) {
     const h = w / 2;
@@ -249,6 +288,19 @@ const ghosts = {
     let i = 0;
     for (let x = len / 12; x < len; x += len / 12, i++) g.lineTo(x, (i % 2 ? -1 : 1) * h * (0.5 + 0.5 * Math.sin(i * 2.3)));
     g.lineTo(len, 0);
+  },
+  bone(g, len, w) {
+    const k = w * 0.5;
+    g.rect(k * 0.5, -k * 0.34, Math.max(0, len - k), k * 0.68);
+    for (const x of [k * 0.5, Math.max(k * 0.5, len - k * 0.5)]) for (const sy of [-1, 1]) { g.moveTo(x + k * 0.42, sy * k * 0.62); g.arc(x, sy * k * 0.62, k * 0.42, 0, TAU); }
+  },
+  ticket(g, len, w) {
+    g.rect(0, -w * 0.5, len, w);
+    each(len, 70, (x) => { g.moveTo(x, -w * 0.46); g.lineTo(x, w * 0.46); });
+  },
+  note(g, len, w) {
+    const gap = Math.max(54, w * 0.7);
+    for (let x = gap / 2; x < len; x += gap) { g.moveTo(x - w * 0.16, -w * 0.3); g.lineTo(x + w * 0.14, 0); g.lineTo(x - w * 0.16, w * 0.3); }
   },
   blade(g, len, w) {
     const h = w / 2;

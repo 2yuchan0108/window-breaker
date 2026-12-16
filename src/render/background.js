@@ -7,6 +7,7 @@ import { createNetworkLayer } from './network.js';
 import { createPcbLayer } from './pcb.js';
 import { createDbLayer } from './dbzone.js';
 import { createDisplayLayer } from './displaybg.js';
+import { createArcadeLayer } from './arcadebg.js';
 
 export const THEMES = [
   { name: '부팅 섹터', top: '#030b1c', mid: '#06203a', line: '#2fd6e6', accent: '#4b8bff', star: '#bfefff', core: '#1c7fb8' },
@@ -17,7 +18,8 @@ export const THEMES = [
   { name: '네트워크 구역', top: '#02040f', mid: '#081a3c', line: '#4cc9f0', accent: '#ffb347', star: '#cfe8ff', core: '#1b4f9c' },
   { name: '하드웨어 구역', top: '#020b09', mid: '#07241d', line: '#e0963c', accent: '#7fe8ff', star: '#ffe0b0', core: '#12604a' },
   { name: '데이터베이스 구역', top: '#030614', mid: '#0b1640', line: '#5b9dff', accent: '#ffd166', star: '#cfdcff', core: '#2a47a8' },
-  { name: '디스플레이', top: '#06030f', mid: '#16093a', line: '#4df3ff', accent: '#ff4fd8', star: '#e8e0ff', core: '#4a1d96' }
+  { name: '디스플레이', top: '#06030f', mid: '#16093a', line: '#4df3ff', accent: '#ff4fd8', star: '#e8e0ff', core: '#4a1d96' },
+  { name: '아케이드', top: '#0a0414', mid: '#240a3c', line: '#ffd23f', accent: '#ff5a6e', star: '#fff1c8', core: '#7a1d6e' }
 ];
 
 const TERMINAL = 3;
@@ -26,7 +28,8 @@ const NETWORK = 5;
 const HARDWARE = 6;
 const DATABASE = 7;
 const DISPLAY = 8;
-const ZONES = { terminal: TERMINAL, virus: VIRUS, network: NETWORK, hardware: HARDWARE, database: DATABASE, display: DISPLAY };
+const ARCADE = 9;
+const ZONES = { terminal: TERMINAL, virus: VIRUS, network: NETWORK, hardware: HARDWARE, database: DATABASE, display: DISPLAY, arcade: ARCADE };
 
 // world.zone 이 있으면 구역 배경, 없으면 스테이지 배경
 export const themeIndex = (stageIndex, zone) => ZONES[zone] ?? clamp(stageIndex | 0, 0, TERMINAL);
@@ -57,6 +60,7 @@ export function createBackground() {
   const pcb = createPcbLayer();
   const database = createDbLayer();
   const display = createDisplayLayer();
+  const arcade = createArcadeLayer();
 
   function setStage(i, zone) {
     const s = themeIndex(i, zone);
@@ -313,6 +317,7 @@ export function createBackground() {
         ctx.restore();
       }
       else if (i === DISPLAY) display.draw(ctx, view, w, h, scroll, time, alpha);
+      else if (i === ARCADE) arcade.draw(ctx, view, w, h, scroll, time, alpha);
       else if (i === 0) drawBoxTunnel(ctx, view, HW, HH, true);
       else if (i === 1) { drawBoxTunnel(ctx, view, HW, HH, false); drawCanyon(ctx, view, HW, HH); }
       else drawCoreTunnel(ctx, view, Math.hypot(HW, HH) * 0.86);

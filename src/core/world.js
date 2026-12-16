@@ -326,7 +326,12 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
   }
 
   function damageEnemy(e, amount) {
-    if (!e || e.dead || e.invulnerable || !(amount > 0)) return false;
+    if (!e || e.dead || !(amount > 0)) return false;
+    if (e.invulnerable) {
+      // 피하는 보스(JACKPOT 등)가 "빗나감" 연출을 할 수 있게 알린다
+      content.ENEMY_TYPES[e.type]?.onMiss?.(e, amount, world);
+      return false;
+    }
     e.hp -= amount;
     e.hitFlash = 0.08;
     content.ENEMY_TYPES[e.type]?.onDamage?.(e, amount, world);
@@ -773,7 +778,16 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
         const dx = e.x - s.x;
         const dy = e.y - s.y;
         const rr = e.r + s.r;
-        if (dx * dx + dy * dy < rr * rr) hit = e;
+        if (dx * dx + dy * dy >= rr * rr) continue;
+        // 피하는 중인 보스(phantom)는 샷이 그냥 지나간다: 한 발당 한 번 "빗나감"만 알린다
+        if (e.phantom) {
+          if (!s.missed) {
+            s.missed = true;
+            content.ENEMY_TYPES[e.type]?.onMiss?.(e, s.power, world);
+          }
+          continue;
+        }
+        hit = e;
       }
       // 지원 아이콘은 겨눠서 쏴야 닳는다(흘린 탄에는 안 터진다). 마우스 조준이 없으면 정밀 이동 중의 사격.
       // 샷은 뚫고 지나간다: 앞을 지나가도 적에게 갈 화력을 뺏지 않는다
@@ -797,7 +811,10 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
       if (hit) {
         s.dead = true;
         fx('spark', s.x, s.y, hit.z, { color: hit.invulnerable ? '#8899aa' : hit.color });
-        if (damageEnemy(hit, s.power)) {
+        world.damageSource = s; // 보스가 도우미 지원기의 샷을 가려내는 데 쓴다
+        const landed = damageEnemy(hit, s.power);
+        world.damageSource = null;
+        if (landed) {
           world.stats.hits++;
           if (world.combo > 0) world.comboTimer = Math.max(world.comboTimer, 1.2);
           sfx('hit', 0.05);
@@ -936,6 +953,8 @@ export function createWorld({ difficulty = 'normal', seed, content }) {
         const rr = h.r + p.hitR;
         inside = dx * dx + dy * dy < rr * rr;
       }
+      // 조건부 장판(멈춰야 안전한 뼈 등): 조건이 거짓이면 닿아도 피해가 없다
+      if (inside && h.condition && !h.condition(p, h, world)) inside = false;
       if (inside) damagePlayer(h.damage, h);
     }
   }

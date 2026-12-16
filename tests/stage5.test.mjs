@@ -296,6 +296,7 @@ for (const [i, name] of BOSSES.entries()) {
 test('스테이지 5 전체: 보스 셋이 차례로, 구간 저장 3번, 창 명령은 허용된 것만, clear 뒤 원복', () => {
   const w = createWorld({ difficulty: 'normal', seed: 12, content });
   w.startStage = 4;
+  w.lastStage = 4; // GLASS 에서 끝낸다. 이어지는 스테이지 6 은 stage6.test.mjs
   w.god = true;
   const saves = [];
   const actions = new Set();
@@ -428,9 +429,10 @@ test('스테이지 5 웨이브 구간은 45~90초(보스 앞까지)이고, 지�
 });
 
 test('화면 문구: 스테이지 목록과 안내에 스테이지 5 가 있다', () => {
-  assert.equal(UI_STAGES.length, 5);
+  assert.equal(UI_STAGES.length, 6);
   assert.equal(UI_STAGES[4], '디스플레이');
   assert.match(stageNote(4), /GLASS/);
+  assert.match(stageNote(5), /JACKPOT/);
 });
 
 test('균열 보스 수치 가정: 금은 6줄, 보스 단계 체력 상한이 최소 시간을 지킨다', () => {
@@ -442,6 +444,7 @@ test('스테이지 5 가 내보내는 음악은 모두 합성할 곡이 있다',
   const { TRACKS } = await import('../src/audio/music.js');
   const w = createWorld({ difficulty: 'normal', seed: 12, content });
   w.startStage = 4;
+  w.lastStage = 4;
   w.god = true;
   const tracks = new Set();
   w.on('music', (m) => tracks.add(m.track));

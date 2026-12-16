@@ -370,5 +370,26 @@ export const SFX = {
       }
       s.tone(o, t, { f0: 200, f1: 60, dur: 0.18, gain: 0.24 });
     }
+  },
+  // 스테이지 6: 빗나감(휙), 동전(딸랑), 중력(아래로 끌려가는 낮은 소리)
+  miss: {
+    gap: 0.08, low: true,
+    play(s, o, t) {
+      s.noise(o, t, { dur: 0.07, gain: 0.07, type: 'highpass', f0: 4200 });
+      s.tone(o, t, { type: 'triangle', f0: 1500, f1: 700, dur: 0.1, gain: 0.05 });
+    }
+  },
+  coin: {
+    gap: 0.1,
+    play(s, o, t) {
+      notes(s, o, t, [[88, 0, 0.07], [95, 0.07, 0.26]], { type: 'square', gain: 0.06 });
+    }
+  },
+  gravity: {
+    gap: 0.4,
+    play(s, o, t) {
+      s.tone(o, t, { type: 'sawtooth', f0: 420, f1: 50, dur: 0.8, gain: 0.16, filter: { f0: 1000, f1: 160 } });
+      s.noise(o, t + 0.6, { dur: 0.18, gain: 0.14, type: 'lowpass', f0: 600 });
+    }
   }
 };

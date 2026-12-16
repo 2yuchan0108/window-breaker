@@ -1,10 +1,10 @@
-# 인계 문서 (2026-12-13, VS Code 세션 → 다른 세션)
+# 인계 문서 (2026-12-16, VS Code 세션 → 다른 세션)
 
 이 문서는 이전 대화에서만 알 수 있던 맥락을 적은 것이다. 규칙은 [CLAUDE.md](../CLAUDE.md).
 
 ## 지금 상태
-- `main` 이 최신이고 정상 동작한다(`npm test` 156개 통과, 2026-12-14 기준).
-- 완성: 스테이지 1~3, 스테이지 5(위 절), 스테이지 4 터미널의 4개 구역(바이러스, 네트워크, 하드웨어, 데이터베이스), 각 구역 보스 3종, 중간 저장, 창 기믹(분열, 16칸 삭제, 팝업 등).
+- `main` 이 최신이고 정상 동작한다(`npm test` 통과).
+- 완성: 스테이지 1~3, 스테이지 5, 스테이지 6(`feature/stage6`, 미병합), 스테이지 4 터미널의 4개 구역(바이러스, 네트워크, 하드웨어, 데이터베이스), 각 구역 보스 3종, 중간 저장, 창 기믹(분열, 16칸 삭제, 팝업 등).
 - 마지막 작업: 보스 15종의 고유 공격과 움직임 개편, 쉬워진 난이도 복구, 공격 모양과 애니메이션 다시 그리기.
 
 ## 터미널 개편 (2026-12-14 완료)
@@ -18,6 +18,17 @@ KERNEL 격파 뒤 `win()` 대신 스테이지 5(`src/content/stage5.js`)로 이�
 - 저장: `{stage: 4, bossIndex: 0..2}` = 그 구간의 웨이브 앞. 테스트 훅: `world.startBoss`(startStage 4 일 때만), `world.lastStage = 3` 이면 KERNEL 에서 끝낸다(스테이지 4 테스트용).
 - 테스트 `tests/stage5.test.mjs`. 기존 테스트는 "KERNEL 뒤 clear" 가정만 `lastStage = 3` 으로 고쳤다.
 - 확인 못 한 것: 실제 창(분열·크기 계단·흔들림), 소리(`display`, `glassBoss` 곡), 사람이 하는 난이도.
+
+## 스테이지 6 「아케이드」 (`feature/stage6`, 미병합)
+GLASS 뒤 `win()` 대신 스테이지 6(`src/content/stage6.js`)으로 이어진다. 엔딩은 JACKPOT 뒤. 설계는 [STAGE6.md](STAGE6.md).
+- 몹 5종 `src/content/arcade.js`(토큰·조이스틱·핀볼·슬롯·티켓), 보스 `bosses/crane.js` `beat.js` `jackpot.js`, 공용 `bosses/arcadeKit.js`(뼈, 중력).
+- **JACKPOT 은 체력 1이지만 모든 샷을 피한다**(`e.phantom`, `onMiss`). 6라운드(공격 순서가 끝나야 넘어감)를 버티면 지쳐서 7초 동안 몸을 내주고, 그때 한 발이면 끝난다. 3라운드 끝의 지친 척은 낚시.
+  원작이 있는 캐릭터(다른 게임의 해골)가 아니라 규칙만 가져온 원작 캐릭터(금화 도깨비)다.
+- 엔진 변경: `damageEnemy` 의 `onMiss`, `e.phantom`, `world.damageSource`, 장판 `condition`(`world.js`), 탄 kind `coin`/`bone`, 장판 style `bone`/`ticket`/`note`/`field`.
+- 새 효과: 중력(`data.pull` → 바람, `data.gravity` → HUD/가장자리 화살표 `render/arcadefx.js`). 창 명령은 기존 `move`/`resize`/`shake`/`reset` 만 쓴다.
+- 저장 `{stage: 5, bossIndex: 0..2}`. 테스트 훅: `world.startBoss`(`startStage` 5), `world.lastStage`(3 = KERNEL, 4 = GLASS, 기본 5 = JACKPOT). 기존 테스트의 "GLASS 에서 끝난다" 가정만 `lastStage = 4` 로 고쳤다.
+- 테스트 `tests/stage6.test.mjs`. 측정 방법과 수치는 `docs/REVIEW.md` "스테이지 6 점검".
+- **확인 못 한 것**: 실제 창(중력으로 가장자리에 붙고 찌그러지는 모습, CRANE 의 창 집어 올리기), 소리(`arcade`, `arcadeBoss`, `jackpotBoss`, `miss`, `coin`, `gravity`), 사람이 하는 난이도(특히 JACKPOT 의 6라운드와 몸을 내주는 7초가 읽히는지).
 
 ## 지원 아이콘 (`feature/support-objects`)
 전투 중에 떠다니는 아이콘(보호막·백신·감속·도우미·복원)을 쏘면 효과를 얻는다. 수치는 `src/content/support.js` 의 `SUPPORT`,
