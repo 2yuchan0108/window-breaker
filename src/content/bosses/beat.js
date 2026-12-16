@@ -9,7 +9,7 @@ import { layers, conductor, scanLine } from './displayKit.js';
 
 const COLOR = '#b6ff3d';
 const SHOT = '#e9ffc2';
-export const BEAT_MIN = [34, 40, 46];
+export const BEAT_MIN = [36, 42, 48];
 export const BEAT_SEC = 0.55;   // 한 박자(1페이즈. 2, 3페이즈는 더 빠르다)
 const beatSec = (e) => [0.55, 0.5, 0.45][Math.min(e.phase ?? 0, 2)];
 export const LANES = 5;
@@ -23,7 +23,7 @@ function note(w, lane, { warn: wr = NOTE_WARN, active = 0.35 } = {}) {
   const { halfW, halfH } = w.bounds;
   const lw = (halfW * 2) / LANES;
   return w.spawnHazard({
-    shape: 'rect', x: -halfW + lw * (lane + 0.5), y: 0, w: lw - 8, h: halfH * 2 + 60,
+    shape: 'rect', x: -halfW + lw * (lane + 0.5), y: 0, w: lw - 22, h: halfH * 2 + 60,
     warn: warn(w, wr), active, damage: 1, color: COLOR, style: 'note'
   });
 }
@@ -93,8 +93,8 @@ function* feverMix(w, e) {
   const gap = clamp(w.player.x + w.rng.range(-90, 90), -lim, lim);
   scanLine(w, 1, gap, { color: COLOR, gap: 190 });
   yield* acting(e, 'charge', warn(w, 1.4));
-  for (let i = 0; i < 6; i++) {
-    note(w, [1, 3, 0, 4, 2, 1][i], { warn: NOTE_WARN });
+  for (let i = 0; i < 8; i++) {
+    note(w, [1, 3, 0, 4, 2, 1, 3, 0][i], { warn: noteWarn(e) });
     e.data.beat = 0;
     windowCmd(w, 'shake', { power: 6, duration: 0.15 });
     yield BEAT_SEC;
@@ -109,7 +109,7 @@ const feverLanes = (w, e) => lanes(w, e, 'fever', { beatShake: true });
 export { warm, steps, zigzag, feverLanes, judge, bass, feverMix };
 
 const base = createBoss({
-  gap: { aim: 0.9, hunt: 0.68 },
+  gap: { aim: 0.8, hunt: 0.6 },
   name: 'BEAT',
   title: '리듬 게임기',
   sprite: 'boss_beat',
@@ -120,15 +120,15 @@ const base = createBoss({
   phases: [
     {
       name: '예열 「WARM-UP」', hint: '음표는 한 칸씩 먼저 보인다', hp: 800, time: 84, minPhase: BEAT_MIN[0],
-      scripts: [conductor([warm, bass, judge, steps]), ...layers(SHOT, { aim: 2.2, hunt: 0.7 })]
+      scripts: [conductor([warm, bass, judge, steps], { rest: 0.5 }), ...layers(SHOT, { aim: 2.1, hunt: 0.66 })]
     },
     {
       name: '고조 「CRESCENDO」', hint: '박자가 빨라진다', hp: 920, time: 96, minPhase: BEAT_MIN[1],
-      scripts: [conductor([steps, judge, zigzag, feverMix, bass, warm]), ...layers(SHOT, { aim: 2.1, hunt: 0.65 })]
+      scripts: [conductor([steps, judge, zigzag, feverMix, bass, zigzag, judge], { rest: 0.4 }), ...layers(SHOT, { aim: 2.0, hunt: 0.6 })]
     },
     {
       name: '피버 「FEVER」', hint: '선과 음표가 겹친다', hp: 1050, time: 108, minPhase: BEAT_MIN[2],
-      scripts: [conductor([feverLanes, feverMix, zigzag, (w, e) => judge(w, e, 3), bass], { rest: 0.4 }), ...layers(SHOT, { aim: 2.0, hunt: 0.6 })]
+      scripts: [conductor([feverLanes, feverMix, zigzag, (w, e) => judge(w, e, 4), bass, feverLanes, feverMix], { rest: 0.3 }), ...layers(SHOT, { aim: 1.9, hunt: 0.56 })]
     }
   ]
 });

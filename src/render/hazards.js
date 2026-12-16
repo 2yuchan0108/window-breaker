@@ -150,6 +150,23 @@ function drawSweepPath(ctx, h, view, t, k) {
   ctx.restore();
 }
 
+// 색 뼈 구역(아레나 전체): 'STOP'(멈춰야 안전) / 'GO'(움직여야 안전)를 크게 적는다
+function fieldLabel(ctx, h, view, alpha, t) {
+  const c = project(h.x ?? 0, h.y ?? 0, 0, view);
+  const stop = h.mode === 'stop';
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = rgba(h.color ?? '#ffffff', alpha);
+  ctx.font = `900 ${Math.round(150 * c.s)}px ${FONT_UI}`;
+  ctx.fillText(stop ? 'STOP' : 'GO', c.x, c.y - 20 * c.s);
+  ctx.font = `800 ${Math.round(40 * c.s)}px ${FONT_UI}`;
+  ctx.fillStyle = rgba('#ffffff', alpha * 0.9);
+  ctx.fillText(stop ? '멈춰 있으면 안전' : '움직이면 안전', c.x, c.y + 70 * c.s + Math.sin(t * 10) * 2);
+  ctx.restore();
+}
+
 // 경계선 밝기: 점점 또렷해지고, 막바지에는 천천히(약 2Hz) 맥동한다
 const closing = (t, k) => clamp(0.6 + k * 0.35 + (k > 0.75 ? Math.sin(t * 13) * 0.12 : 0), 0, 1);
 

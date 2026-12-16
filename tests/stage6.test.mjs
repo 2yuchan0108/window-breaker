@@ -736,7 +736,7 @@ test('저장이 이상해도(범위 밖, 옛 저장) 죽지 않고, 스테이지
   until(w, () => w.stageIndex === 5, 60);
 });
 
-test('스테이지 6 웨이브 구간은 58~85초(보스 앞까지)이고, 지원 아이콘이 뜨며, 탄이 적다', () => {
+test('스테이지 6 웨이브 구간은 58~90초(보스 앞까지)이고, 지원 아이콘이 뜨며, 탄이 적다', () => {
   for (let seg = 0; seg < 3; seg++) {
     const w = createWorld({ difficulty: 'normal', seed: 11, content });
     w.startStage = 5;
@@ -762,7 +762,7 @@ test('스테이지 6 웨이브 구간은 58~85초(보스 앞까지)이고, 지�
       }
       if (w.boss && t0 !== null) sec = w.t - t0;
     }
-    assert.ok(sec >= 58 && sec <= 85, `구간 ${seg + 1}: ${sec?.toFixed(0)}초`);
+    assert.ok(sec >= 58 && sec <= 90, `구간 ${seg + 1}: ${sec?.toFixed(0)}초`);
     assert.ok(kinds >= 1, `구간 ${seg + 1}: 지원 아이콘`);
     assert.ok(sum / frames <= 80 && maxB <= 220, `구간 ${seg + 1}: 탄 평균 ${(sum / frames).toFixed(0)} 최대 ${maxB}`);
   }

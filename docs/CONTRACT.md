@@ -25,11 +25,14 @@ world 필드/메서드:
 - `boss`: 현재 보스 enemy 또는 null
 - `score, hiCombo, combo, graze, stageIndex, stats{kills, shotsFired, hits, timeSec, bombsUsed, damageTaken}`
 - `spawnBullet(o)`: `{x,y,z=VIEW.Z_FAR,vx=0,vy=0,vz,r=10,kind='orb',color='#ff4d8d', update?(b,dt,world), data?, life?}` → bullet. 필드에 `age, prevZ, grazed, dead` 추가. `update` 는 속도 변경용(적분은 엔진이 한다). 속도에 난이도 배율을 **엔진은 곱하지 않는다**(콘텐츠 책임). 상한 2500발.
-  - kind: 'orb'|'needle'|'ring'|'big'|'mine'|'star'|'shard'
+  - kind: 'orb'|'needle'|'ring'|'big'|'mine'|'star'|'shard'|'pixel'|'coin'|'bone'
 - `spawnEnemy(type, o)`: content.ENEMY_TYPES[type] 사용 → enemy `{type,x,y,z,vx,vy,vz,r,hp,maxHp,score,sprite,color,age,hitFlash,dead,isBoss,invulnerable,data, ...o}`. 이후 def.init?.(e,world,o).
 - `spawnHazard(o)`: 플레이어 평면(z=0) 장판. `{shape:'circle',x,y,r}` 또는 `{shape:'line',x1,y1,x2,y2,width}`, 공통 `{warn:1.0, active:0.4, color, damage:1, update?(h,dt,world)}`. 엔진이 `age` 관리, `h.firing = age>=warn`, `age>=warn+active` 에 제거.
 - `spawnItem(kind, x, y, z)`: 'power'|'score'|'bomb'|'life'. 플레이어 쪽으로 다가오며 가까우면 자석처럼 끌린다.
 - `clearBullets({toScore})`, `damageEnemy(e, amount)`, `damagePlayer(amount, source)`
+  - `damageEnemy`: `invulnerable` 이면 피해 없이 `def.onMiss?.(e, amount, world)` 만 부른다. 샷이 맞을 때는 `world.damageSource = 그 샷` 이 잠깐 설정된다(보스가 도우미 지원기의 샷을 가려내는 데 쓴다).
+  - `e.phantom` 이 참인 적은 아군 샷이 그냥 지나간다(한 발당 한 번 `onMiss`). 스테이지 6 의 JACKPOT.
+  - 장판의 `condition(player, hazard, world)` 가 있고 거짓이면 닿아도 피해가 없다(멈춰/움직여 뼈).
 - `killEnemy(e)`: 점수/콤보/드랍/폭발. def.onDeath?.(e,world). e.dropTable 선택.
 - `win()` : state='clear'
 - `playerShots`: shots 는 `{x,y,z,vx,vy,vz,power,kind:'main'|'side'|'homing',dead}`. 적의 z를 통과할 때 XY 거리 < e.r + 샷 반경이면 명중(조준이 너무 빡빡하지 않게 넉넉히).

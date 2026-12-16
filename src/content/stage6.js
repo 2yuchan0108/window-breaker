@@ -54,7 +54,7 @@ export const ARCADE_WAVES = [
   // 구간 2: 핀볼과 슬롯머신. 한 번에 둘씩.
   function* (w) {
     yield* theme(w, '핀볼 코너', '벽에 튕겨 온다');
-    yield* wave(w, [['pinball', -0.5, -0.3], ['pinball', 0.5, -0.3, {}, 0.8], ['token', 0, -0.6, {}, 0.6]], 13);
+    yield* wave(w, [['pinball', -0.5, -0.3], ['pinball', 0.5, -0.3, {}, 0.8], ['slot', 0, -0.65, {}, 0.6]], 14);
     yield* wave(w, [['slot', 0, -0.6], ['ticket', 0.7, 0.1, {}, 1.2]], 15);
     yield* gates(w, 3, '#b48cff');
     w.spawnItem('power', 0, 40, 900);
@@ -66,7 +66,7 @@ export const ARCADE_WAVES = [
     yield* wave(w, [['shield', 0, 0], ['pinball', -0.6, -0.5, {}, 0.8], ['sniper', 0.8, -0.6, {}, 0.8]], 14);
     yield* tunnelRings(w, 4, '#4de1ff');
     yield* checker(w, 3, '#b48cff');
-    yield* wave(w, [['pinball', 0.5, -0.4], ['ticket', -0.5, -0.3, {}, 0.8], ['token', 0, 0.3, {}, 0.6]], 14);
+    yield* wave(w, [['pinball', 0.5, -0.4], ['ticket', -0.5, -0.3, {}, 0.8], ['stick', 0, 0.3, {}, 0.6]], 14);
   },
   // 구간 3: 오락실이 한꺼번에 켜진다. 모든 몹이 섞인다.
   function* (w) {
@@ -127,7 +127,7 @@ export function* stage6(w, flow, source) {
     const k = ARCADE_WAVE_FIERCE[i] ?? 1;
     flow.hunt = createScript(huntLoop(w, source, ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.8 * k), delay: 1.5 }));
     flow.zone = createScript(huntLoop(w, source, ZONERS, { every: heated(w, 1.4 * k), delay: 2.5 }));
-    flow.press = createScript(pressureLoop(w, source, { cycle: 0.9, delay: 1, color: SHOT }));
+    flow.press = createScript(pressureLoop(w, source, { cycle: 1.0, delay: 1, color: SHOT }));
   };
   const quiet = () => { flow.hunt = flow.press = flow.zone = null; };
 

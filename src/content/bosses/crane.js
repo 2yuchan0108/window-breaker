@@ -9,7 +9,7 @@ import { layers, conductor, cellGrid } from './displayKit.js';
 
 const COLOR = '#ff7a45';
 const SHOT = '#ffd0b8';
-export const CRANE_MIN = [32, 36, 42];
+export const CRANE_MIN = [34, 38, 44];
 const warn = (w, s) => s / Math.sqrt(w.diff.bulletSpeed);
 const WARN = [1.25, 1.12, 1.02]; // 페이즈가 오를수록 예고가 짧다(그래도 0.9초 이상)
 const wr = (e) => WARN[Math.min(e.phase ?? 0, 2)];
@@ -121,7 +121,7 @@ function* tiles(w, e) {
 // 창 집어 올리기: 집게가 게임 창을 들어 올렸다 떨어뜨린다. 창 위치만 바뀐다(판정은 그대로)
 function* liftWindow(w, e) {
   yield* ready(w);
-  w.emit('banner', { title: '창을 집었다', subtitle: '곧 떨어진다', duration: 1.6, style: 'warning' });
+  w.emit('banner', { title: '창을 집었다', subtitle: '곧 떨어진다', duration: 1.6, style: 'spell' });
   const d = e.data;
   moveTo(e, w, 0, -0.5, 780);
   d.lift = 1;
@@ -141,11 +141,11 @@ function* liftWindow(w, e) {
   yield 0.8;
 }
 
-const grabMore = (w, e) => grab(w, e, 4);
+const grabMore = (w, e) => grab(w, e, 5);
 export { grab, swing, prizes, conveyor, tiles, liftWindow };
 
 const base = createBoss({
-  gap: { aim: 0.9, hunt: 0.7 },
+  gap: { aim: 0.8, hunt: 0.6 },
   name: 'CRANE',
   title: '집게 크레인',
   sprite: 'boss_crane',
@@ -156,15 +156,15 @@ const base = createBoss({
   phases: [
     {
       name: '집기 「GRAB」', hint: '케이블 아래는 위험하다', hp: 760, time: 80, minPhase: CRANE_MIN[0],
-      scripts: [conductor([grab, prizes, swing]), ...layers(SHOT, { aim: 2.2, hunt: 0.7 })]
+      scripts: [conductor([grab, prizes, swing], { rest: 0.5 }), ...layers(SHOT, { aim: 2.1, hunt: 0.66 })]
     },
     {
       name: '고장 「JAM」', hint: '컨베이어와 타일', hp: 880, time: 92, minPhase: CRANE_MIN[1],
-      scripts: [conductor([conveyor, grab, tiles, swing, prizes]), ...layers(SHOT, { aim: 2.1, hunt: 0.66 })]
+      scripts: [conductor([conveyor, grab, tiles, swing, prizes], { rest: 0.45 }), ...layers(SHOT, { aim: 2.0, hunt: 0.62 })]
     },
     {
       name: '보너스 「BONUS」', hint: '집게가 창을 집어 올린다', hp: 1000, time: 104, minPhase: CRANE_MIN[2],
-      scripts: [conductor([liftWindow, tiles, conveyor, grabMore, swing, prizes], { rest: 0.4 }), ...layers(SHOT, { aim: 2.0, hunt: 0.62 })]
+      scripts: [conductor([liftWindow, tiles, conveyor, grabMore, swing, prizes], { rest: 0.3 }), ...layers(SHOT, { aim: 2.0, hunt: 0.62 })]
     }
   ]
 });
