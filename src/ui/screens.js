@@ -5,10 +5,10 @@ const DIFFS = [
   { id: 'hard', name: '어려움', desc: '빽빽하고 빠른 탄막', pips: 3 }
 ];
 
-export const STAGES = ['부팅 섹터', '메모리 협곡', '커널 코어', '터미널'];
+export const STAGES = ['부팅 섹터', '메모리 협곡', '커널 코어', '터미널', '디스플레이'];
 
 export const stageNote = (stage) => (stage > 0
-  ? `연습 모드: STAGE ${stage + 1}부터 시작하면 최고 점수가 저장되지 않습니다${stage === 3 ? ' · 구역 2곳 + 최종 보스' : ''}`
+  ? `연습 모드: STAGE ${stage + 1}부터 시작하면 최고 점수가 저장되지 않습니다${stage === 3 ? ' · 구역 2곳 + 최종 보스 KERNEL' : stage === 4 ? ' · 보스 3 + 최종 보스 GLASS' : ''}`
   : 'STAGE 1부터 끝까지 · 최고 점수 기록');
 
 const num = (v) => Math.max(0, Math.round(Number(v) || 0)).toLocaleString('en-US');
@@ -40,7 +40,7 @@ export function title({ hiScores = {}, difficulty, stage = 0, checkpoint }) {
   const stages = STAGES.map((name, i) => `
     <button type="button" tabindex="-1" class="stage ${i === stage ? 'on last' : ''}" data-nav data-action="stage" data-stage="${i}"
       aria-pressed="${i === stage}">
-      <b>STAGE ${i + 1}</b><span>${name}</span>${i === 3 ? '<em>NEW</em>' : ''}
+      <b>STAGE ${i + 1}</b><span>${name}</span>${i === 4 ? '<em>NEW</em>' : ''}
     </button>`).join('');
   const cards = DIFFS.map((d) => `
     <button type="button" tabindex="-1" class="card ${d.id} ${d.id === difficulty ? 'last' : ''}"
@@ -64,7 +64,7 @@ export function title({ hiScores = {}, difficulty, stage = 0, checkpoint }) {
     <div class="menu horizontal" data-row>
       ${button('howto', '조작법')}${button('options', '옵션')}${button('quit', '종료')}
     </div>
-    <p class="hint"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 확인 <kbd>1</kbd>~<kbd>4</kbd> 스테이지 <span class="pad-hint">· 패드 LB/RB</span></p>
+    <p class="hint"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 확인 <kbd>1</kbd>~<kbd>5</kbd> 스테이지 <span class="pad-hint">· 패드 LB/RB</span></p>
   </section>`;
 }
 
@@ -169,11 +169,24 @@ export function howto({ tab = 0 }) {
         ${item('sp-restore', '<b>복원</b>(분홍색 화살표): 체력 <b>+2</b>. 다쳤을 때만 나옵니다.')}
         ${item('reticle', '마우스를 아이콘에 올려 <b>조준이 잡힌 동안</b> 쏴야 합니다. 흘린 탄에는 터지지 않습니다(마우스 없이 할 때는 <kbd>Shift</kbd>·<kbd>RB</kbd> 정밀 이동 중 사격). 폭탄으로는 부서지지 않습니다. 남은 시간은 왼쪽 아래에 보입니다.')}
       </ul>`;
-  const pages = [basic, terminal, network, hardware, database, support];
+  const display = `
+      <ul>
+        ${item('pixel', '<b>데드 픽셀</b>은 격자 칸으로 <b>순간 이동</b>합니다. 옮겨 갈 칸에 점선 윤곽이 먼저 뜹니다.')}
+        ${item('select', '<b>커서</b>는 점선 <b>선택 상자</b>를 끌어 그립니다. 상자가 다 그려지면 클릭하고, 그 안은 <em>피해</em>입니다. 상자 밖으로 나가세요.')}
+        ${item('scan', '<b>주사선</b>은 틈이 난 선으로 화면을 훑습니다. <b>틈 안에 서면</b> 지나갑니다. 가로선과 세로선이 겹칠 때는 두 틈이 만나는 점에 서세요.')}
+        ${item('burn', '<b>번인</b>은 지나온 자리에 <b>잔상</b>을 남기고, 잔상이 고리를 다 채우면 쏩니다. 쏘아서 없애면 쏘지 않습니다.')}
+      </ul>
+      <ul>
+        ${item('mosaic', '<b>MOSAIC</b>와 GLASS 의 <b>해상도 저하</b>: 화면이 큰 네모로 뭉개지고 창이 줄어듭니다. 판정은 그대로이니 탄의 윤곽을 읽으세요.')}
+        ${item('tear', '<b>V-SYNC</b>가 화면을 <b>위아래로 찢습니다</b>. 점선에서 벗어나 내 조각 안에서 피하세요. 선에 걸치면 <em>체력 -2</em>.')}
+        ${item('mirror', '<b>GLASS</b>의 <b>반사</b>: 유리에 비친 내 모습이 멈추면 그 자리에서 나를 쏩니다. 멈추기 전에 자리를 옮기세요.')}
+        ${item('crack', '<b>균열</b>은 한 점에서 갈라지는 금입니다. 중심에서 벗어나 금과 금 사이로 서세요. 창이 흔들리고 네 조각으로 갈라지기도 합니다.')}
+      </ul>`;
+  const pages = [basic, terminal, network, hardware, database, support, display];
   return `
   <section class="panel wide">
     <h2>조작법</h2>
-    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}${tabButton(3, '하드웨어')}${tabButton(4, '데이터베이스')}${tabButton(5, '지원 아이콘')}</div>
+    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}${tabButton(3, '하드웨어')}${tabButton(4, '데이터베이스')}${tabButton(5, '지원 아이콘')}${tabButton(6, '디스플레이')}</div>
     <div class="howto">${pages[tab] ?? basic}</div>
     <div class="menu horizontal">${button('back', '돌아가기', 'data-default')}</div>
   </section>`;
@@ -226,7 +239,7 @@ function results(r, clear, stage = 0) {
   return `
   <section class="panel medium result ${clear ? 'clear' : 'over'}">
     <h2>${clear ? 'ALL CLEAR' : 'GAME OVER'}</h2>
-    <p class="subtitle">${clear ? '두 구역을 정화하고, 남은 구역을 삼킨 KERNEL 까지 멈춰 세웠다. 시스템이 돌아왔다.' : '프로세스가 응답을 멈췄습니다.'}</p>
+    <p class="subtitle">${clear ? 'KERNEL 을 멈춰 세우고 화면 속까지 파고들어, 깨지지 않는 유리를 깼다. 창 밖으로 나왔다.' : '프로세스가 응답을 멈췄습니다.'}</p>
     <div class="score-line">
       ${clear ? `<span class="rank rank-${rank(r)}" title="피해와 폭탄 사용이 적을수록 높다">${rank(r)}</span>` : ''}
       <div>

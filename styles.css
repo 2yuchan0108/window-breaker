@@ -220,10 +220,10 @@ body::after {
 /* 스테이지 선택 */
 .stages {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
   width: 100%;
-  max-width: 580px;
+  max-width: 640px;
   margin-top: -8px;
 }
 
@@ -246,8 +246,8 @@ body::after {
 .stage.on { color: var(--text); border-bottom-color: var(--cyan); background: rgba(24, 52, 88, 0.96); }
 .stage.on b { color: var(--cyan); }
 .stage.sel { border-color: var(--cyan); box-shadow: 0 0 14px rgba(111, 244, 255, 0.4); }
-.stage:last-child.on { border-bottom-color: #2bff84; }
-.stage:last-child.on b { color: #2bff84; }
+.stage:last-child.on { border-bottom-color: #ff4fd8; }
+.stage:last-child.on b { color: #ff4fd8; }
 
 .stage em {
   position: absolute;
@@ -635,6 +635,14 @@ body.playing #game, body.playing #ui { cursor: none; }
 .ico.drop { border-radius: 2px; background: conic-gradient(#ff5a4a 0 25%, transparent 0 50%, #ff5a4a 0 75%, transparent 0); border: 1px solid #ff5a4a; }
 
 /* 지원 아이콘 */
+.ico.pixel { border-radius: 0; background: linear-gradient(#ff4fd8 0 0) 0 0 / 8px 8px no-repeat, linear-gradient(#5a2060 0 0) 10px 0 / 8px 8px no-repeat, linear-gradient(#5a2060 0 0) 0 10px / 8px 8px no-repeat, linear-gradient(#5a2060 0 0) 10px 10px / 8px 8px no-repeat; }
+.ico.select { border-radius: 0; border: 2px dashed #e8f0ff; background: rgba(232, 240, 255, 0.18); }
+.ico.scan { border-radius: 0; background: repeating-linear-gradient(0deg, #4df3ff 0 3px, #06303a 3px 6px); }
+.ico.burn { border-radius: 3px; border: 2px dashed #ffb347; background: radial-gradient(#ffb347 0 3px, transparent 4px); }
+.ico.mosaic { border-radius: 0; background: conic-gradient(#ff4fd8 0 25%, #5a2060 0 50%, #ff4fd8 0 75%, #5a2060 0); }
+.ico.tear { border-radius: 0; background: linear-gradient(#4df3ff 0 0) 0 0 / 14px 8px no-repeat, linear-gradient(#4df3ff 0 0) 4px 10px / 14px 8px no-repeat; }
+.ico.mirror { border-radius: 50%; border: 2px solid #c8b6ff; background: linear-gradient(135deg, transparent 40%, #fff 40% 55%, transparent 55%); }
+.ico.crack { border-radius: 0; background: linear-gradient(60deg, transparent 45%, #e8e0ff 45% 55%, transparent 55%), linear-gradient(-50deg, transparent 45%, #c8b6ff 45% 52%, transparent 52%); border: 1px solid #c8b6ff; }
 .ico.sp { border: 2px dashed #fff; }
 .ico.sp-shield { border-radius: 3px 3px 50% 50%; border: 2px solid #46d9ff; background: #0a1024; }
 .ico.sp-scan { border-radius: 0; background: linear-gradient(#5dffc0 0 0) center / 6px 16px no-repeat, linear-gradient(#5dffc0 0 0) center / 16px 6px no-repeat; }

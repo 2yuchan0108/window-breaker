@@ -4,6 +4,7 @@ import { createScript } from './script.js';
 import { calmWindow } from './boss.js';
 import { STAGES } from './stages.js';
 import { stage4 } from './stage4.js';
+import { stage5, DISPLAY_STAGE } from './stage5.js';
 import { updateOverlays, clearOverlays } from './overlays.js';
 import { restoreEffects, updateAmbient } from './effects.js';
 import { saveCheckpoint } from './checkpoint.js';
@@ -56,9 +57,20 @@ function* campaign(world, start, flow) {
   }
   world.stageIndex = STAGES.length;
   calmWindow(world);
-  // 4 스테이지부터 시작하면 화력을 보충해 준다
-  if (start === STAGES.length && !world.checkpoint) for (let i = 0; i < 4; i++) world.spawnItem('power', (i - 1.5) * 40, 100, 500);
-  yield* stage4(world, flow, () => waveSource(world));
+  // 4, 5 스테이지부터 시작하면 화력을 보충해 준다
+  if (start >= STAGES.length && !world.checkpoint) for (let i = 0; i < 4 + (start - STAGES.length); i++) world.spawnItem('power', (i - 1.5) * 40, 100, 500);
+  if (start <= STAGES.length) yield* stage4(world, flow, () => waveSource(world));
+  calmWindow(world);
+  // 테스트용: world.lastStage = 3 이면 스테이지 4 에서 끝낸다(기본은 스테이지 5 의 최종 보스 뒤)
+  if ((world.lastStage ?? DISPLAY_STAGE) < DISPLAY_STAGE) {
+    world.win();
+    return;
+  }
+  // 스테이지 4 의 끝(KERNEL 격파)은 스테이지 5 로 이어진다. 엔딩은 스테이지 5 의 최종 보스 뒤.
+  world.stageIndex = DISPLAY_STAGE;
+  world.zone = null;
+  world.residue = null;
+  yield* stage5(world, flow, () => waveSource(world));
   calmWindow(world);
   world.win();
 }
@@ -78,7 +90,7 @@ export function createDirector(world, { startStage = 0 } = {}) {
     update(dt) {
       if (world.state && world.state !== 'playing') return;
       if (!script) {
-        const start = clamp(Math.floor(world.startStage ?? startStage) || 0, 0, STAGES.length);
+        const start = clamp(Math.floor(world.startStage ?? startStage) || 0, 0, STAGES.length + 1);
         script = createScript(campaign(world, start, flow));
       }
       trackMotion(world, dt);

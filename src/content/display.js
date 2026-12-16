@@ -4,6 +4,7 @@
 import { clamp, lerp } from '../core/shared.js';
 import { setup, hover, telegraph, above } from './enemies.js';
 import { amount, pace, aimed, zone, predict, movingBeam } from './patterns.js';
+import { ready } from './network.js';
 
 export const DISPLAY_COLORS = { pixel: '#ff4fd8', cursor: '#e8f0ff', raster: '#4df3ff', burnin: '#ffb347', afterimage: '#ffb347' };
 
@@ -78,6 +79,7 @@ function* cursorFire(e, w) {
   const d = e.data;
   yield 0.2;
   for (let k = 0; ; k++) {
+    yield* ready(w); // 다른 장판과 겹치지 않을 때만 상자를 그린다
     const { halfW, halfH } = w.bounds;
     const aim = predict(w, 1.0, 1, k % 2 ? 'linear' : 'curve');
     const bw = w.rng.range(...BOX.w);
@@ -164,6 +166,7 @@ function* rasterFire(e, w) {
   yield 0.3;
   for (let k = 0; ; k++) {
     yield* telegraph(e, 0.45);
+    yield* ready(w); // 선은 한 번에 하나만(다른 장판·벽과 겹치지 않게)
     // 틈은 플레이어 가까이에 둔다: 다른 곳으로 달려가지 않아도 된다
     const lim = w.bounds.halfW - RASTER_GAP / 2 - 20;
     const gapX = clamp(w.player.x + w.rng.range(-110, 110), -lim, lim);

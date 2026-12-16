@@ -14,6 +14,7 @@ const steer = (w, to, gain = 60) => ({ moveX: cl((to.x - w.player.x) / gain), mo
 function resume(cleared, { bossIndex = 2, zone = 'final', difficulty = 'normal', seed = 3 } = {}) {
   const w = createWorld({ difficulty, seed, content });
   w.startStage = 3;
+  w.lastStage = 3; // 스테이지 4(KERNEL)에서 끝낸다. 이어지는 스테이지 5 는 stage5.test.mjs
   w.checkpoint = { stage: 3, zone, bossIndex, zonesCleared: cleared };
   return w;
 }

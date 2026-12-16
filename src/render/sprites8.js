@@ -4,6 +4,7 @@ import { TAU, clamp } from '../core/shared.js';
 import { rgba, pathPoints, FONT_MONO } from './util.js';
 import { drawGlow } from './sprites.js';
 import { paint, circle, eye } from './spritekit.js';
+import { poseAmount } from './pose.js';
 
 const lineW = (R, k = 0.07) => Math.max(1, R * k);
 
@@ -194,3 +195,153 @@ export const sprites8 = {
     text(g, '!', 0, H * 0.95, R * 0.38, rgba(P.l, d.tele ?? 0));
   }
 };
+
+// 보스: 월드 좌표 차이를 화면 픽셀로(보스는 1.18배로 그려진다)
+const bossScale = (e, R) => R / ((e.r || 100) * 1.18);
+
+function ghostBox(g, e, R, P, half) {
+  const gh = e.data?.ghost;
+  if (!gh) return;
+  const s = bossScale(e, R);
+  const dx = (gh.x - e.x) * s;
+  const dy = (gh.y - e.y) * s;
+  g.save();
+  g.setLineDash([R * 0.14, R * 0.1]);
+  g.strokeStyle = rgba(P.l, 0.6 + 0.35 * Math.sin(Date.now() / 45));
+  g.lineWidth = Math.max(1.5, R * 0.03);
+  g.strokeRect(dx - half, dy - half, half * 2, half * 2);
+  g.fillStyle = rgba(P.c, 0.1);
+  g.fillRect(dx - half, dy - half, half * 2, half * 2);
+  g.restore();
+}
+
+Object.assign(sprites8, {
+  // MOSAIC: 4x4 타일. 단계가 오를수록 타일이 떨어져 나가고, 켜진 타일이 화면을 훑는 그림처럼 움직인다
+  boss_mosaic(g, R, a, P, e, look) {
+    const lw = Math.max(1.2, R * 0.025);
+    const phase = e.phase ?? 0;
+    const open = Math.max(poseAmount(e, 'open'), poseAmount(e, 'charge') * 0.5);
+    const hit = poseAmount(e, 'slam');
+    const n = 4;
+    const t = (R * 1.7) / n;
+    const gap = R * (0.05 + open * 0.14);
+    drawGlow(g, P.c, 0, 0, R * 1.8, 0.25 + open * 0.2);
+    const missing = new Set([[5, 10, 3][phase % 3] ?? 5, [10, 6][phase % 2] ?? 10].slice(0, phase));
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const k = j * n + i;
+        const bob = Math.sin(a * 2 + i * 0.9 + j * 1.3) * R * 0.02;
+        const x = (i - (n - 1) / 2) * (t + gap) - t / 2;
+        const y = (j - (n - 1) / 2) * (t + gap) - t / 2 + bob + hit * R * 0.03 * (j - 1.5);
+        if (missing.has(k)) {
+          g.save(); g.setLineDash([R * 0.08, R * 0.08]);
+          g.strokeStyle = rgba(P.c, 0.35); g.lineWidth = lw; g.strokeRect(x, y, t, t); g.restore();
+          continue;
+        }
+        const lit = (i + j + Math.floor(a * 3)) % 5 === 0;
+        box(g, x, y, t, t, lit ? rgba(P.c, 0.85) : (i + j) % 2 ? P.d : P.m, lit ? P.l : P.c, lw);
+        if (!lit) {
+          g.fillStyle = rgba(P.l, 0.12);
+          g.fillRect(x + t * 0.12, y + t * 0.12, t * 0.3, t * 0.3);
+        }
+      }
+    }
+    eye(g, 0, 0, R * 0.34, P, look, phase > 1 ? '#ffffff' : P.c);
+    const snap = e.data?.snap ?? 0;
+    if (snap > 0) {
+      const u = 1 - snap / 0.3;
+      g.strokeStyle = rgba(P.l, 1 - u); g.lineWidth = lw * 2;
+      g.strokeRect(-R * (0.9 + u), -R * (0.9 + u), R * (1.8 + 2 * u), R * (1.8 + 2 * u));
+    }
+    ghostBox(g, e, R, P, R * 0.9);
+  },
+
+  // V-SYNC: 가로로 긴 화면이 지그재그 선을 따라 위아래로 찢어져 어긋난다
+  boss_vsync(g, R, a, P, e, look) {
+    const lw = Math.max(1.2, R * 0.025);
+    const W = R * 1.35;
+    const H = R * 0.8;
+    const tear = clamp((e.data?.tear ?? 0) + 0.12 + (e.phase ?? 0) * 0.04 + poseAmount(e, 'open') * 0.4, 0, 1.2);
+    const shift = R * 0.28 * tear;
+    const lift = R * 0.05 * tear;
+    const zig = (x) => Math.sin(x / R * 9) * R * 0.07 + (Math.round(x / (R * 0.3)) % 2) * R * 0.04;
+    drawGlow(g, P.c, 0, 0, R * 1.8, 0.25);
+    for (const side of [-1, 1]) { // -1 위, 1 아래
+      g.save();
+      g.translate(side * -shift, side * lift);
+      g.beginPath();
+      if (side < 0) g.moveTo(-W, -H);
+      else g.moveTo(-W, H);
+      g.lineTo(side < 0 ? W : W, side < 0 ? -H : H);
+      for (let x = W; x >= -W; x -= R * 0.1) g.lineTo(x, zig(x));
+      g.closePath();
+      g.save();
+      g.clip();
+      g.fillStyle = P.d; g.fillRect(-W - 2, -H - 2, W * 2 + 4, H * 2 + 4);
+      // RGB 주사 줄
+      for (let i = 0; i < 6; i++) {
+        const y = -H + ((((a * 0.5 + i / 6) % 1) + 1) % 1) * H * 2;
+        g.fillStyle = rgba(P.l, 0.13); g.fillRect(-W, y, W * 2, H * 0.09);
+      }
+      g.translate(side * shift, -side * lift);
+      eye(g, 0, 0, R * 0.38, P, look, poseAmount(e, 'charge') > 0.3 ? '#ffffff' : P.c);
+      g.restore();
+      g.strokeStyle = P.c; g.lineWidth = lw * 1.4; g.stroke();
+      g.restore();
+    }
+    // 찢어진 단면의 빛
+    g.strokeStyle = rgba(P.w, 0.5 + 0.3 * Math.sin(a * 14)); g.lineWidth = lw;
+    g.beginPath();
+    for (let x = -W; x <= W; x += R * 0.1) g.lineTo(x - shift * 0.0, zig(x));
+    g.stroke();
+    ghostBox(g, e, R, P, R * 0.6);
+  },
+
+  // GLASS: 십자 창틀의 유리창. 단계마다 금이 늘고, 마지막에는 조각이 어긋난다
+  boss_glass(g, R, a, P, e, look) {
+    const lw = Math.max(1.5, R * 0.03);
+    const phase = e.phase ?? 0;
+    const charge = poseAmount(e, 'charge');
+    const hit = poseAmount(e, 'slam');
+    const W = R * 1.25;
+    const H = R * 1.0;
+    drawGlow(g, P.c, 0, 0, R * 2.0, 0.25 + charge * 0.3 + hit * 0.3);
+    const panes = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    panes.forEach(([sx, sy], i) => {
+      const drift = phase >= 4 ? R * 0.05 : 0;
+      const ox = sx * (R * 0.04 + drift * Math.sin(a * 2 + i));
+      const oy = sy * (R * 0.04 + drift * Math.cos(a * 2.3 + i));
+      const x0 = sx < 0 ? -W : 0;
+      const y0 = sy < 0 ? -H : 0;
+      g.save();
+      g.translate(ox, oy);
+      g.rotate(phase >= 4 ? sx * sy * 0.03 * Math.sin(a * 1.5 + i) : 0);
+      box(g, x0, y0, W, H, rgba(P.d, 0.92), P.c, lw);
+      // 빛 반사: 비스듬한 두 줄이 천천히 흐른다
+      g.save();
+      g.beginPath(); g.rect(x0, y0, W, H); g.clip();
+      const sweep = ((a * 0.18 + i * 0.13) % 1.6) - 0.3;
+      for (const [off, wd, al] of [[0, R * 0.12, 0.18], [R * 0.2, R * 0.04, 0.3]]) {
+        g.fillStyle = rgba(P.l, al + charge * 0.2);
+        g.beginPath();
+        const bx = x0 + sweep * W * 1.6 + off;
+        g.moveTo(bx, y0); g.lineTo(bx + wd, y0); g.lineTo(bx + wd - H * 0.5, y0 + H); g.lineTo(bx - H * 0.5, y0 + H);
+        g.closePath(); g.fill();
+      }
+      g.restore();
+      g.restore();
+    });
+    // 단계에 따라 늘어나는 금
+    const cracks = [[-0.9, -0.7, -0.3, -0.1, -0.5, 0.2], [0.8, -0.8, 0.4, -0.2, 0.6, 0.3], [-0.7, 0.8, -0.2, 0.3, -0.4, 0.1], [0.9, 0.7, 0.3, 0.2, 0.7, -0.1], [0, -1, 0.1, -0.5, -0.2, -0.2]];
+    g.strokeStyle = rgba(P.w, 0.8); g.lineWidth = lw * 0.7; g.lineCap = 'round';
+    for (let i = 0; i < Math.min(cracks.length, phase + (phase >= 3 ? 1 : 0)); i++) {
+      const c = cracks[i];
+      g.beginPath(); g.moveTo(c[0] * W, c[1] * H); g.lineTo(c[2] * W, c[3] * H); g.lineTo(c[4] * W, c[5] * H); g.stroke();
+    }
+    // 십자 창틀
+    g.strokeStyle = P.l; g.lineWidth = lw * 2;
+    g.beginPath(); g.moveTo(-W, 0); g.lineTo(W, 0); g.moveTo(0, -H); g.lineTo(0, H); g.stroke();
+    eye(g, 0, 0, R * 0.38, P, look, phase >= 3 ? '#ffffff' : P.c);
+    ghostBox(g, e, R, P, R * 0.7);
+  }
+});

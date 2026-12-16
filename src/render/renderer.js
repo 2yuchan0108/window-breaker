@@ -19,6 +19,7 @@ import { createNetFx } from './netfx.js';
 import { createTimeFx } from './timefx.js';
 import { createHwFx } from './hwfx.js';
 import { createDbFx, safeArea } from './dbfx.js';
+import { createDisplayFx } from './displayfx.js';
 import { loadSettings } from '../ui/settings.js';
 import { createSupportView, drawSupport } from './support.js';
 
@@ -67,6 +68,7 @@ export function createRenderer(canvas) {
   const timeFx = createTimeFx();
   const hwFx = createHwFx();
   const dbFx = createDbFx();
+  const displayFx = createDisplayFx();
   const supportView = createSupportView();
   const depth = createLayers();
   const base = { dpr: 1, ox: 0, oy: 0, tilt: 0, margin: 0, m: [1, 0, 0, 1, 0, 0] };
@@ -276,6 +278,7 @@ export function createRenderer(canvas) {
 
     portals.draw(ctx, world, view, t);
     netFx.drawUnder(ctx, world, view, W, H, t, dt * slow);
+    displayFx.drawCracks(ctx, world, view);
 
     depth.fill('enemy', world.enemies);
     depth.fill('support', world.supports);
@@ -297,7 +300,10 @@ export function createRenderer(canvas) {
     hwFx.drawWind(ctx, world, view, W, H);
     timeFx.drawFrozen(ctx, world, view);
     netFx.drawOver(ctx, world, view, W, H, t);
+    displayFx.drawMirror(ctx, world, view, t);
     splitFx.preview(ctx, world, view, W, H, t);
+    // 해상도 저하: 장면만 큰 네모로 뭉갠다(HUD 와 배너는 그 위에)
+    if ((world.pixel ?? 1) > 1.2) displayFx.pixelate(ctx, world.pixel, base.dpr);
 
     // 어둠: 그 위에 착탄 마커와 장판 예고를 다시 그려 어둠 속에서도 보이게 한다
     setScene(0, 0, 0);
