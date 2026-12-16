@@ -141,6 +141,35 @@ const lines = {
     each(len, 80, (x) => { line(g, x, -w * 0.34, x, -w * 0.22); paint(g, null, P.m, 2); });
   },
 
+  // 주사선(디스플레이): 어두운 띠 + RGB 세 줄 + 흐르는 눈금
+  scan(g, len, w, P, t) {
+    rect(g, 0, -w * 0.5, len, w);
+    paint(g, P.d, P.c, 2);
+    [-0.3, 0, 0.3].forEach((k, i) => {
+      rect(g, 0, w * k - w * 0.07, len, w * 0.14);
+      paint(g, i === 1 ? P.w : P.l);
+    });
+    each(len, 60, (x) => { rect(g, (x + t * 90) % len - 3, -w * 0.46, 6, w * 0.92); paint(g, rgba(P.l, 0.35)); });
+  },
+
+  // 균열(유리): 들쭉날쭉한 금. 판정 폭 안에서 꺾인다
+  crack(g, len, w, P, t, u) {
+    const h = w * 0.42;
+    g.beginPath();
+    g.moveTo(0, 0);
+    let i = 0;
+    for (let x = len / 12; x < len; x += len / 12, i++) g.lineTo(x, (i % 2 ? -1 : 1) * h * (0.5 + 0.5 * Math.sin(i * 2.3)));
+    g.lineTo(len, 0);
+    paint(g, null, P.l, Math.max(2, w * 0.14));
+    g.beginPath();
+    g.moveTo(0, 0);
+    i = 0;
+    for (let x = len / 12; x < len; x += len / 12, i++) g.lineTo(x, (i % 2 ? -1 : 1) * h * (0.5 + 0.5 * Math.sin(i * 2.3)));
+    g.lineTo(len, 0);
+    paint(g, null, P.w, Math.max(1, w * 0.05));
+    void u;
+  },
+
   // 칼날: 축에서 뻗는 긴 날, 가운데 빛줄기
   blade(g, len, w, P, t, u, motion) {
     const h = w / 2;
@@ -209,6 +238,17 @@ const ghosts = {
     g.rect(0, -w * 0.18, len, w * 0.36);
     g.moveTo(w * 0.8, 0);
     g.arc(w * 0.4, 0, w * 0.4, 0, TAU);
+  },
+  scan(g, len, w) {
+    g.rect(0, -w * 0.5, len, w);
+    for (const k of [-0.3, 0, 0.3]) { g.moveTo(0, w * k); g.lineTo(len, w * k); }
+  },
+  crack(g, len, w) {
+    const h = w * 0.42;
+    g.moveTo(0, 0);
+    let i = 0;
+    for (let x = len / 12; x < len; x += len / 12, i++) g.lineTo(x, (i % 2 ? -1 : 1) * h * (0.5 + 0.5 * Math.sin(i * 2.3)));
+    g.lineTo(len, 0);
   },
   blade(g, len, w) {
     const h = w / 2;

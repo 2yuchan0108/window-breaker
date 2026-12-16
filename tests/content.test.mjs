@@ -13,7 +13,8 @@ const NET_BOSSES = ['MULTITASK', 'Youtube', 'DDoS'];
 const HW_BOSSES = ['CPU', 'GPU', 'POWER'];
 const DB_BOSSES = ['DEADLOCK', 'BACKUP SERVER', 'DROP TABLE'];
 // 구역은 두 개만 깨면 된다. 포탈은 순서대로 바이러스, 네트워크를 고르므로 그 둘과 최종 보스가 나온다.
-const ALL_BOSSES = ['GATEKEEPER', 'COMPRESSOR', 'ROOT', ...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL'];
+const DISPLAY_BOSSES = ['MOSAIC', 'V-SYNC', 'GLASS'];
+const ALL_BOSSES = ['GATEKEEPER', 'COMPRESSOR', 'ROOT', ...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL', ...DISPLAY_BOSSES];
 const ZONE_IDS = ['virus', 'network', 'hardware', 'database'];
 
 // 계약에 있는 API 만 가진 최소 world. 판정은 하지 않고, 적은 일정 피해를 계속 받는다.
@@ -163,7 +164,7 @@ for (const difficulty of DIFFS) {
       const seen = run(w);
       assert.equal(w.state, 'clear');
       assert.deepEqual([...seen.bosses], ALL_BOSSES);
-      assert.equal(seen.phases.size, 3 + 4 + 4 + 3 * 6 + 4); // 스테이지 1~3, 구역 둘, 최종 보스
+      assert.equal(seen.phases.size, 3 + 4 + 4 + 3 * 6 + 4 + 3 + 3 + 5); // 스테이지 1~3, 구역 둘, KERNEL, 스테이지 5(보스 3종)
       assert.equal(w.overlays.length, 0, '창형 객체가 남음');
       assert.ok(seen.maxBullets < 2500, `bullets ${seen.maxBullets}`);
       assert.equal(win.satellites.size, 0, '위성 창이 남음');
@@ -190,7 +191,7 @@ test('중간 스테이지 시작', () => {
   const w = mockWorld('normal');
   w.startStage = 2;
   const seen = run(w);
-  assert.deepEqual([...seen.bosses], ['ROOT', ...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL']);
+  assert.deepEqual([...seen.bosses], ['ROOT', ...ZONE_BOSSES, ...NET_BOSSES, 'KERNEL', ...DISPLAY_BOSSES]);
 });
 
 test('패배하면 창을 원복하고 더 이상 창 명령을 내지 않는다', () => {
@@ -333,6 +334,7 @@ const until = (w, cond, input = () => ({}), limit = 600) => {
 function stage4World({ difficulty = 'normal', seed = 5, boss } = {}) {
   const w = createWorld({ difficulty, seed, content });
   w.startStage = 3;
+  w.lastStage = 3; // 스테이지 4(KERNEL)에서 끝낸다. 이어지는 스테이지 5 는 stage5.test.mjs
   w.startBoss = boss;
   return w;
 }
@@ -391,6 +393,7 @@ test('스테이지 3 을 깨면 스테이지 4 로 이어진다', () => {
 test('이미 깬 포탈은 피해 없이 튕겨 내고, 열린 포탈에 들어갈 때까지 다시 다가온다', () => {
   const w = createWorld({ difficulty: 'normal', seed: 5, content });
   w.startStage = 3;
+  w.lastStage = 3; // 스테이지 4(KERNEL)에서 끝낸다. 이어지는 스테이지 5 는 stage5.test.mjs
   w.checkpoint = { stage: 3, zone: null, bossIndex: 0, zonesCleared: ['network'] };
   const sounds = [];
   w.on('sfx', ({ name }) => sounds.push(name));
@@ -726,6 +729,7 @@ test('바이러스 구역에는 기존 몹도 섞여 나오고, 논리 폭탄의
 for (const zone of ZONE_IDS) test(`${zone} 구역의 보스 앞 웨이브는 구간마다 60~80초이고, 중간에 보급이 온다`, () => {
   const w = createWorld({ difficulty: 'normal', seed: 12345, content });
   w.startStage = 3;
+  w.lastStage = 3; // 스테이지 4(KERNEL)에서 끝낸다. 이어지는 스테이지 5 는 stage5.test.mjs
   w.checkpoint = { stage: 3, zone, bossIndex: 0, zonesCleared: ZONE_IDS.filter((z) => z !== zone) };
   const sections = [];
   const themes = new Set();
@@ -1038,6 +1042,7 @@ test('모든 종료 경로에서 감속·되감기·분할·창을 원복한다'
 test('중간 저장: 스테이지 시작, 보스를 깰 때마다, 터미널 복귀에 보낸다', () => {
   const w = createWorld({ difficulty: 'normal', seed: 7, content });
   w.startStage = 2;
+  w.lastStage = 3;
   w.god = true;
   const saves = [];
   const banners = [];
@@ -1064,6 +1069,7 @@ test('중간 저장: 스테이지 시작, 보스를 깰 때마다, 터미널 복
 function resume(checkpoint) {
   const w = createWorld({ difficulty: 'normal', seed: 9, content });
   w.startStage = checkpoint.stage;
+  if (checkpoint.stage <= 3) w.lastStage = 3; // KERNEL 에서 끝낸다(스테이지 5 는 stage5.test.mjs)
   w.checkpoint = checkpoint;
   w.restore(checkpoint);
   w.god = true;
@@ -1140,6 +1146,7 @@ test('네트워크 구역은 바이러스 구역보다 확실히 어렵다', () 
     for (const seed of [12345, 1, 2, 3]) {
       const w = createWorld({ difficulty: 'normal', seed, content });
       w.startStage = 3;
+  w.lastStage = 3; // 스테이지 4(KERNEL)에서 끝낸다. 이어지는 스테이지 5 는 stage5.test.mjs
       w.checkpoint = { stage: 3, zone, bossIndex: 0, zonesCleared: ZONE_IDS.filter((z) => z !== zone) };
       for (let i = 0; i < 60 * 900 && w.state === 'playing'; i++) {
         const p = w.player;
@@ -1605,6 +1612,7 @@ test('쿼리 공정성: 문장대로만 삭제되고, 안전한 칸이 있고, �
 test('쿼리가 떠 있는 동안에는 다른 장판이 생기지 않는다 (웨이브와 보스 전부)', () => {
   const w = createWorld({ difficulty: 'hard', seed: 21, content });
   w.startStage = 3;
+  w.lastStage = 3; // 스테이지 4(KERNEL)에서 끝낸다. 이어지는 스테이지 5 는 stage5.test.mjs
   w.checkpoint = { stage: 3, zone: 'database', bossIndex: 0, zonesCleared: ['virus', 'network', 'hardware'] };
   w.god = true;
   let queries = 0;
@@ -1816,6 +1824,7 @@ test('데이터베이스 중간 저장에서 이어하기: 마지막 보스 앞�
 function zoneRun(zone, seed, { power = 0 } = {}) {
   const w = createWorld({ difficulty: 'normal', seed, content });
   w.startStage = 3;
+  w.lastStage = 3; // 스테이지 4(KERNEL)에서 끝낸다. 이어지는 스테이지 5 는 stage5.test.mjs
   w.checkpoint = { stage: 3, zone, bossIndex: 0, zonesCleared: ZONE_IDS.filter((z) => z !== zone) };
   const seg = {};
   const timeouts = [];

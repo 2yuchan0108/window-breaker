@@ -4,12 +4,20 @@
 
 ## 지금 상태
 - `main` 이 최신이고 정상 동작한다(`npm test` 156개 통과, 2026-12-14 기준).
-- 완성: 스테이지 1~3, 스테이지 4 터미널의 4개 구역(바이러스, 네트워크, 하드웨어, 데이터베이스), 각 구역 보스 3종, 중간 저장, 창 기믹(분열, 16칸 삭제, 팝업 등).
+- 완성: 스테이지 1~3, 스테이지 5(위 절), 스테이지 4 터미널의 4개 구역(바이러스, 네트워크, 하드웨어, 데이터베이스), 각 구역 보스 3종, 중간 저장, 창 기믹(분열, 16칸 삭제, 팝업 등).
 - 마지막 작업: 보스 15종의 고유 공격과 움직임 개편, 쉬워진 난이도 복구, 공격 모양과 애니메이션 다시 그리기.
 
 ## 터미널 개편 (2026-12-14 완료)
 구역 2개를 깨면 남은 구역의 잡몹 웨이브 뒤에 최종 보스 KERNEL(남은 두 구역의 능력 흡수, 4페이즈)이 나온다.
 설계와 약속은 [TERMINAL.md](TERMINAL.md), 6조합 테스트는 `tests/terminal.test.mjs`.
+
+## 스테이지 5 「디스플레이」 (`feature/stage5`, 미병합)
+KERNEL 격파 뒤 `win()` 대신 스테이지 5(`src/content/stage5.js`)로 이어진다. 엔딩은 GLASS 뒤.
+- 몹 4종 `src/content/display.js`(데드 픽셀·커서·주사선·번인+잔상), 보스 `bosses/mosaic.js` `vsync.js` `glass.js`, 공용 `bosses/displayKit.js`.
+- 새 효과: `w.pixel`(해상도 저하, 렌더만. `effects.js` 가 따라가고 `restoreEffects` 가 1 로), 보스 `data.mirror`/`data.cracks`(그림 `render/displayfx.js`), 장판 스타일 `scan`/`crack`, 탄 `pixel`.
+- 저장: `{stage: 4, bossIndex: 0..2}` = 그 구간의 웨이브 앞. 테스트 훅: `world.startBoss`(startStage 4 일 때만), `world.lastStage = 3` 이면 KERNEL 에서 끝낸다(스테이지 4 테스트용).
+- 테스트 `tests/stage5.test.mjs`. 기존 테스트는 "KERNEL 뒤 clear" 가정만 `lastStage = 3` 으로 고쳤다.
+- 확인 못 한 것: 실제 창(분열·크기 계단·흔들림), 소리(`display`, `glassBoss` 곡), 사람이 하는 난이도.
 
 ## 지원 아이콘 (`feature/support-objects`)
 전투 중에 떠다니는 아이콘(보호막·백신·감속·도우미·복원)을 쏘면 효과를 얻는다. 수치는 `src/content/support.js` 의 `SUPPORT`,

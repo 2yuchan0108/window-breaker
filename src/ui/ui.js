@@ -236,7 +236,7 @@ export function createUI(root, handlers = {}) {
   window.addEventListener('keydown', (e) => {
     if (!screen || e.ctrlKey || e.altKey || e.metaKey) return;
     const dir = KEY_DIRS[e.code];
-    const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+    const digit = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
     if (digit && onTitleScreen()) {
       e.preventDefault();
       if (!e.repeat) { setStage(Number(digit[1]) - 1); sound(); }

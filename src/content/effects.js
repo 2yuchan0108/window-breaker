@@ -12,6 +12,7 @@ export function restoreEffects(w) {
   w.wind = null;
   w.tilt = 0;
   w.darkness = 0;
+  w.pixel = 1;
   if (w.player) {
     w.player.confused = 0;
     w.player.frozen = false;
@@ -24,12 +25,14 @@ export function restoreEffects(w) {
   w.hudHidden = null;
   w.residue = null; // 터미널에 남은 구역의 기믹(과열·쿼리 화력·웜 감속)
   w.tint = null;
+  if (w.boss?.data) Object.assign(w.boss.data, { mirror: null, ghost: null });
 }
 
 export const WORM_SLOW = 0.5;
 export const DB_THIN = 0.68;
 export const TILT_SPEED = 0.55;   // rad/s
 export const DARK_SPEED = 0.6;    // 1/s
+export const PIXEL_SPEED = 12;    // 화면이 뭉개지는 속도(네모 크기/s)
 export const WIND_BULLET = 0.3;   // 바람이 적 탄을 미는 비율
 const WIND_COOL = 0.9;            // 바람 속에서 총이 식는 속도(1/s)
 const MARKER_ETA = 0.75;          // 착탄 표시가 뜬 탄은 더 밀지 않는다
@@ -107,4 +110,5 @@ export function updateAmbient(w, dt) {
 
   w.tilt = toward(w.tilt ?? 0, w.boss?.data.tilt ?? 0, TILT_SPEED * dt);
   w.darkness = toward(w.darkness ?? 0, w.boss?.data.dark ?? 0, DARK_SPEED * dt);
+  w.pixel = toward(w.pixel ?? 1, fight?.pixel ?? 1, PIXEL_SPEED * dt);
 }

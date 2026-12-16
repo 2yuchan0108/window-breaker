@@ -6,6 +6,7 @@ import { createTerminalLayer, createVirusLayer } from './zones.js';
 import { createNetworkLayer } from './network.js';
 import { createPcbLayer } from './pcb.js';
 import { createDbLayer } from './dbzone.js';
+import { createDisplayLayer } from './displaybg.js';
 
 export const THEMES = [
   { name: '부팅 섹터', top: '#030b1c', mid: '#06203a', line: '#2fd6e6', accent: '#4b8bff', star: '#bfefff', core: '#1c7fb8' },
@@ -15,7 +16,8 @@ export const THEMES = [
   { name: '바이러스 구역', top: '#0a0314', mid: '#1d0830', line: '#ff3ea5', accent: '#7dff5e', star: '#e8c8ff', core: '#571a86' },
   { name: '네트워크 구역', top: '#02040f', mid: '#081a3c', line: '#4cc9f0', accent: '#ffb347', star: '#cfe8ff', core: '#1b4f9c' },
   { name: '하드웨어 구역', top: '#020b09', mid: '#07241d', line: '#e0963c', accent: '#7fe8ff', star: '#ffe0b0', core: '#12604a' },
-  { name: '데이터베이스 구역', top: '#030614', mid: '#0b1640', line: '#5b9dff', accent: '#ffd166', star: '#cfdcff', core: '#2a47a8' }
+  { name: '데이터베이스 구역', top: '#030614', mid: '#0b1640', line: '#5b9dff', accent: '#ffd166', star: '#cfdcff', core: '#2a47a8' },
+  { name: '디스플레이', top: '#06030f', mid: '#16093a', line: '#4df3ff', accent: '#ff4fd8', star: '#e8e0ff', core: '#4a1d96' }
 ];
 
 const TERMINAL = 3;
@@ -23,7 +25,8 @@ const VIRUS = 4;
 const NETWORK = 5;
 const HARDWARE = 6;
 const DATABASE = 7;
-const ZONES = { terminal: TERMINAL, virus: VIRUS, network: NETWORK, hardware: HARDWARE, database: DATABASE };
+const DISPLAY = 8;
+const ZONES = { terminal: TERMINAL, virus: VIRUS, network: NETWORK, hardware: HARDWARE, database: DATABASE, display: DISPLAY };
 
 // world.zone 이 있으면 구역 배경, 없으면 스테이지 배경
 export const themeIndex = (stageIndex, zone) => ZONES[zone] ?? clamp(stageIndex | 0, 0, TERMINAL);
@@ -53,6 +56,7 @@ export function createBackground() {
   const network = createNetworkLayer();
   const pcb = createPcbLayer();
   const database = createDbLayer();
+  const display = createDisplayLayer();
 
   function setStage(i, zone) {
     const s = themeIndex(i, zone);
@@ -308,6 +312,7 @@ export function createBackground() {
         ctx.fillRect(-w, -h, w * 3, h * 3);
         ctx.restore();
       }
+      else if (i === DISPLAY) display.draw(ctx, view, w, h, scroll, time, alpha);
       else if (i === 0) drawBoxTunnel(ctx, view, HW, HH, true);
       else if (i === 1) { drawBoxTunnel(ctx, view, HW, HH, false); drawCanyon(ctx, view, HW, HH); }
       else drawCoreTunnel(ctx, view, Math.hypot(HW, HH) * 0.86);

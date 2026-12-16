@@ -30,6 +30,9 @@
 
 스테이지 4 상세 설계: [docs/STAGE4.md](docs/STAGE4.md) · 네트워크 구역과 중간 저장: [docs/NETWORK.md](docs/NETWORK.md) · 하드웨어 구역: [docs/HARDWARE.md](docs/HARDWARE.md)
 
+## 3-1. 스테이지 구성 (현재)
+스테이지 1 부팅 섹터 → 2 메모리 협곡 → 3 커널 코어 → 4 터미널(구역 2곳 + KERNEL) → **5 디스플레이**(MOSAIC → V-SYNC → GLASS, 엔딩).
+
 ## 4. 조작
 | 키 | 동작 |
 |---|---|
