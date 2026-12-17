@@ -79,7 +79,12 @@ export function createParticles() {
       case 'clearBullet':
         if (budget < 120) {
           budget++;
-          still('pop', x, y, z, color ?? '#ffffff', 0.28, 9);
+          still('pop', x, y, z, color ?? '#ffffff', 0.3, 9);
+          // 처음 40발은 작은 고리와 불똥도 남긴다(탄이 한꺼번에 지워질 때 화면이 어지럽지 않게 상한)
+          if (budget <= 40) {
+            still('ring', x, y, z, color ?? '#ffffff', 0.22, 15);
+            burst('spark', 2, x, y, z, color ?? '#ffffff', 110, 0.2, 1.4);
+          }
         }
         break;
       default: break;

@@ -3,6 +3,7 @@ import { TAU, clamp, project } from '../core/shared.js';
 import { rgba, mix, FONT_UI } from './util.js';
 import { drawGlow } from './sprites.js';
 import { isLineStyle, isCircleStyle, capsulePath, ghostLine, ghostCircle, fireLine, fireCircle } from './hazardStyles.js';
+import { drawWarnLife, drawFireLife } from './hazardLife.js';
 
 // 사각 장판: x,y 중심, w,h 크기
 function rectOf(h, view) {
@@ -201,6 +202,9 @@ export function drawHazardWarn(ctx, h, view, t) {
   if (h.firing) return;
   const color = h.color ?? '#ff3b5c';
   const k = clamp((h.age ?? 0) / (h.warn || 1), 0, 1);
+  // 등장: 처음 0.16초 동안 서서히 나타난다(뚝 생기지 않는다)
+  const outer = ctx.globalAlpha;
+  ctx.globalAlpha = outer * (0.2 + 0.8 * clamp((h.age ?? 0) / 0.16, 0, 1));
   drawSweepPath(ctx, h, view, t, k);
   const a = 0.35 + k * 0.4 + (k > 0.7 ? Math.sin(t * 18) * 0.1 : 0);
   ctx.save();
@@ -288,6 +292,8 @@ export function drawHazardWarn(ctx, h, view, t) {
     ctx.stroke();
   }
   ctx.restore();
+  drawWarnLife(ctx, h, view, t, k);
+  ctx.globalAlpha = outer;
 }
 
 export function drawHazardFire(ctx, h, view, t) {
@@ -396,4 +402,5 @@ export function drawHazardFire(ctx, h, view, t) {
     ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.35 + u * 0.6), 0, TAU); ctx.stroke();
   }
   ctx.restore();
+  drawFireLife(ctx, h, view, t, (h.age ?? 0) - (h.warn ?? 1));
 }
