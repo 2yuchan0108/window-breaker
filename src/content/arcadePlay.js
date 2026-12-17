@@ -18,6 +18,7 @@ const SIM_DT = 1 / 60;
 // path = {pts: [{x,y,b?}], hits: [{t,x,y,kind,i}]} 를 SIM_DT 간격으로 샘플한 것. 장판은 예고 중에는 시작점, 발동하면 경로를 따라간다.
 function follow(h, path, w, { onHit = null } = {}) {
   let next = 0;
+  h.route = path.pts; // 정해진 경로(예측용: 렌더·판정에는 쓰지 않는다)
   h.update = (hz, dt, world) => {
     if (hz.age < hz.warn) return;
     const s = (hz.age - hz.warn) / SIM_DT;
@@ -312,7 +313,7 @@ export function beltLanes(w, { lanes = 4, speed = 140, color = '#ff7a45', active
     const phase = w.rng.range(0, gapX);
     for (let k = 0; k < perLane; k++) {
       out.prizes.push(w.spawnHazard({
-        shape: 'circle', x: -lim + ((phase + k * gapX) % P), y, r, warn, active, damage: 1, color, style: 'prize', face: { x: dir, y: 0 }, roll: 0,
+        shape: 'circle', x: -lim + ((phase + k * gapX) % P), y, r, warn, active, damage: 1, color, style: 'prize', vel: { x: dir * speed, y: 0 }, face: { x: dir, y: 0 }, roll: 0,
         update(h, dt) {
           if (h.age < h.warn) return;
           h.x += dir * speed * dt;
