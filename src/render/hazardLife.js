@@ -200,7 +200,7 @@ export function drawWarnLife(ctx, h, view, t, k) {
     ctx.fillStyle = rgba('#ffffff', 0.55 + 0.35 * k);
     ctx.fillRect(b.x0 + 4, y - 4, bw - 8, 6);
     ctx.globalCompositeOperation = 'source-over';
-  } else if (h.style === 'ticket' || h.style === 'belt') {
+  } else if (h.style === 'ticket') {
     const x = b.x0 + k * bw;
     ctx.strokeStyle = rgba('#ffffff', 0.55 + 0.3 * k);
     ctx.lineWidth = 3;

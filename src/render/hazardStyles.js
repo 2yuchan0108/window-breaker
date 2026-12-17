@@ -3,7 +3,7 @@
 // (움직임 잔상만 지나온 쪽으로 옅게 남는다.) ghost = 예고용 얇은 선 그림.
 // motion = {side, turn}: side 는 진행 방향(로컬 y 부호), turn 은 회전 방향. 둘 다 0 이면 제자리.
 import { TAU, clamp } from '../core/shared.js';
-import { mix, rgba, pathPoints } from './util.js';
+import { mix, rgba, pathPoints, FONT_UI } from './util.js';
 import { drawGlow } from './sprites.js';
 
 const INK = '#0d0a18';
@@ -222,6 +222,32 @@ const lines = {
     core(g, 0, 0, h * 0.7, P);
   },
 
+  // 박자선(리듬 게임기): 박자에 맞춰 켜지고 꺼진다. 꺼진 동안은 어두운 띠(건널 수 있다), 켜지기 직전에 가운데서 차오르고, 켜지면 하얗게 번쩍인다
+  pulse(g, len, w, P, t, u, motion, hz) {
+    const h = w / 2;
+    const on = hz?.on !== false;
+    const ch = hz?.charge ?? 0;
+    rect(g, 0, -h * 0.86, len, h * 1.72);
+    paint(g, on ? rgba(P.c, 0.92) : rgba(P.d, 0.55), on ? P.w : rgba(P.m, 0.9), 2);
+    if (on) {
+      rect(g, 0, -h * 0.3, len, h * 0.6);
+      paint(g, P.w);
+      each(len, 80, (x) => { line(g, x, -h * 0.86, x, h * 0.86); paint(g, null, rgba(P.d, 0.5), 2); });
+    } else {
+      if (ch > 0) {
+        rect(g, 0, -h * 0.86 * ch, len, h * 1.72 * ch);
+        paint(g, rgba(P.c, 0.18 + 0.45 * ch), null);
+        line(g, 0, 0, len, 0);
+        paint(g, null, rgba(P.l, 0.4 + 0.5 * ch), 2 + 2 * ch);
+      }
+      g.setLineDash([6, 10]);
+      line(g, 0, 0, len, 0);
+      paint(g, null, rgba(P.l, 0.35), 1.5);
+      g.setLineDash([]);
+    }
+    each(len, 130, (x) => { dot(g, x, 0, 3.2); paint(g, on ? P.d : rgba(P.l, 0.6)); });
+  },
+
   // 회로 버스: 두 줄 레일과 흐르는 신호
   bus(g, len, w, P, t) {
     const h = w / 2;
@@ -307,6 +333,10 @@ const ghosts = {
     g.moveTo(0, -h * 0.34); g.lineTo(len * 0.86, -h * 0.5); g.lineTo(len, 0); g.lineTo(len * 0.86, h * 0.5); g.lineTo(0, h * 0.34);
     g.closePath();
   },
+  pulse(g, len, w) {
+    g.rect(0, -w * 0.43, len, w * 0.86);
+    each(len, 130, (x) => { g.moveTo(x + 3.2, 0); g.arc(x, 0, 3.2, 0, TAU); });
+  },
   bus(g, len, w) {
     for (const y of [-w * 0.36, w * 0.36]) { g.moveTo(0, y); g.lineTo(len, y); }
     each(len, 130, (x) => g.rect(x - w * 0.27, -w * 0.27, w * 0.54, w * 0.54));
@@ -382,10 +412,108 @@ const circles = {
       paint(g, null, P.l, 2.5);
     }
     core(g, 0, 0, r * 0.3, P);
+  },
+
+  // 핀볼 공: 은빛 구슬. 굴러가는 줄무늬와 진행 반대쪽 속도선
+  pinball(g, r, P, t, u, motion, hz) {
+    const roll = hz?.roll ?? t * 3;
+    dot(g, 0, 0, r * 0.95);
+    paint(g, P.d, P.l, 3);
+    g.save();
+    g.beginPath(); g.arc(0, 0, r * 0.95, 0, TAU); g.clip();
+    for (let i = -1; i <= 1; i++) {
+      const a = roll + i * 1.05;
+      line(g, Math.cos(a) * r, Math.sin(a) * r, -Math.cos(a) * r, -Math.sin(a) * r);
+      paint(g, null, rgba(P.c, 0.75), 3);
+    }
+    g.restore();
+    dot(g, -r * 0.3, -r * 0.32, r * 0.2);
+    paint(g, rgba(P.w, 0.9));
+    const f = hz?.face;
+    if (f && Math.hypot(f.x, f.y) > 0.01) {
+      const ang = Math.atan2(f.y, f.x) + Math.PI;
+      for (const sd of [-0.45, 0.45]) {
+        line(g, Math.cos(ang + sd) * r * 1.05, Math.sin(ang + sd) * r * 1.05, Math.cos(ang + sd * 0.7) * r * 1.9, Math.sin(ang + sd * 0.7) * r * 1.9);
+        paint(g, null, rgba(P.l, 0.55), 2);
+      }
+    }
+  },
+
+  // 범퍼: 버섯 모양 원. 공이 닿으면(kick) 번쩍이며 부푼다
+  bumper(g, r, P, t, u, motion, hz) {
+    const kick = clamp((hz?.kick ?? 0) / 0.3, 0, 1);
+    dot(g, 0, 0, r * (0.94 + 0.08 * kick));
+    paint(g, P.d, kick > 0 ? P.w : P.c, 3);
+    dot(g, 0, 0, r * 0.62);
+    paint(g, kick > 0 ? P.c : P.m, P.l, 2);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + t * 0.3;
+      dot(g, Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8, r * 0.07);
+      paint(g, kick > 0.2 ? P.w : P.l);
+    }
+    core(g, 0, 0, r * 0.3, P);
+  },
+
+  // 유령(조이스틱이 걷게 하는 것): 둥근 머리와 물결 치마. 눈동자가 가는 쪽을 본다
+  ghost(g, r, P, t, u, motion, hz) {
+    const s = r * 0.92;
+    g.beginPath();
+    g.arc(0, -s * 0.1, s * 0.9, Math.PI, 0);
+    g.lineTo(s * 0.9, s * 0.8);
+    for (let i = 0; i <= 4; i++) g.lineTo(s * 0.9 - i * (s * 1.8) / 4, s * 0.8 + (i % 2 ? -s * 0.2 : s * 0.05) + Math.sin(t * 9 + i) * s * 0.05);
+    g.closePath();
+    paint(g, rgba(P.d, 0.95), P.c, 3);
+    const f = hz?.face ?? { x: 0, y: 1 };
+    const fl = Math.hypot(f.x, f.y) || 1;
+    for (const sx of [-1, 1]) {
+      dot(g, sx * s * 0.36, -s * 0.2, s * 0.27);
+      paint(g, P.w);
+      dot(g, sx * s * 0.36 + (f.x / fl) * s * 0.12, -s * 0.2 + (f.y / fl) * s * 0.12, s * 0.12);
+      paint(g, INK);
+    }
+  },
+
+  // 동전: 비틀거리며 도는 동전(폭이 줄었다 늘었다 한다)과 별
+  coin(g, r, P, t, u, motion, hz) {
+    const roll = hz?.roll ?? t * 3;
+    const sq = 0.32 + 0.68 * Math.abs(Math.cos(roll * 0.9));
+    g.save();
+    g.scale(sq, 1);
+    dot(g, 0, 0, r * 0.94);
+    paint(g, P.d, P.c, 3);
+    dot(g, 0, 0, r * 0.7);
+    paint(g, null, P.l, 2);
+    const pts = [];
+    for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.16 : r * 0.42; pts.push(Math.cos(-Math.PI / 2 + (i / 10) * TAU) * rr, Math.sin(-Math.PI / 2 + (i / 10) * TAU) * rr); }
+    pathPoints(g, pts);
+    paint(g, P.m, P.l, 1.5);
+    g.restore();
+  },
+
+  // 경품 캡슐: 윗반쪽이 밝은 둥근 캡슐. 띠 위에서 살짝 흔들린다
+  prize(g, r, P, t, u, motion, hz) {
+    g.save();
+    g.rotate(Math.sin((hz?.roll ?? t) * 2) * 0.18);
+    dot(g, 0, 0, r * 0.94);
+    paint(g, P.d, P.c, 3);
+    g.beginPath(); g.arc(0, 0, r * 0.94, Math.PI, 0); g.closePath();
+    paint(g, rgba(P.m, 0.95), null);
+    line(g, -r * 0.94, 0, r * 0.94, 0);
+    paint(g, null, P.l, 3);
+    dot(g, -r * 0.32, -r * 0.4, r * 0.14);
+    paint(g, P.w);
+    dot(g, 0, 0, r * 0.18);
+    paint(g, P.d, P.l, 2);
+    g.restore();
   }
 };
 
 const circleGhosts = {
+  pinball(g, r) { g.moveTo(r * 0.7, 0); g.arc(0, 0, r * 0.7, 0, TAU); g.moveTo(-r * 0.3 + r * 0.14, -r * 0.32); g.arc(-r * 0.3, -r * 0.32, r * 0.14, 0, TAU); },
+  bumper(g, r) { g.moveTo(r * 0.62, 0); g.arc(0, 0, r * 0.62, 0, TAU); g.moveTo(r * 0.3, 0); g.arc(0, 0, r * 0.3, 0, TAU); },
+  ghost(g, r) { const s = r * 0.92; g.arc(0, -s * 0.1, s * 0.9, Math.PI, 0); g.lineTo(s * 0.9, s * 0.8); g.lineTo(-s * 0.9, s * 0.8); g.closePath(); g.moveTo(-s * 0.36 + s * 0.27, -s * 0.2); g.arc(-s * 0.36, -s * 0.2, s * 0.27, 0, TAU); g.moveTo(s * 0.36 + s * 0.27, -s * 0.2); g.arc(s * 0.36, -s * 0.2, s * 0.27, 0, TAU); },
+  coin(g, r) { g.moveTo(r * 0.7, 0); g.arc(0, 0, r * 0.7, 0, TAU); },
+  prize(g, r) { g.moveTo(-r * 0.94, 0); g.lineTo(r * 0.94, 0); g.moveTo(r * 0.18, 0); g.arc(0, 0, r * 0.18, 0, TAU); },
   like(g, r) {
     g.moveTo(-r * 0.2, r * 0.42);
     g.lineTo(-r * 0.2, -r * 0.06); g.lineTo(r * 0.02, -r * 0.5); g.lineTo(r * 0.24, -r * 0.5); g.lineTo(r * 0.16, -r * 0.14);
@@ -398,7 +526,65 @@ const circleGhosts = {
   }
 };
 
+// ── 사각 장판(칸): 원점은 왼쪽 위, 크기 w×h = 판정 크기 ──
+// 슬롯 그림: 0 체리, 1 종, 2 막대, 3 7
+function glyph(g, sym, cx, cy, S, P) {
+  if (sym === 0) {
+    for (const [dx, dy] of [[-0.2, 0.22], [0.2, 0.28]]) { dot(g, cx + dx * S, cy + dy * S, S * 0.17); paint(g, P.d, P.l, 2.5); }
+    g.beginPath(); g.moveTo(cx - 0.2 * S, cy + 0.05 * S); g.quadraticCurveTo(cx - 0.05 * S, cy - 0.3 * S, cx + 0.06 * S, cy - 0.34 * S);
+    g.moveTo(cx + 0.2 * S, cy + 0.11 * S); g.quadraticCurveTo(cx + 0.18 * S, cy - 0.2 * S, cx + 0.06 * S, cy - 0.34 * S);
+    paint(g, null, P.l, 2.5);
+  } else if (sym === 1) {
+    g.beginPath(); g.arc(cx, cy - 0.04 * S, 0.28 * S, Math.PI, 0); g.lineTo(cx + 0.38 * S, cy + 0.22 * S); g.lineTo(cx - 0.38 * S, cy + 0.22 * S); g.closePath();
+    paint(g, P.d, P.l, 2.5);
+    dot(g, cx, cy + 0.32 * S, 0.07 * S); paint(g, P.l);
+  } else if (sym === 2) {
+    rect(g, cx - 0.42 * S, cy - 0.2 * S, 0.84 * S, 0.4 * S); paint(g, P.d, P.l, 2.5);
+    g.fillStyle = P.w; g.font = `900 ${Math.round(S * 0.3)}px ${FONT_UI}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('BAR', cx, cy + 0.02 * S);
+  } else {
+    g.fillStyle = P.w; g.font = `900 ${Math.round(S * 0.95)}px ${FONT_UI}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('7', cx, cy + 0.04 * S);
+  }
+}
+
+const rects = {
+  // 슬롯 칸: 멈춘 릴의 그림이 크게 보이는 어두운 창
+  reel(g, w, h, P, t, u, hz) {
+    rect(g, 0, 0, w, h); paint(g, rgba(P.d, 0.92), P.c, 3);
+    rect(g, 7, 7, w - 14, h - 14); paint(g, null, rgba(P.m, 0.9), 2);
+    glyph(g, hz?.sym ?? 0, w / 2, h / 2, Math.min(w, h) * 0.62, P);
+    for (const [x, y] of [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]]) { dot(g, x, y, 3.5); paint(g, P.l); }
+  },
+  // 블록: 한 칸. 윤곽과 안쪽 반짝임
+  brick(g, w, h, P) {
+    rect(g, 0, 0, w, h); paint(g, rgba(P.m, 0.95), P.l, 2.5);
+    rect(g, 6, 6, w - 12, h - 12); paint(g, rgba(P.c, 0.55), rgba(P.w, 0.55), 1.5);
+    line(g, 10, 10, w * 0.4, 10); paint(g, null, rgba(P.w, 0.8), 3);
+  },
+  // 컨베이어 띠: 진행 방향 꺾쇠가 흐른다(판정 없음)
+  belt(g, w, h, P, t, u, hz) {
+    const dir = hz?.dir ?? 1;
+    rect(g, 0, 0, w, h); paint(g, rgba(P.d, 0.7), rgba(P.c, 0.6), 2);
+    for (const y of [5, h - 5]) { line(g, 0, y, w, y); paint(g, null, rgba(P.m, 0.9), 3); }
+    const gap = 70;
+    const off = (((t * 90 * dir) % gap) + gap) % gap;
+    for (let x = -gap + off; x < w + gap; x += gap) {
+      const a = dir > 0 ? 1 : -1;
+      pathPoints(g, [x - 8 * a, h * 0.3, x + 6 * a, h * 0.5, x - 8 * a, h * 0.7], false);
+      paint(g, null, rgba(P.l, 0.35), 3);
+    }
+  }
+};
+
+const rectGhosts = {
+  reel(g, w, h, hz) { g.rect(0, 0, w, h); g.rect(7, 7, w - 14, h - 14); },
+  brick(g, w, h) { g.rect(0, 0, w, h); g.rect(6, 6, w - 12, h - 12); },
+  belt(g, w, h) { g.rect(0, 0, w, h); }
+};
+
 export const isLineStyle = (s) => Object.hasOwn(lines, s);
+export const isRectStyle = (s) => Object.hasOwn(rects, s);
 export const isCircleStyle = (s) => Object.hasOwn(circles, s);
 
 // 판정 경계: 선분에서 width/2 이내(양 끝은 둥글다)
@@ -456,24 +642,56 @@ function trail(g, len, w, color, u, motion) {
   }
 }
 
-export function fireLine(g, style, len, width, color, t, u, alpha, motion) {
+export function fireLine(g, style, len, width, color, t, u, alpha, motion, hz) {
   const P = tones(color);
   if (motion) trail(g, len, width, color, u, motion);
-  g.globalAlpha *= alpha;
+  // 꺼져 있는 박자선은 어둡게(건널 수 있다는 것이 보이도록)
+  const quiet = style === 'pulse' && hz?.on === false;
+  g.globalAlpha *= quiet ? alpha * 0.8 : alpha;
   // 판정 폭: 옅은 바탕과 빛나는 경계선
   capsulePath(g, len, width);
-  paint(g, rgba(color, 0.3), rgba(color, 0.45), 9);
-  lines[style](g, len, width, P, t, u, motion ?? { side: 0, turn: 0 });
+  paint(g, rgba(color, quiet ? 0.04 : 0.3), rgba(color, quiet ? 0.12 : 0.45), quiet ? 4 : 9);
+  lines[style](g, len, width, P, t, u, motion ?? { side: 0, turn: 0 }, hz);
   capsulePath(g, len, width);
-  paint(g, null, rgba(mix(color, '#ffffff', 0.75), 0.95), 2);
+  paint(g, null, rgba(mix(color, '#ffffff', 0.75), quiet ? 0.3 : 0.95), 2);
 }
 
-export function fireCircle(g, style, r, color, t, u, alpha, motion) {
+// 사각 칸: 예고 위의 윤곽(블록은 위에서 떨어져 내려와 자리에 앉는다)
+export function ghostRect(g, style, x, y, w, h, color, k, t, hz) {
+  g.save();
+  g.translate(x, y);
+  g.setLineDash([]);
+  if (style === 'brick') {
+    const fall = (1 - k) * (1 - k) * 420;
+    g.translate(0, -fall);
+    g.fillStyle = rgba(color, 0.12 + 0.2 * k);
+    g.fillRect(0, 0, w, h);
+  }
+  g.beginPath();
+  rectGhosts[style](g, w, h, hz);
+  paint(g, null, outline(color, k), 1.8);
+  if (style === 'reel') glyph(g, hz?.sym ?? 0, w / 2, h / 2, Math.min(w, h) * 0.62, { ...tones(color), d: rgba(color, 0.15), w: rgba('#ffffff', 0.35 + 0.4 * k) });
+  g.restore();
+}
+
+export function fireRect(g, style, x, y, w, h, color, t, u, alpha, hz) {
+  g.save();
+  g.translate(x, y);
+  g.globalAlpha *= alpha;
+  rect(g, 0, 0, w, h);
+  paint(g, rgba(color, 0.22), rgba(color, 0.4), 8);
+  rects[style](g, w, h, tones(color), t, u, hz);
+  rect(g, 0, 0, w, h);
+  paint(g, null, rgba(mix(color, '#ffffff', 0.7), 0.9), 2);
+  g.restore();
+}
+
+export function fireCircle(g, style, r, color, t, u, alpha, motion, hz) {
   g.globalAlpha *= alpha;
   drawGlow(g, color, 0, 0, r * 1.4, 0.35);
   dot(g, 0, 0, r);
   paint(g, rgba(color, 0.14), rgba(color, 0.3), 7);
-  circles[style](g, r, tones(color), t, u, motion);
+  circles[style](g, r, tones(color), t, u, motion, hz);
   dot(g, 0, 0, r);
   paint(g, null, rgba(mix(color, '#ffffff', 0.6), 0.8), 1.4);
 }

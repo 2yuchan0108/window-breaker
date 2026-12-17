@@ -5,7 +5,8 @@ import { clamp } from '../../core/shared.js';
 import { createBoss, windowCmd, calmWindow } from '../boss.js';
 import { ready, moveTo, acting } from '../network.js';
 import { amount, aimed, predict } from '../patterns.js';
-import { layers, conductor, scanLine } from './displayKit.js';
+import { layers, conductor } from './displayKit.js';
+import { beatGates } from '../arcadePlay.js';
 
 const COLOR = '#b6ff3d';
 const SHOT = '#e9ffc2';
@@ -54,20 +55,18 @@ function* lanes(w, e, chart, { beatShake = false } = {}) {
   yield NOTE_WARN + 0.5; // 마지막 음표가 떨어질 때까지
 }
 
-// 판정선: 가로선이 아래에서 위로(위에서 아래로) 훑는다. 틈은 박자마다 옆으로
-function* judge(w, e, passes = (e.phase ?? 0) >= 1 ? 3 : 2) {
+// 판정선: 가로선이 박자에 맞춰 켜졌다 꺼진다(켜지기 직전에 밝아진다). 선마다 켜지는 순간이 어긋나 물결처럼 지나간다.
+// 켜진 선에 닿으면 피해이고 꺼진 순간에는 건널 수 있다: 선 사이의 좁은 칸에 머물다 꺼진 틈에 건넌다.
+function* judge(w, e, rows = (e.phase ?? 0) >= 1 ? 5 : 4) {
   yield* ready(w);
-  w.emit('banner', { title: '판정선', subtitle: '틈은 옮겨 간다', duration: 1.2, style: 'spell' });
-  const lim = w.bounds.halfW - 175;
-  let gap = clamp(w.player.x + w.rng.range(-100, 100), -lim, lim);
+  w.emit('banner', { title: '판정선', subtitle: '꺼진 순간에 건너라', duration: 1.2, style: 'spell' });
   moveTo(e, w, 0, -0.55, 780);
-  for (let i = 0; i < passes; i++) {
-    scanLine(w, i % 2 ? -1 : 1, gap, { color: COLOR, gap: (e.phase ?? 0) >= 1 ? 155 : 175 });
-    yield* acting(e, 'charge', warn(w, 1.4));
-    gap = clamp(gap + w.rng.sign() * w.rng.range(170, 250), -lim, lim);
-    yield 1.8;
-  }
-  yield 0.6;
+  const period = [0.9, 0.84, 0.78][Math.min(e.phase ?? 0, 2)];
+  const span = w.bounds.halfH * 0.84;
+  const run = beatGates(w, { rows, period, active: 4.6, ys: Array.from({ length: rows }, (_, i) => -span + (2 * span * i) / (rows - 1)), width: rows > 4 ? 62 : 70 });
+  yield* acting(e, 'charge', warn(w, 1.3));
+  for (let i = 0; i < 5; i++) { e.data.beat = 0; yield period; }
+  yield Math.max(0.6, run[0].active - period * 5 + 0.5);
 }
 
 // 저음: 스피커가 박자마다 조준탄을 쏜다. 앞질러 쏘는 직선과 지금 자리가 번갈아 온다
@@ -85,14 +84,13 @@ function* bass(w, e, n = 5 + (e.phase ?? 0) * 2) {
   yield 1.0;
 }
 
-// 피버: 음표와 판정선이 함께 온다(판정선이 지나간 뒤에 음표가 켜진다)
+// 피버: 음표와 박자선이 함께 온다(박자선은 3줄, 음표는 그 사이를 가로지른다)
 function* feverMix(w, e) {
   yield* ready(w);
   w.emit('banner', { title: '피버', subtitle: '선과 음표가 함께', duration: 1.4, style: 'warning' });
-  const lim = w.bounds.halfW - 175;
-  const gap = clamp(w.player.x + w.rng.range(-90, 90), -lim, lim);
-  scanLine(w, 1, gap, { color: COLOR, gap: 190 });
-  yield* acting(e, 'charge', warn(w, 1.4));
+  const span = w.bounds.halfH * 0.7;
+  beatGates(w, { rows: 3, period: 0.9, active: 5.4, ys: [-span, 0, span], width: 66, color: COLOR });
+  yield* acting(e, 'charge', warn(w, 1.3));
   for (let i = 0; i < 8; i++) {
     note(w, [1, 3, 0, 4, 2, 1, 3, 0][i], { warn: noteWarn(e) });
     e.data.beat = 0;
