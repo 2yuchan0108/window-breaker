@@ -2,7 +2,8 @@
 import { TAU, clamp, project } from '../core/shared.js';
 import { rgba, mix, FONT_UI } from './util.js';
 import { drawGlow } from './sprites.js';
-import { isLineStyle, isCircleStyle, capsulePath, ghostLine, ghostCircle, fireLine, fireCircle } from './hazardStyles.js';
+import { isLineStyle, isCircleStyle, isRectStyle, capsulePath, ghostLine, ghostCircle, ghostRect, fireLine, fireCircle, fireRect } from './hazardStyles.js';
+import { drawWarnLife, drawFireLife } from './hazardLife.js';
 
 // 사각 장판: x,y 중심, w,h 크기
 function rectOf(h, view) {
@@ -150,6 +151,49 @@ function drawSweepPath(ctx, h, view, t, k) {
   ctx.restore();
 }
 
+// 정해진 경로를 따라가는 장판(핀볼 공, 동전, 유령): 앞으로 갈 길이 점선으로 보이고 꺾이는 곳에 마름모가 찍힌다
+function drawTrace(ctx, h, view, t, k) {
+  const tr = h.trace;
+  if (!tr || tr.length < 2) return;
+  const color = h.color ?? '#ff3b5c';
+  const light = mix(color, '#ffffff', 0.55);
+  ctx.save();
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([9, 8]);
+  ctx.lineDashOffset = -t * 50;
+  ctx.strokeStyle = rgba(light, 0.35 + 0.45 * k);
+  ctx.beginPath();
+  tr.forEach((p, i) => {
+    const q = project(p.x, p.y, 0, view);
+    if (i) ctx.lineTo(q.x, q.y);
+    else ctx.moveTo(q.x, q.y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = rgba(light, 0.5 + 0.4 * k);
+  for (let i = 1; i < tr.length; i++) {
+    if (!tr[i].b) continue;
+    const q = project(tr[i].x, tr[i].y, 0, view);
+    ctx.beginPath();
+    ctx.moveTo(q.x, q.y - 6); ctx.lineTo(q.x + 6, q.y); ctx.lineTo(q.x, q.y + 6); ctx.lineTo(q.x - 6, q.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // 도착점의 화살촉
+  const a = project(tr[tr.length - 2].x, tr[tr.length - 2].y, 0, view);
+  const b = project(tr[tr.length - 1].x, tr[tr.length - 1].y, 0, view);
+  const an = Math.atan2(b.y - a.y, b.x - a.x);
+  ctx.strokeStyle = rgba(light, 0.7 + 0.25 * k);
+  ctx.beginPath();
+  ctx.moveTo(b.x + Math.cos(an + 2.6) * 12, b.y + Math.sin(an + 2.6) * 12);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(b.x + Math.cos(an - 2.6) * 12, b.y + Math.sin(an - 2.6) * 12);
+  ctx.stroke();
+  ctx.restore();
+}
+
 // 색 뼈 구역(아레나 전체): 'STOP'(멈춰야 안전) / 'GO'(움직여야 안전)를 크게 적는다
 function fieldLabel(ctx, h, view, alpha, t) {
   const c = project(h.x ?? 0, h.y ?? 0, 0, view);
@@ -201,7 +245,11 @@ export function drawHazardWarn(ctx, h, view, t) {
   if (h.firing) return;
   const color = h.color ?? '#ff3b5c';
   const k = clamp((h.age ?? 0) / (h.warn || 1), 0, 1);
+  // 등장: 처음 0.16초 동안 서서히 나타난다(뚝 생기지 않는다)
+  const outer = ctx.globalAlpha;
+  ctx.globalAlpha = outer * (0.2 + 0.8 * clamp((h.age ?? 0) / 0.16, 0, 1));
   drawSweepPath(ctx, h, view, t, k);
+  drawTrace(ctx, h, view, t, k);
   const a = 0.35 + k * 0.4 + (k > 0.7 ? Math.sin(t * 18) * 0.1 : 0);
   ctx.save();
   ctx.setLineDash([12, 9]);
@@ -217,6 +265,7 @@ export function drawHazardWarn(ctx, h, view, t) {
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 2, y + 2, Math.max(0, w - 4), Math.max(0, hh - 4));
     if (h.style === 'field') fieldLabel(ctx, h, view, 0.14 + k * 0.4, t);
+    if (isRectStyle(h.style)) ghostRect(ctx, h.style, x, y, w, hh, color, k, t, h);
     if (isLineStyle(h.style)) {
       const l = rectAsLine(ctx, h, view);
       ghostLine(ctx, h.style, l.len, l.width, color, k, motionOf(h, view), t);
@@ -288,6 +337,8 @@ export function drawHazardWarn(ctx, h, view, t) {
     ctx.stroke();
   }
   ctx.restore();
+  drawWarnLife(ctx, h, view, t, k);
+  ctx.globalAlpha = outer;
 }
 
 export function drawHazardFire(ctx, h, view, t) {
@@ -295,6 +346,13 @@ export function drawHazardFire(ctx, h, view, t) {
   const color = h.color ?? '#ff3b5c';
   const active = h.active || 0.4;
   const u = clamp(((h.age ?? 0) - (h.warn ?? 1)) / active, 0, 1);
+  if (h.trace) {
+    // 가는 길은 발동 뒤에도 옅게 남는다
+    const prev = ctx.globalAlpha;
+    ctx.globalAlpha = prev * 0.45;
+    drawTrace(ctx, h, view, t, 0);
+    ctx.globalAlpha = prev;
+  }
   const grow = Math.min(1, u * 8 + 0.6);
   const fade = u > 0.75 ? (1 - u) / 0.25 : 1;
   ctx.save();
@@ -302,17 +360,20 @@ export function drawHazardFire(ctx, h, view, t) {
   const solid = 0.5 + fade * 0.5;
   if (h.shape === 'rect' && isLineStyle(h.style)) {
     const l = rectAsLine(ctx, h, view);
-    fireLine(ctx, h.style, l.len, l.width, color, t, u, solid, motionOf(h, view));
+    fireLine(ctx, h.style, l.len, l.width, color, t, u, solid, motionOf(h, view), h);
   } else if (h.shape === 'line' && isLineStyle(h.style)) {
     const p = project(h.x1, h.y1, 0, view);
     const q = project(h.x2, h.y2, 0, view);
     ctx.translate(p.x, p.y);
     ctx.rotate(Math.atan2(q.y - p.y, q.x - p.x));
-    fireLine(ctx, h.style, Math.hypot(q.x - p.x, q.y - p.y), h.width ?? 30, color, t, u, solid, motionOf(h, view));
+    fireLine(ctx, h.style, Math.hypot(q.x - p.x, q.y - p.y), h.width ?? 30, color, t, u, solid, motionOf(h, view), h);
   } else if (h.shape === 'circle' && isCircleStyle(h.style)) {
     const p = project(h.x ?? 0, h.y ?? 0, 0, view);
     ctx.translate(p.x, p.y);
-    fireCircle(ctx, h.style, h.r ?? 60, color, t, u, solid, motionOf(h, view));
+    fireCircle(ctx, h.style, h.r ?? 60, color, t, u, solid, motionOf(h, view), h);
+  } else if (h.shape === 'rect' && isRectStyle(h.style)) {
+    const { x, y, w, h: hh } = rectOf(h, view);
+    fireRect(ctx, h.style, x, y, w, hh, color, t, u, solid, h);
   } else if (h.shape === 'rect' && h.style === 'field') {
     const { x, y, w, h: hh } = rectOf(h, view);
     ctx.fillStyle = rgba(color, 0.2 * fade);
@@ -396,4 +457,5 @@ export function drawHazardFire(ctx, h, view, t) {
     ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.35 + u * 0.6), 0, TAU); ctx.stroke();
   }
   ctx.restore();
+  drawFireLife(ctx, h, view, t, (h.age ?? 0) - (h.warn ?? 1));
 }

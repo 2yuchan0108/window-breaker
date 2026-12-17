@@ -54,34 +54,34 @@ export const ARCADE_WAVES = [
   // 구간 2: 핀볼과 슬롯머신. 한 번에 둘씩.
   function* (w) {
     yield* theme(w, '핀볼 코너', '벽에 튕겨 온다');
-    yield* wave(w, [['pinball', -0.5, -0.3], ['pinball', 0.5, -0.3, {}, 0.8], ['slot', 0, -0.65, {}, 0.6]], 14);
-    yield* wave(w, [['slot', 0, -0.6], ['ticket', 0.7, 0.1, {}, 1.2]], 15);
+    yield* wave(w, [['pinball', -0.5, -0.3], ['pinball', 0.5, -0.3, {}, 0.8], ['slot', 0, -0.65, {}, 0.6]], 13);
+    yield* wave(w, [['slot', 0, -0.6], ['ticket', 0.7, 0.1, {}, 1.2]], 14);
     yield* gates(w, 3, '#b48cff');
     w.spawnItem('power', 0, 40, 900);
     yield* theme(w, '슬롯 코너', '멈춘 그림이 공격이다');
-    yield* wave(w, [['pinball', -0.6, -0.4], ['stick', 0.5, -0.3, {}, 0.7], ['slot', 0, -0.62, {}, 1.2]], 15);
+    yield* wave(w, [['pinball', -0.6, -0.4], ['stick', 0.5, -0.3, {}, 0.7], ['slot', 0, -0.62, {}, 1.2]], 14);
     yield* blooms(w, 2, '#4de1ff');
-    yield* wave(w, [['stick', -0.6, -0.4], ['stick', 0.6, -0.4, {}, 1.2], ...row('token', 3, 0.3, 0.3)], 14);
+    yield* wave(w, [['stick', -0.6, -0.4], ['stick', 0.6, -0.4, {}, 1.2], ...row('token', 3, 0.3, 0.3)], 13);
     supply(w, 'life');
-    yield* wave(w, [['shield', 0, 0], ['pinball', -0.6, -0.5, {}, 0.8], ['sniper', 0.8, -0.6, {}, 0.8]], 14);
+    yield* wave(w, [['shield', 0, 0], ['pinball', -0.6, -0.5, {}, 0.8], ['sniper', 0.8, -0.6, {}, 0.8]], 13);
     yield* tunnelRings(w, 4, '#4de1ff');
     yield* checker(w, 3, '#b48cff');
-    yield* wave(w, [['pinball', 0.5, -0.4], ['ticket', -0.5, -0.3, {}, 0.8], ['stick', 0, 0.3, {}, 0.6]], 14);
+    yield* wave(w, [['pinball', 0.5, -0.4], ['ticket', -0.5, -0.3, {}, 0.8], ['stick', 0, 0.3, {}, 0.6]], 13);
   },
   // 구간 3: 오락실이 한꺼번에 켜진다. 모든 몹이 섞인다.
   function* (w) {
     yield* theme(w, '개점 시간', '모든 기계가 켜졌다');
-    yield* wave(w, [['stick', -0.5, -0.4], ['slot', 0.1, -0.65, {}, 0.5], ['token', -0.7, 0.3, {}, 0.5], ['token', 0.7, 0.3, {}, 0.2]], 14);
+    yield* wave(w, [['stick', -0.5, -0.4], ['slot', 0.1, -0.65, {}, 0.5], ['token', -0.7, 0.3, {}, 0.5], ['token', 0.7, 0.3, {}, 0.2]], 13);
     yield* blooms(w, 2, '#ffd23f');
-    yield* wave(w, [['pinball', -0.55, -0.3], ['pinball', 0.55, -0.3, {}, 0.8], ['ticket', 0, 0.2, {}, 0.6], ...row('token', 3, 0.35, 0.25)], 14);
+    yield* wave(w, [['pinball', -0.55, -0.3], ['pinball', 0.55, -0.3, {}, 0.8], ['ticket', 0, 0.2, {}, 0.6], ...row('token', 3, 0.35, 0.25)], 13);
     supply(w, 'life', 'power');
     yield* gates(w, 3, '#ff5a6e');
-    yield* wave(w, [['ticket', 0, -0.4], ['slot', 0, -0.68, {}, 0.6], ['stick', 0, 0.62, {}, 1.4], ['pinball', -0.7, 0.2, {}, 0.6]], 16);
+    yield* wave(w, [['ticket', 0, -0.4], ['slot', 0, -0.68, {}, 0.6], ['stick', 0, 0.62, {}, 1.4], ['pinball', -0.7, 0.2, {}, 0.6]], 15);
     w.spawnItem('bomb', 0, 40, 900);
-    yield* wave(w, [['sniper', -0.75, -0.55], ['stick', 0.5, -0.4, {}, 0.5], ['ticket', 0, 0.2, {}, 1.0], ['token', 0.7, 0.3, {}, 0.3]], 15);
-    yield* tunnelRings(w, 4, '#b48cff');
-    yield* wave(w, [['slot', -0.55, -0.3], ['pinball', 0.55, -0.3, {}, 0.6], ['stick', 0, 0.1, {}, 1.0]], 14);
-    yield* wave(w, [['slot', 0, -0.62], ['stick', -0.7, -0.2, {}, 0.5], ['ticket', 0.7, -0.2, {}, 0.5], ['pinball', 0, 0.3, {}, 0.8]], 15);
+    yield* wave(w, [['sniper', -0.75, -0.55], ['stick', 0.5, -0.4, {}, 0.5], ['ticket', 0, 0.2, {}, 1.0], ['token', 0.7, 0.3, {}, 0.3]], 14);
+    yield* tunnelRings(w, 3, '#b48cff');
+    yield* wave(w, [['slot', -0.55, -0.3], ['pinball', 0.55, -0.3, {}, 0.6], ['stick', 0, 0.1, {}, 1.0]], 13);
+    yield* wave(w, [['slot', 0, -0.62], ['stick', -0.7, -0.2, {}, 0.5], ['ticket', 0.7, -0.2, {}, 0.5]], 14);
   }
 ];
 

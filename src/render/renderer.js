@@ -8,6 +8,7 @@ import { drawHazardWarn, drawHazardFire } from './hazards.js';
 import { drawItem } from './items.js';
 import { drawGlow } from './sprites.js';
 import { createParticles } from './particles.js';
+import { createHazardGhosts } from './hazardLife.js';
 import { createOverlay } from './overlay.js';
 import { createHud } from './hud.js';
 import { createPortalView } from './portals.js';
@@ -59,6 +60,7 @@ export function createRenderer(canvas) {
   const background = createBackground();
   const playerView = createPlayerView();
   const particles = createParticles();
+  const hazardGhosts = createHazardGhosts();
   const overlay = createOverlay();
   const hud = createHud();
   const portals = createPortalView();
@@ -159,6 +161,7 @@ export function createRenderer(canvas) {
     current = world;
     time = 0;
     particles.clear();
+    hazardGhosts.reset();
     overlay.reset();
     playerView.reset();
     hud.reset();
@@ -293,6 +296,9 @@ export function createRenderer(canvas) {
     drawDepth(world, BUCKETS - 1, depth.split + 1, t);
     if (!noReticle) playerView.drawLock(ctx, world, view);
     for (const h of hazards) if (!h.dead) drawHazardFire(ctx, h, view, t);
+    // 사라진 장판의 잔상(장식): 월드에는 남지 않는다
+    hazardGhosts.update(hazards, dt * slow);
+    hazardGhosts.draw(ctx, view);
     playerView.draw(ctx, world, view, t);
     supportView.drawShip(ctx, world, view, t);
     drawImpactMarkers(ctx, world, view, t); // 기체에 가려지지 않게 위에

@@ -5,7 +5,8 @@ import { clamp } from '../../core/shared.js';
 import { createBoss, windowCmd, calmWindow } from '../boss.js';
 import { ready, moveTo, acting } from '../network.js';
 import { amount, aimed, predict, movingBeam, movingZone, rotatingBeam } from '../patterns.js';
-import { layers, conductor, cellGrid } from './displayKit.js';
+import { layers, conductor } from './displayKit.js';
+import { beltLanes, blockStack, BLOCK_WARN, BLOCK_GAP } from '../arcadePlay.js';
 
 const COLOR = '#ff7a45';
 const SHOT = '#ffd0b8';
@@ -81,41 +82,29 @@ function* prizes(w, e) {
   yield 1.0;
 }
 
-// 컨베이어: 가로 띠가 위아래로 지나간다. 틈이 서로 엇갈리는 둘
+// 컨베이어: 띠 위를 경품이 줄지어 지나간다. 레인마다 방향이 다르고, 경품 사이의 틈을 따라 슬라이드해서 건넌다(띠 자체는 안전하다)
 function* conveyor(w, e) {
   yield* ready(w);
-  w.emit('banner', { title: '컨베이어', subtitle: '틈은 엇갈린다', duration: 1.3, style: 'spell' });
-  const { halfW, halfH } = w.bounds;
-  const lim = halfW - 150;
-  let gap = clamp(w.player.x + w.rng.range(-110, 110), -lim, lim);
-  const passes = (e.phase ?? 0) >= 2 ? 3 : 2;
-  for (let i = 0; i < passes; i++) {
-    const dir = i % 2 ? -1 : 1;
-    const y0 = -dir * (halfH + 30);
-    const y1 = dir * (halfH + 30);
-    const a = (x1, x2) => (u) => ({ x1, x2, y1: y0 + (y1 - y0) * u, y2: y0 + (y1 - y0) * u });
-    movingBeam(w, a(-halfW - 70, gap - 78), { width: 54, warn: wr(e) + 0.1, active: 1.9, color: COLOR, style: 'bar' });
-    movingBeam(w, a(gap + 78, halfW + 70), { width: 54, warn: wr(e) + 0.1, active: 1.9, color: COLOR, style: 'bar' });
-    yield* acting(e, i ? 'dash' : 'charge', wr(e) + 0.1);
-    gap = clamp(gap + w.rng.sign() * w.rng.range(190, 280), -lim, lim);
-    yield 1.3;
-  }
-  yield 1.0;
+  w.emit('banner', { title: '컨베이어', subtitle: '경품 사이의 틈으로', duration: 1.3, style: 'spell' });
+  moveTo(e, w, 0, -0.55, 780);
+  const ph = e.phase ?? 0;
+  const run = beltLanes(w, { lanes: 4, speed: [125, 145, 165][Math.min(ph, 2)], color: COLOR, active: 4.6 + ph * 0.4 });
+  yield* acting(e, 'charge', warn(w, 1.4));
+  yield* acting(e, 'dash', 1.2);
+  yield run.lanes[0].active - 1.2 + 0.8;
 }
 
-// 바닥 타일: 체커 무늬가 번갈아 불이 들어온다(발판이 번갈아 사라진다)
+// 블록 쌓기: 조각이 위에서 떨어져 바닥에 쌓인다(앞 조각 위에 얹힌다). 쌓이는 동안 아래쪽 공간이 줄고, 끝나면 한꺼번에 지워진다
 function* tiles(w, e) {
   yield* ready(w);
-  w.emit('banner', { title: '바닥 타일', subtitle: '켜지지 않은 칸으로', duration: 1.3, style: 'spell' });
+  w.emit('banner', { title: '블록 쌓기', subtitle: '쌓이기 전에 위로', duration: 1.3, style: 'spell' });
   moveTo(e, w, 0, -0.55, 780);
-  const pick = w.rng.pick([0, 1]);
-  const flips = (e.phase ?? 0) >= 2 ? 3 : 2;
-  for (let i = 0; i < flips; i++) {
-    cellGrid(w, 6, 4, (c, r) => (c + r + pick + i) % 2 === 0, { warn: wr(e) + 0.1, color: COLOR });
-    yield* acting(e, i % 2 ? 'slam' : 'charge', wr(e) + 0.1);
-    yield 0.6;
+  const n = (e.phase ?? 0) >= 2 ? 5 : 4;
+  const run = blockStack(w, { n });
+  for (let i = 0; i < n; i++) {
+    yield* acting(e, i % 2 ? 'slam' : 'charge', i === 0 ? warn(w, BLOCK_WARN) : BLOCK_GAP);
   }
-  yield 0.6;
+  yield Math.max(0.6, run.end - BLOCK_WARN - BLOCK_GAP * (n - 1) + 0.3);
 }
 
 // 창 집어 올리기: 집게가 게임 창을 들어 올렸다 떨어뜨린다. 창 위치만 바뀐다(판정은 그대로)

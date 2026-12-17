@@ -61,6 +61,13 @@ export function drawBullet(ctx, b, view, base, t, w, h, slim) {
     drawGlow(ctx, '#ffffff', x, y, r * 0.8, 0.7);
   }
   ctx.globalAlpha = 1;
+  // 태어나는 순간: 작은 섬광이 몸으로 모여든다(0.16초, 낮은 밝기)
+  if (b.age < 0.16 && !slim) {
+    const k = b.age / 0.16;
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(ctx, b.color || '#ff4d8d', x, y, r * (3.6 - 1.8 * k), 0.5 * (1 - k));
+    ctx.globalCompositeOperation = 'source-over';
+  }
 }
 
 const SHOT_STYLE = {

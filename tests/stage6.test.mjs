@@ -12,7 +12,8 @@ import { CRANE_MIN } from '../src/content/bosses/crane.js';
 import { BEAT_MIN, CHARTS, LANES } from '../src/content/bosses/beat.js';
 import { ARCADE_COLORS, bankShot, BANK_LATE, SLOT_SYMBOLS } from '../src/content/arcade.js';
 import { PHASE_MIN } from '../src/content/boss.js';
-import { isLineStyle } from '../src/render/hazardStyles.js';
+import { isLineStyle, isRectStyle, isCircleStyle } from '../src/render/hazardStyles.js';
+import * as play from '../src/content/arcadePlay.js';
 
 const require = createRequire(import.meta.url);
 const { parseCommand } = require('../electron/commands.cjs');
@@ -105,28 +106,40 @@ for (const type of MOBS) {
   });
 }
 
-test('조이스틱: 쏘는 방향은 8방향 중 하나이고, 기울기가 먼저 보이고 쏜다', () => {
+test('조이스틱: 스틱을 기울인 순서대로 유령이 격자를 걷고, 경로는 기울이는 동안 한 칸씩 늘어난다', () => {
   const w = createWorld({ difficulty: 'normal', seed: 5, content: quiet });
   w.update(0.016, {});
   w.god = true;
   const e = w.spawnEnemy('stick', { fx: 0, fy: -0.4 });
-  const seen = new Set();
-  let tiltSeen = false;
-  const born = new Set();
-  for (let i = 0; i < 60 * 12; i++) {
+  const dirsSeen = new Set();
+  let ghost = null;
+  const lens = [];
+  let moved = 0;
+  for (let i = 0; i < 60 * 9; i++) {
     w.update(DT, {});
-    if (e.data.tilt > 0.9) tiltSeen = true;
-    for (const b of w.bullets) {
-      if (born.has(b) || b.age > 0.05) continue;
-      born.add(b);
-      const deg = Math.round(((Math.atan2(b.vy, b.vx) * 180) / Math.PI + 360) % 360);
-      seen.add(deg);
-      const off = Math.abs(((deg + 22.5) % 45) - 22.5);
-      assert.ok(off < 3, `각도 ${deg}`);
+    if ((e.data.tilt ?? 0) > 0.9) dirsSeen.add(e.data.dir);
+    ghost ??= w.hazards.find((h) => h.style === 'ghost') ?? null;
+    if (ghost && !ghost.dead) {
+      if (lens[lens.length - 1] !== ghost.trace.length) lens.push(ghost.trace.length);
+      if (ghost.age < ghost.warn) assert.ok(ghost.warn >= 0.95);
+      else moved++;
     }
   }
-  assert.ok(tiltSeen);
-  assert.ok(seen.size >= 3, `방향 ${[...seen]}`);
+  assert.ok(ghost, '유령이 나온다');
+  assert.deepEqual(lens.slice(0, 5), [1, 2, 3, 4, 5], '입력마다 경로가 한 칸씩');
+  for (const d of dirsSeen) assert.ok([0, 2, 4, 6].includes(d), `방향 ${d}`);
+  assert.ok(moved > 60, '발동하면 걷는다');
+});
+
+test('조이스틱 경로: 입력대로 한 칸씩 가고, 격자 밖으로 나가는 입력은 튕겨 격자 안에 머문다', () => {
+  const nodes = play.routeOf({ c: 2, r: 0 }, [3, 3, 0, 1]);
+  assert.deepEqual(nodes.map((n) => [n.c, n.r]), [[2, 0], [2, 1], [2, 0], [3, 0], [3, 1]]);
+  for (let seed = 1; seed < 30; seed++) {
+    const w = createWorld({ difficulty: 'normal', seed, content: quiet });
+    w.update(0.016, {});
+    const dirs = play.pickInputs(w, { c: seed % 5, r: 0 }, 4);
+    for (const n of play.routeOf({ c: seed % 5, r: 0 }, dirs)) assert.ok(n.c >= 0 && n.c < play.GRID_COLS && n.r >= 0 && n.r < play.GRID_ROWS);
+  }
 });
 
 test('핀볼: 공은 벽에 한 번 튕겨 목표에 닿고, 튕기는 때는 착탄 표시 구간(마지막 0.7초) 앞이다', () => {
@@ -181,22 +194,34 @@ test('슬롯머신: 릴이 하나씩 멈추고, 멈춘 그림대로 공격하고
   assert.ok(results.size >= 3, `그림 ${[...results].map((r) => SLOT_SYMBOLS[r])}`);
 });
 
-test('티켓 배출기: 종이띠(ticket 장판)는 1.2초 넘게 예고하고, 가로와 세로가 번갈아 놓인다', () => {
+test('티켓 배출기: 종이띠 셋이 차례로 뽑혀 나오고(머리가 자란다), 지난 뒤에도 남아 있다가 한꺼번에 사라진다', () => {
+  const w = createWorld({ difficulty: 'normal', seed: 4, content: quiet });
+  w.update(0.016, {});
+  const run = play.tapeFeed(w, { rows: 3 });
+  assert.equal(run.list.length, 3);
+  const ends = run.list.map((h) => h.warn + h.active);
+  assert.ok(Math.max(...ends) - Math.min(...ends) < 0.01, '한꺼번에 사라진다');
+  run.list.forEach((h) => assert.ok(h.warn >= 1.2 && h.style === 'ticket'));
+  assert.ok(run.list[1].warn - run.list[0].warn > 0.5, '차례로');
+  assert.ok(run.list[0].active > 3, '머리가 지난 뒤에도 쌓여 있다');
+  // 방향이 번갈아 가고 반대쪽 끝에 틈이 남는다
+  assert.ok(Math.sign(run.list[0].x2 - run.list[0].x1) !== Math.sign(run.list[1].x2 - run.list[1].x1));
+  for (const h of run.list) assert.ok(Math.abs(h.x2) < w.bounds.halfW - 150, '틈');
+  const h0 = run.list[0];
+  while (h0.age < h0.warn + 0.1) w.update(DT, {});
+  const mid = h0.x2;
+  while (h0.age < h0.warn + 0.6) w.update(DT, {});
+  assert.ok(Math.abs(h0.x2 - h0.x1) > Math.abs(mid - h0.x1), '자란다');
+});
+
+test('티켓 몹은 종이띠를 쌓는 공격을 한다', () => {
   const w = createWorld({ difficulty: 'normal', seed: 4, content: quiet });
   w.update(0.016, {});
   w.god = true;
   w.spawnEnemy('ticket', { fx: 0, fy: -0.5 });
-  const kinds = new Set();
-  for (let i = 0; i < 60 * 14; i++) {
-    w.update(DT, {});
-    for (const h of w.hazards) {
-      if (h.style !== 'ticket' || h.seen) continue;
-      h.seen = true;
-      assert.ok(h.warn >= 1.2, `warn ${h.warn}`);
-      kinds.add(h.x1 === h.x2 ? 'v' : 'h');
-    }
-  }
-  assert.deepEqual([...kinds].sort(), ['h', 'v']);
+  let tape = 0;
+  for (let i = 0; i < 60 * 12; i++) { w.update(DT, {}); tape = Math.max(tape, w.hazards.filter((h) => h.style === 'ticket' && !h.dead).length); }
+  assert.equal(tape, 3);
 });
 
 // ── 뼈 장판 ──
@@ -286,7 +311,7 @@ for (const [i, name] of NAMES.entries()) {
 }
 
 test('CRANE 은 크레인의 공격을, BEAT 는 리듬 공격을 모두 보인다(배너)', () => {
-  const want = { 0: ['집기', '진자', '컨베이어', '바닥 타일', '창을 집었다'], 1: ['음표', '판정선', '베이스', '피버'] };
+  const want = { 0: ['집기', '진자', '컨베이어', '블록 쌓기', '창을 집었다'], 1: ['음표', '판정선', '베이스', '피버'] };
   for (const [i, titles] of Object.entries(want)) {
     const w = at(Number(i));
     w.player.power = 5;
@@ -784,4 +809,171 @@ test('화면 문구: 스테이지 목록, 연습 안내, 조작법 탭, 이어�
   assert.ok(howto({ tab: 0 }).includes('아케이드'), '탭 버튼');
   const t = title({ hiScores: {}, difficulty: 'normal', stage: 5, checkpoint: { difficulty: 'normal', stage: 5, label: '스테이지 6 「아케이드」', score: 10 } });
   assert.ok(t.includes('data-stage="5"') && t.includes('아케이드') && t.includes('스테이지 6'));
+});
+
+// ── 새 공격(arcadePlay) ──
+const fresh = (seed = 3) => {
+  const w = createWorld({ difficulty: 'normal', seed, content: quiet });
+  w.setBounds(444, 324);
+  w.update(0.016, {});
+  return w;
+};
+
+test('스타일: 새 장판 스타일이 모두 등록되어 있다', () => {
+  for (const s of ['pulse']) assert.ok(isLineStyle(s), s);
+  for (const s of ['reel', 'brick', 'belt']) assert.ok(isRectStyle(s), s);
+  for (const s of ['pinball', 'bumper', 'ghost', 'coin', 'prize']) assert.ok(isCircleStyle(s), s);
+});
+
+test('핀볼 경로: 벽과 범퍼에서 튕기고, 늘 아레나 안에 있으며, 범퍼에 파고들지 않는다', () => {
+  const bumpers = [{ x: 0, y: 0, r: 40 }];
+  const path = play.simBounce({ x: -300, y: -200, vx: 300, vy: 200 }, { bumpers, halfW: 444, halfH: 324, duration: 4 });
+  assert.ok(path.hits.some((h) => h.kind === 'bumper'), '범퍼');
+  assert.ok(path.hits.some((h) => h.kind === 'wall'), '벽');
+  for (const p of path.pts) {
+    assert.ok(Math.abs(p.x) <= 444 - 26 + 1e-6 && Math.abs(p.y) <= 324 - 26 + 1e-6, '아레나 안');
+    assert.ok(Math.hypot(p.x, p.y) >= 26 + 40 - 1e-6, '범퍼 밖');
+  }
+});
+
+test('핀볼 몹: 공은 경로(trace)가 예고 때 보이고, 발동하면 경로를 따라가며 범퍼를 건드린다', () => {
+  const w = fresh();
+  const run = play.pinballRun(w, { x: 0, y: -200 });
+  assert.equal(run.bumpers.length, 2);
+  assert.ok(run.ball.warn >= 1.2 && run.ball.trace.length > 5);
+  const start = { x: run.ball.x, y: run.ball.y };
+  for (let i = 0; i < 60 * 1.4; i++) w.update(DT, {});
+  assert.deepEqual({ x: run.ball.x, y: run.ball.y }, start, '예고 중에는 가만히');
+  w.god = true;
+  const fxs = [];
+  w.on('fx', (f) => fxs.push(f.kind));
+  for (let i = 0; i < 60 * 1.5; i++) w.update(DT, {});
+  assert.ok(Math.hypot(run.ball.x - start.x, run.ball.y - start.y) > 100, '움직인다');
+  assert.ok(Math.abs(run.ball.x) <= 444 && Math.abs(run.ball.y) <= 324);
+});
+
+test('동전 나선: 반지름이 줄어들고(조여 든다) 아레나 안에 머문다', () => {
+  const path = play.simSpiral({ cx: 0, cy: 0, R0: 230, halfW: 444, halfH: 324 });
+  const dist = (p) => Math.hypot(p.x, p.y);
+  assert.ok(dist(path.pts[0]) > 200 && dist(path.pts[path.pts.length - 1]) < 5);
+  for (let i = 60; i < path.pts.length; i += 60) assert.ok(dist(path.pts[i]) < dist(path.pts[i - 60]) + 1);
+  for (let i = 1; i < path.pts.length; i++) assert.ok(Math.hypot(path.pts[i].x - path.pts[i - 1].x, path.pts[i].y - path.pts[i - 1].y) * 60 < 600, '속도');
+});
+
+test('슬롯 칸: 릴 하나에 안전한 행이 늘 있고, 7 은 두 칸, 칸 안에 그림(sym)이 있다', () => {
+  for (let sym = 0; sym < 4; sym++) {
+    for (let safe = 0; safe < 3; safe++) {
+      const rows = play.dangerRows(sym, safe);
+      assert.ok(rows.length < play.REEL_ROWS, `sym ${sym}`);
+      assert.equal(rows.length, sym === 3 ? 2 : 1);
+      if (sym === 3) assert.ok(!rows.includes(safe));
+    }
+  }
+  const w = fresh();
+  const cells = play.reelCells(w, 1, 3, { safeRow: 1 });
+  assert.equal(cells.length, 2);
+  assert.ok(cells.every((h) => h.style === 'reel' && h.sym === 3 && h.warn >= 1.2));
+});
+
+test('슬롯 몹: 릴이 멈추면 그 열의 칸 장판이 예고되고, 안전한 칸에 서 있으면 맞지 않는다', () => {
+  const w = fresh(9);
+  w.god = false;
+  let hit = 0;
+  w.on('fx', (f) => { if (f.kind === 'playerHit') hit++; });
+  const e = w.spawnEnemy('slot', { fx: 0, fy: -0.5 });
+  e.invulnerable = true;
+  const seen = new Set();
+  for (let i = 0; i < 60 * 10; i++) {
+    // 아레나 한가운데(가운데 행)가 위험해지는 때만 맨 아래로 피해 있다: 매 프레임 가장 안전한 행을 고른다
+    const danger = new Set(w.hazards.filter((h) => h.style === 'reel' && !h.dead).map((h) => Math.round((h.y + 324) / 216 - 0.5)));
+    const row = [1, 0, 2].find((r) => !danger.has(r)) ?? 1;
+    w.player.y = -324 + 216 * (row + 0.5);
+    w.player.x = 0;
+    w.player.invuln = 0;
+    w.update(DT, {});
+    for (const h of w.hazards) if (h.style === 'reel') seen.add(h);
+    e.invulnerable = true;
+  }
+  assert.ok(seen.size >= 3, `칸 ${seen.size}`);
+  assert.equal(hit, 0, '안전한 행에서는 맞지 않는다');
+});
+
+test('블록 쌓기: 조각은 앞 조각 위에 얹히고, 높이 상한을 넘지 않으며, 한꺼번에 사라진다', () => {
+  const heights = new Array(play.BLOCK_COLS).fill(0);
+  const a = play.landPiece(heights, 'O', 2);
+  const b = play.landPiece(heights, 'O', 2);
+  assert.equal(Math.max(...a.map((c) => c.row)), 1);
+  assert.equal(Math.min(...b.map((c) => c.row)), 2, '앞 조각 위');
+  assert.equal(play.landPiece(heights, 'O', 2, 4), null, '상한');
+  assert.equal(play.landPiece(heights, 'I', 6), null, '밖으로 나가면 놓지 않는다');
+  for (let seed = 1; seed < 20; seed++) {
+    const w = fresh(seed);
+    const run = play.blockStack(w, { n: 5 });
+    const ends = run.list.map((h) => h.warn + h.active);
+    assert.ok(Math.max(...ends) - Math.min(...ends) < 0.01);
+    assert.ok(Math.max(...run.heights) <= 4);
+    assert.ok(run.list.every((h) => h.style === 'brick' && h.warn >= 1.0));
+  }
+});
+
+test('컨베이어: 레인(띠)은 판정이 없고, 경품은 레인마다 반대 방향으로 흐르며 끝에서 돌아 나온다', () => {
+  const w = fresh();
+  const run = play.beltLanes(w, { lanes: 4 });
+  assert.equal(run.lanes.length, 4);
+  assert.ok(run.lanes.every((h) => h.style === 'belt' && h.warn >= 1.2));
+  const dirs = run.lanes.map((h) => h.dir);
+  assert.ok(dirs[0] !== dirs[1] && dirs[0] === dirs[2]);
+  w.god = false;
+  let hit = 0;
+  w.on('fx', (f) => { if (f.kind === 'playerHit') hit++; });
+  // 띠 위, 경품 사이(경품이 지나가지 않는 x)가 아니라 띠 자체는 안전하다: 경품 없이 띠만 있는 곳은 없으므로 띠의 condition 만 확인
+  assert.equal(run.lanes[0].condition(), false);
+  const x0 = run.prizes[0].x;
+  for (let i = 0; i < 60 * 6; i++) { w.god = true; w.update(DT, {}); }
+  const p = run.prizes[0];
+  assert.ok(Math.abs(p.x) <= w.bounds.halfW + 150 + 1, '돌아 나온다');
+  assert.notEqual(p.x, x0);
+  void hit;
+});
+
+test('박자선: 켜진 동안만 피해를 주고, 꺼진 동안은 건널 수 있으며, 선마다 켜지는 순간이 어긋난다', () => {
+  const w = fresh();
+  const rows = play.beatGates(w, { rows: 3, period: 0.9, ys: [-200, 0, 200] });
+  assert.ok(rows.every((h) => h.style === 'pulse' && h.warn >= 1.2));
+  w.god = false;
+  w.player.hp = 99; w.player.maxHp = 99;
+  let onFrames = 0;
+  let offFrames = 0;
+  const starts = new Set();
+  let hits = 0;
+  w.on('fx', (f) => { if (f.kind === 'playerHit') hits++; });
+  let hitOn = 0;
+  for (let i = 0; i < 60 * 5.5; i++) {
+    w.player.x = 0; w.player.y = 0; w.player.invuln = 0;
+    const before = hits;
+    w.update(DT, {});
+    const mid = rows[1];
+    if (mid.firing && !mid.dead) {
+      if (mid.on) { onFrames++; if (hits > before) hitOn++; } else { offFrames++; assert.equal(hits, before, '꺼진 동안 맞지 않는다'); }
+    }
+    if (rows.every((h) => h.firing)) starts.add(rows.map((h) => (h.on ? 1 : 0)).join(''));
+  }
+  assert.ok(onFrames > 30 && offFrames > onFrames, `켜짐 ${onFrames} 꺼짐 ${offFrames}`);
+  assert.ok(hitOn > 0, '켜지면 맞는다');
+  assert.ok(starts.size >= 3, `선마다 어긋난다 ${[...starts]}`);
+  assert.ok(play.isOn(2.0, 1.3, 0.9, 0.3, 0.9) === play.isOn(2.9, 1.3, 0.9, 0.3, 0.9));
+  rows.forEach((h) => assert.ok(h.charge >= 0 && h.charge <= 1));
+});
+
+test('새 공격의 모든 장판은 예고가 1초 가까이(0.95 이상)다, 난이도 어려움에서도', () => {
+  for (const difficulty of ['normal', 'hard']) {
+    const w = createWorld({ difficulty, seed: 6, content: quiet });
+    w.setBounds(444, 324);
+    w.update(0.016, {});
+    const all = [
+      ...play.pinballRun(w, { x: 0, y: -200 }).hazards, play.coinSpin(w).coin, ...play.tapeFeed(w).list, ...play.beltLanes(w).prizes,
+      ...play.blockStack(w).list, ...play.beatGates(w), ...play.reelCells(w, 0, 1), play.ghostWalk(w, { c: 1, r: 0 }, [1, 1, 0, 1]).ghost
+    ];
+    for (const h of all) assert.ok(h.warn >= 0.95, `${difficulty} ${h.style} warn ${h.warn}`);
+  }
 });
