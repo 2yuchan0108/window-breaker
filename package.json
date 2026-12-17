@@ -7,9 +7,35 @@
   "type": "module",
   "scripts": {
     "start": "electron .",
-    "test": "node --test"
+    "test": "node --test",
+    "dist": "electron-builder --win portable --publish never"
   },
   "devDependencies": {
-    "electron": "^39.8.10"
+    "electron": "^39.8.10",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Yuchan",
+  "license": "UNLICENSED",
+  "build": {
+    "appId": "com.windowbreaker.game",
+    "productName": "WINDOW BREAKER",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "src/**",
+      "index.html",
+      "overlay.html",
+      "satellite.html",
+      "styles.css",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "artifactName": "WINDOW-BREAKER-${version}-portable.exe"
+    },
+    "npmRebuild": false,
+    "forceCodeSigning": false
   }
 }
