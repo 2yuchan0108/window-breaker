@@ -1,4 +1,4 @@
-// 스테이지 6 「아케이드」 배경: 불 꺼진 오락실. 줄지어 선 기계의 화면, 바닥 카펫의 점무늬, 떠다니는 동전, 멀리서 깜빡이는 간판.
+// 스테이지 5 「아케이드」 배경: 불 꺼진 오락실. 줄지어 선 기계의 화면, 바닥 카펫의 점무늬, 떠다니는 동전, 멀리서 깜빡이는 간판.
 import { VIEW, TAU, clamp, project, createRng } from '../core/shared.js';
 import { rgba, FONT_MONO } from './util.js';
 

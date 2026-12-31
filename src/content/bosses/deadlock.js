@@ -3,7 +3,7 @@
 // data.side = 마지막으로 맞은 쪽, data.streak = 그쪽만 때린 누적, data.locked = 잠겨서 회복 중.
 import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
-import { amount, pace, aimed, ring, curve, vBeam, hBeam, crossBeam, predict, pressure, fierce, huntClear, movingBeam } from '../patterns.js';
+import { amount, pace, aimed, ring, curve, vBeam, hBeam, crossBeam, predict, bossLayers, huntClear, movingBeam } from '../patterns.js';
 import { ready, acting } from '../network.js';
 import { queryLoop } from '../query.js';
 
@@ -153,8 +153,7 @@ function lockUp(w, e) {
 
 const layers = () => [
   report, volley, dance,
-  pressure({ cycle: 2.2, color: '#ffb3e6' }),
-  fierce(['cage', 'snipe', 'cut'], { every: 0.75, delay: 2.5 })
+  ...bossLayers('#ffb3e6', { aim: 2.2, hunt: 0.75 })
 ];
 
 const base = createBoss({

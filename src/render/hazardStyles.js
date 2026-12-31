@@ -141,50 +141,6 @@ const lines = {
     each(len, 80, (x) => { line(g, x, -w * 0.34, x, -w * 0.22); paint(g, null, P.m, 2); });
   },
 
-  // 주사선(디스플레이): 어두운 띠 + RGB 세 줄 + 흐르는 눈금
-  scan(g, len, w, P, t) {
-    rect(g, 0, -w * 0.5, len, w);
-    paint(g, P.d, P.c, 2);
-    [-0.3, 0, 0.3].forEach((k, i) => {
-      rect(g, 0, w * k - w * 0.07, len, w * 0.14);
-      paint(g, i === 1 ? P.w : P.l);
-    });
-    each(len, 60, (x) => { rect(g, (x + t * 90) % len - 3, -w * 0.46, 6, w * 0.92); paint(g, rgba(P.l, 0.35)); });
-  },
-
-  // 균열(유리): 들쭉날쭉한 금. 판정 폭 안에서 꺾인다
-  crack(g, len, w, P, t, u) {
-    const h = w * 0.42;
-    g.beginPath();
-    g.moveTo(0, 0);
-    let i = 0;
-    for (let x = len / 12; x < len; x += len / 12, i++) g.lineTo(x, (i % 2 ? -1 : 1) * h * (0.5 + 0.5 * Math.sin(i * 2.3)));
-    g.lineTo(len, 0);
-    paint(g, null, P.l, Math.max(2, w * 0.14));
-    g.beginPath();
-    g.moveTo(0, 0);
-    i = 0;
-    for (let x = len / 12; x < len; x += len / 12, i++) g.lineTo(x, (i % 2 ? -1 : 1) * h * (0.5 + 0.5 * Math.sin(i * 2.3)));
-    g.lineTo(len, 0);
-    paint(g, null, P.w, Math.max(1, w * 0.05));
-    void u;
-  },
-
-  // 뼈(아케이드): 가운데 대롱 + 양 끝의 두 마디. 뿌리(0)와 끝(len) 모두 마디가 있다. 하늘색은 네모 마디(멈춰), 연두색은 둥근 마디(움직여)
-  bone(g, len, w, P) {
-    const k = w * 0.5;
-    const square = P.c === '#4de1ff';
-    const knob = (x, sy) => {
-      if (square) rect(g, x - k * 0.4, sy * k * 0.62 - k * 0.4, k * 0.8, k * 0.8);
-      else dot(g, x, sy * k * 0.62, k * 0.42);
-    };
-    rect(g, k * 0.5, -k * 0.34, Math.max(0, len - k), k * 0.68);
-    paint(g, rgba(P.c, 0.92), P.w, 2);
-    for (const x of [k * 0.5, Math.max(k * 0.5, len - k * 0.5)]) for (const sy of [-1, 1]) { knob(x, sy); paint(g, rgba(P.c, 0.95), P.w, 2); }
-    line(g, k * 0.9, 0, Math.max(k, len - k * 0.9), 0);
-    paint(g, null, rgba(P.d, 0.7), 3);
-  },
-
   // 티켓(아케이드): 구멍줄이 있는 종이띠와 가운데 별
   ticket(g, len, w, P, t) {
     rect(g, 0, -w * 0.5, len, w);
@@ -207,6 +163,19 @@ const lines = {
     }
     rect(g, 0, -w * 0.5, len, w * 0.12); paint(g, P.c);
     rect(g, 0, w * 0.38, len, w * 0.12); paint(g, P.c);
+  },
+
+  // 전광판 획(HI-SCORE): 7세그먼트 숫자의 한 획. 양 끝이 뾰족한 막대이고 가운데가 밝다
+  seg(g, len, w, P, t) {
+    const k = w * 0.5;
+    const e = Math.min(k * 0.95, len / 2);
+    pathPoints(g, [0, 0, e, -k * 0.82, len - e, -k * 0.82, len, 0, len - e, k * 0.82, e, k * 0.82]);
+    paint(g, rgba(P.d, 0.92), P.c, 2.5);
+    const e2 = Math.min(k * 0.6, len / 2);
+    pathPoints(g, [k * 0.3, 0, e2, -k * 0.42, len - e2, -k * 0.42, len - k * 0.3, 0, len - e2, k * 0.42, e2, k * 0.42]);
+    paint(g, rgba(P.l, 0.7 + 0.2 * Math.sin(t * 9)));
+    line(g, k * 0.7, 0, Math.max(k * 0.7, len - k * 0.7), 0);
+    paint(g, null, P.w, Math.max(2, w * 0.07));
   },
 
   // 칼날: 축에서 뻗는 긴 날, 가운데 빛줄기
@@ -304,22 +273,6 @@ const ghosts = {
     g.moveTo(w * 0.8, 0);
     g.arc(w * 0.4, 0, w * 0.4, 0, TAU);
   },
-  scan(g, len, w) {
-    g.rect(0, -w * 0.5, len, w);
-    for (const k of [-0.3, 0, 0.3]) { g.moveTo(0, w * k); g.lineTo(len, w * k); }
-  },
-  crack(g, len, w) {
-    const h = w * 0.42;
-    g.moveTo(0, 0);
-    let i = 0;
-    for (let x = len / 12; x < len; x += len / 12, i++) g.lineTo(x, (i % 2 ? -1 : 1) * h * (0.5 + 0.5 * Math.sin(i * 2.3)));
-    g.lineTo(len, 0);
-  },
-  bone(g, len, w) {
-    const k = w * 0.5;
-    g.rect(k * 0.5, -k * 0.34, Math.max(0, len - k), k * 0.68);
-    for (const x of [k * 0.5, Math.max(k * 0.5, len - k * 0.5)]) for (const sy of [-1, 1]) { g.moveTo(x + k * 0.42, sy * k * 0.62); g.arc(x, sy * k * 0.62, k * 0.42, 0, TAU); }
-  },
   ticket(g, len, w) {
     g.rect(0, -w * 0.5, len, w);
     each(len, 70, (x) => { g.moveTo(x, -w * 0.46); g.lineTo(x, w * 0.46); });
@@ -327,6 +280,12 @@ const ghosts = {
   note(g, len, w) {
     const gap = Math.max(54, w * 0.7);
     for (let x = gap / 2; x < len; x += gap) { g.moveTo(x - w * 0.16, -w * 0.3); g.lineTo(x + w * 0.14, 0); g.lineTo(x - w * 0.16, w * 0.3); }
+  },
+  seg(g, len, w) {
+    const k = w * 0.5;
+    const e = Math.min(k * 0.95, len / 2);
+    g.moveTo(0, 0); g.lineTo(e, -k * 0.82); g.lineTo(len - e, -k * 0.82); g.lineTo(len, 0); g.lineTo(len - e, k * 0.82); g.lineTo(e, k * 0.82);
+    g.closePath();
   },
   blade(g, len, w) {
     const h = w / 2;
@@ -562,6 +521,20 @@ const rects = {
     rect(g, 6, 6, w - 12, h - 12); paint(g, rgba(P.c, 0.55), rgba(P.w, 0.55), 1.5);
     line(g, 10, 10, w * 0.4, 10); paint(g, null, rgba(P.w, 0.8), 3);
   },
+  // 버튼 칸(HI-SCORE): 칸 가운데에 큰 둥근 버튼. 몇 번째로 눌리는지 숫자가 보인다
+  pad(g, w, h, P, t, u, hz) {
+    rect(g, 0, 0, w, h); paint(g, rgba(P.d, 0.8), P.c, 3);
+    const r = Math.min(w, h) * 0.26;
+    dot(g, w / 2, h / 2, r * 1.18); paint(g, rgba(P.m, 0.9), P.l, 3);
+    dot(g, w / 2, h / 2, r); paint(g, rgba(P.c, 0.9), P.w, 2);
+    dot(g, w / 2 - r * 0.3, h / 2 - r * 0.32, r * 0.22); paint(g, rgba(P.w, 0.85));
+    if (hz?.order) {
+      g.font = `900 ${Math.round(r * 0.9)}px ${FONT_UI}`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = P.w;
+      g.fillText(String(hz.order), w / 2, h / 2 + r * 1.9);
+    }
+  },
   // 컨베이어 띠: 진행 방향 꺾쇠가 흐른다(판정 없음)
   belt(g, w, h, P, t, u, hz) {
     const dir = hz?.dir ?? 1;
@@ -580,7 +553,8 @@ const rects = {
 const rectGhosts = {
   reel(g, w, h, hz) { g.rect(0, 0, w, h); g.rect(7, 7, w - 14, h - 14); },
   brick(g, w, h) { g.rect(0, 0, w, h); g.rect(6, 6, w - 12, h - 12); },
-  belt(g, w, h) { g.rect(0, 0, w, h); }
+  belt(g, w, h) { g.rect(0, 0, w, h); },
+  pad(g, w, h) { g.rect(0, 0, w, h); g.moveTo(w / 2 + Math.min(w, h) * 0.26, h / 2); g.arc(w / 2, h / 2, Math.min(w, h) * 0.26, 0, TAU); }
 };
 
 export const isLineStyle = (s) => Object.hasOwn(lines, s);

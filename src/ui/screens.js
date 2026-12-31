@@ -5,10 +5,10 @@ const DIFFS = [
   { id: 'hard', name: '어려움', desc: '빽빽하고 빠른 탄막', pips: 3 }
 ];
 
-export const STAGES = ['부팅 섹터', '메모리 협곡', '커널 코어', '터미널', '디스플레이', '아케이드'];
+export const STAGES = ['부팅 섹터', '메모리 협곡', '커널 코어', '터미널', '아케이드'];
 
 export const stageNote = (stage) => (stage > 0
-  ? `연습 모드: STAGE ${stage + 1}부터 시작하면 최고 점수가 저장되지 않습니다${stage === 3 ? ' · 구역 2곳 + 최종 보스 KERNEL' : stage === 4 ? ' · 보스 3(GLASS 까지)' : stage === 5 ? ' · 보스 3 + 최종 보스 JACKPOT' : ''}`
+  ? `연습 모드: STAGE ${stage + 1}부터 시작하면 최고 점수가 저장되지 않습니다${stage === 3 ? ' · 구역 2곳 + 최종 보스 KERNEL' : stage === 4 ? ' · 보스 3 + 최종 보스 HI-SCORE' : ''}`
   : 'STAGE 1부터 끝까지 · 최고 점수 기록');
 
 const num = (v) => Math.max(0, Math.round(Number(v) || 0)).toLocaleString('en-US');
@@ -169,19 +169,6 @@ export function howto({ tab = 0 }) {
         ${item('sp-restore', '<b>복원</b>(분홍색 화살표): 체력 <b>+2</b>. 다쳤을 때만 나옵니다.')}
         ${item('reticle', '마우스를 아이콘에 올려 <b>조준이 잡힌 동안</b> 쏴야 합니다. 흘린 탄에는 터지지 않습니다(마우스 없이 할 때는 <kbd>Shift</kbd>·<kbd>RB</kbd> 정밀 이동 중 사격). 폭탄으로는 부서지지 않습니다. 남은 시간은 왼쪽 아래에 보입니다.')}
       </ul>`;
-  const display = `
-      <ul>
-        ${item('pixel', '<b>데드 픽셀</b>은 격자 칸으로 <b>순간 이동</b>합니다. 옮겨 갈 칸에 점선 윤곽이 먼저 뜹니다.')}
-        ${item('select', '<b>커서</b>는 점선 <b>선택 상자</b>를 끌어 그립니다. 상자가 다 그려지면 클릭하고, 그 안은 <em>피해</em>입니다. 상자 밖으로 나가세요.')}
-        ${item('scan', '<b>주사선</b>은 틈이 난 선으로 화면을 훑습니다. <b>틈 안에 서면</b> 지나갑니다. 가로선과 세로선이 겹칠 때는 두 틈이 만나는 점에 서세요.')}
-        ${item('burn', '<b>번인</b>은 지나온 자리에 <b>잔상</b>을 남기고, 잔상이 고리를 다 채우면 쏩니다. 쏘아서 없애면 쏘지 않습니다.')}
-      </ul>
-      <ul>
-        ${item('mosaic', '<b>MOSAIC</b>와 GLASS 의 <b>해상도 저하</b>: 화면이 큰 네모로 뭉개지고 창이 줄어듭니다. 판정은 그대로이니 탄의 윤곽을 읽으세요.')}
-        ${item('tear', '<b>V-SYNC</b>가 화면을 <b>위아래로 찢습니다</b>. 점선에서 벗어나 내 조각 안에서 피하세요. 선에 걸치면 <em>체력 -2</em>.')}
-        ${item('mirror', '<b>GLASS</b>의 <b>반사</b>: 유리에 비친 내 모습이 멈추면 그 자리에서 나를 쏩니다. 멈추기 전에 자리를 옮기세요.')}
-        ${item('crack', '<b>균열</b>은 한 점에서 갈라지는 금입니다. 중심에서 벗어나 금과 금 사이로 서세요. 창이 흔들리고 네 조각으로 갈라지기도 합니다.')}
-      </ul>`;
   const arcade = `
       <ul>
         ${item('token', '<b>토큰</b>은 던져 올린 동전입니다. 앞면은 조준 부채꼴, 뒷면은 <b>앞질러 쏘는</b> 직선.')}
@@ -193,15 +180,16 @@ export function howto({ tab = 0 }) {
       <ul>
         ${item('crane', '<b>CRANE</b>: 집게가 레일을 달려와 내려옵니다. 케이블 아래와 사슬이 휘두르는 곳을 피하세요. 3페이즈에서는 집게가 <b>창을 집어 올렸다 떨어뜨립니다</b>.')}
         ${item('beat', '<b>BEAT</b>: 박자마다 한 레인씩 음표가 떨어집니다. 예고가 한 칸씩 먼저 보이니 빈 레인으로 옮기세요.')}
-        ${item('jackpot', '<b>JACKPOT</b>은 체력 1이지만 <b>모든 샷이 빗나갑니다</b>(MISS). 폭탄과 도우미도 소용없습니다. 뼈 공격을 6라운드 버티면 <b>지쳐서 7초 동안</b> 몸을 내줍니다. 그때 쏘면 끝납니다. 3라운드 끝의 지친 척은 낚시입니다.')}
-        ${item('bone', '<b>뼈</b>는 솟기 전에 모양이 먼저 보입니다. 틈이나 복도로 서세요. <b>하늘색</b>(STOP)은 멈춰 있어야, <b>연두색</b>(GO)은 움직여야 안전합니다.')}
-        ${item('gravity', '<b>중력</b>: 화살표 경고 뒤 <b>창이 그쪽 가장자리로 끌려가 찌그러지고</b> 기체도 같은 쪽으로 끌립니다. 뼈는 그쪽 바닥에서 솟습니다. 끝나면 창이 튕겨 돌아옵니다.')}
+        ${item('hiscore', '<b>HI-SCORE</b>: 전광판이 <b>숫자 모양의 선</b>을 켭니다. 켜지는 획만 위험하니 켜지지 않은 곳과 숫자의 빈 칸으로 서세요. 점수와 카운트다운이 번갈아 옵니다.')}
+        ${item('panel', '<b>버튼 패널</b>: 눌린 버튼 순서대로 그 색의 <b>한 칸이 내리칩니다</b>(번호가 보입니다). 한 번도 눌리지 않은 칸이 안전합니다.')}
+        ${item('slide', '<b>조이스틱</b>: 스틱이 기울면 <b>바닥이 그쪽으로 미끄러지고</b> 창도 같이 밀립니다. 가만히 있으면 막대에 닿으니 반대쪽으로 버티세요.')}
+        ${item('wipe', '<b>화면 전환</b>: 작은 창 하나만 남기고 화면이 덮입니다. 창은 이어서 다른 곳에 열리니 다음 창을 미리 보세요.')}
       </ul>`;
-  const pages = [basic, terminal, network, hardware, database, support, display, arcade];
+  const pages = [basic, terminal, network, hardware, database, support, arcade];
   return `
   <section class="panel wide">
     <h2>조작법</h2>
-    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}${tabButton(3, '하드웨어')}${tabButton(4, '데이터베이스')}${tabButton(5, '지원 아이콘')}${tabButton(6, '디스플레이')}${tabButton(7, '아케이드')}</div>
+    <div class="tabs" data-row>${tabButton(0, '기본')}${tabButton(1, '터미널·바이러스')}${tabButton(2, '네트워크·저장')}${tabButton(3, '하드웨어')}${tabButton(4, '데이터베이스')}${tabButton(5, '지원 아이콘')}${tabButton(6, '아케이드')}</div>
     <div class="howto">${pages[tab] ?? basic}</div>
     <div class="menu horizontal">${button('back', '돌아가기', 'data-default')}</div>
   </section>`;

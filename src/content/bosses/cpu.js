@@ -3,7 +3,7 @@ import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import { setup, hover } from '../enemies.js';
 import { moveTo, pose, acting } from '../network.js';
-import { amount, pace, aimed, ring, wall, vBeam, hBeam, safeX, safeY, predict, pressure, fierce, huntClear, shot, movingZone, movingBeam } from '../patterns.js';
+import { amount, pace, aimed, ring, wall, vBeam, hBeam, safeX, safeY, predict, bossLayers, huntClear, shot, movingZone, movingBeam } from '../patterns.js';
 
 const COLOR = '#ff9f43';
 export const CORE_SHIELD = 0.1; // 살아 있는 코어 하나당 본체 피해 감소
@@ -208,8 +208,7 @@ function* core(w, e) {
 
 const layers = () => [
   core,
-  pressure({ cycle: 1.4, color: '#ffc78a' }),
-  fierce(['cage', 'snipe', 'cut'], { every: 0.8, delay: 2.5 })
+  ...bossLayers('#ffc78a', { aim: 1.4, hunt: 0.8 })
 ];
 
 const base = createBoss({

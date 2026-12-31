@@ -2,7 +2,7 @@
 // 기울기는 data.tilt 에 목표만 적고, effects.updateAmbient 가 천천히 따라간다.
 import { TAU, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
-import { amount, pace, vBeam, hBeam, pressure, fierce, huntClear, rotatingBeam, swirl, flightTime } from '../patterns.js';
+import { amount, pace, vBeam, hBeam, bossLayers, huntClear, rotatingBeam, swirl, flightTime } from '../patterns.js';
 import { moveTo, pose, acting } from '../network.js';
 
 const COLOR = '#a55eea';
@@ -143,8 +143,7 @@ function* spin(w, e) {
 
 const layers = () => [
   rendering,
-  pressure({ cycle: 2.2, color: '#d6a2ff' }),
-  fierce(['cage', 'snipe', 'line'], { every: 1.1, delay: 2.5 })
+  ...bossLayers('#d6a2ff', { aim: 2.2, hunt: 1.1, types: ['cage', 'snipe', 'line'] })
 ];
 
 const base = createBoss({

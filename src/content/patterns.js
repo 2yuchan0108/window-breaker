@@ -466,6 +466,11 @@ export const hunter = (types, opt = {}) => (w, e) => huntLoop(w, () => muzzle(e)
 export const heated = (w, every) => every * (w.diff.heat ?? 1);
 export const fierce = (types, { every = 1, delay } = {}) => (w, e) =>
   huntLoop(w, () => muzzle(e), types, { every: heated(w, every * gapOf(e, 'hunt')), delay });
+// 보스 공통 층 한 벌: 조준 압박(aim 초 주기) + 추적 공격(hunt 초 간격). 보스마다 색·주기·종류만 다르다.
+export const bossLayers = (color, { aim, hunt, types = ['cage', 'snipe', 'cut'], delay = 2.5 }) => [
+  pressure({ cycle: aim, color }),
+  fierce(types, { every: hunt, delay })
+];
 export const ZONERS = ['strike', 'rail'];
 
 // e.data[flag] 가 참인 동안에는 층을 멈춘다(창 분할, 버퍼링 등).
@@ -493,7 +498,7 @@ export function* haloLoop(w, source, { every = 1.6, R = 140, n = 12, delay = 1.5
 export const halo = (opt) => (w, e) => haloLoop(w, () => muzzle(e), opt);
 
 // ── 장판 / 레이저 (플레이어 평면). 선 레이저의 발사음은 엔진이 낸다. ──
-const warnTime = (w, warn) => warn / Math.sqrt(w.diff.bulletSpeed);
+export const warnTime = (w, warn) => warn / Math.sqrt(w.diff.bulletSpeed);
 
 function hazard(w, o) {
   // 쿼리가 떠 있는(곧 뜨는) 동안에는 안전한 칸을 가리지 않도록 다른 장판을 만들지 않는다

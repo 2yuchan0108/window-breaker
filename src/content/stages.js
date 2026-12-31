@@ -16,6 +16,18 @@ export function* wave(w, list, timeout = 9) {
   yield 0.4;
 }
 
+// 새 구간의 첫 안내: 배너와 효과음, 잠깐 숨 고르기
+export function* theme(w, title, subtitle, sfx = 'glitch') {
+  w.emit('banner', { title, subtitle, duration: 2, style: 'spell' });
+  w.emit('sfx', { name: sfx });
+  yield 1.2;
+}
+
+// 보급품은 지금 플레이어가 있는 곳으로 보낸다(긴 구간에서 놓치지 않게).
+export function supply(w, ...kinds) {
+  kinds.forEach((kind, i) => w.spawnItem(kind, w.player.x + (i - (kinds.length - 1) / 2) * 50, w.player.y, 700));
+}
+
 export const row = (type, n, fy, delay = 0.25, opt = {}) =>
   Array.from({ length: n }, (_, i) => [type, n === 1 ? 0 : -0.7 + (1.4 * i) / (n - 1), fy, opt, i ? delay : 0]);
 

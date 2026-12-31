@@ -1,5 +1,5 @@
-// 스테이지 5 「디스플레이」: 커널을 쓰러뜨린 신호가 화면 밖으로 나간다. 구간 셋: 웨이브 → 보스.
-//   구간 1 → MOSAIC(해상도), 구간 2 → V-SYNC(화면 찢어짐), 구간 3 → GLASS(유리, 최종 보스). 격파하면 엔딩.
+// 스테이지 5 「아케이드」: 화면 밖으로 나온 신호가 도착한 오락실. 구간 셋: 웨이브 → 보스.
+//   구간 1 → CRANE(크레인), 구간 2 → BEAT(리듬 게임기), 구간 3 → HI-SCORE(전광판, 최종 보스). 격파하면 엔딩.
 // 이어하기 저장: { stage: 4, bossIndex: 0..2 } = 그 번째 구간(웨이브 앞)부터.
 import { VIEW, clamp } from '../core/shared.js';
 import { createScript } from './script.js';
@@ -7,75 +7,70 @@ import { calmWindow, sweep } from './boss.js';
 import { clearOverlays } from './overlays.js';
 import { saveCheckpoint } from './checkpoint.js';
 import { huntLoop, pressureLoop, heated, ZONERS } from './patterns.js';
-import { wave, row, gates, tunnelRings, checker, blooms } from './stages.js';
+import { theme, supply, wave, row, gates, tunnelRings, checker, blooms } from './stages.js';
 
-export const DISPLAY_STAGE = 4; // world.stageIndex / 저장의 stage
-export const DISPLAY_BOSSES = ['mosaic', 'vsync', 'glass'];
-export const WAVE_FIERCE = [0.75, 0.6, 0.5]; // 구간별 추적 층 간격 배율
-const COLOR = '#ff4fd8';
-const SHOT = '#ffa8ee';
+export const ARCADE_STAGE = 4; // world.stageIndex / 저장의 stage
+export const ARCADE_BOSSES = ['crane', 'beat', 'hiscore'];
+export const ARCADE_WAVE_FIERCE = [0.45, 0.42, 0.4]; // 구간별 추적 층 간격 배율(터미널 이후 구간은 더 촘촘하다)
+const COLOR = '#ffd23f';
+const SHOT = '#ffe9a0';
 
 const BOSS_INTRO = [
-  { warning: '해상도가 무너지는 중', music: 'boss' },
-  { warning: '화면이 찢어지는 중', music: 'boss' },
-  { warning: '유리 너머에서 무언가 다가온다', music: 'glassBoss' }
+  { warning: '크레인이 내려온다', music: 'arcadeBoss' },
+  { warning: '박자가 시작된다', music: 'arcadeBoss' },
+  { warning: '최고 기록이 갱신된다', music: 'hiscoreBoss' }
 ];
 
-function* theme(w, title, subtitle) {
-  w.emit('banner', { title, subtitle, duration: 2, style: 'spell' });
-  w.emit('sfx', { name: 'glitch' });
-  yield 1.2;
-}
-
-// 보급품은 지금 플레이어가 있는 곳으로
-function supply(w, ...kinds) {
-  kinds.forEach((kind, i) => w.spawnItem(kind, w.player.x + (i - (kinds.length - 1) / 2) * 50, w.player.y, 700));
-}
-
 // ── 구간별 웨이브 ──
-export const DISPLAY_WAVES = [
-  // 구간 1: 화면이 켜진다. 데드 픽셀과 커서에 익숙해지고, 주사선과 번인을 만난다.
+export const ARCADE_WAVES = [
+  // 구간 1: 오락실에 들어선다. 동전과 티켓에 익숙해지고, 조이스틱을 만난다.
   function* (w) {
-    yield* theme(w, '화면 켜짐', '죽은 픽셀이 깜빡인다');
-    yield* wave(w, row('pixel', 3, -0.4), 9);
-    yield* wave(w, [['cursor', 0, -0.3], ['pixel', -0.7, 0.3, {}, 1.0], ['pixel', 0.7, 0.3, {}, 0.2]], 12);
+    yield* theme(w, '동전 투입', '튀어 오르는 동전', 'coin');
+    yield* wave(w, row('token', 3, -0.4), 9);
+    yield* wave(w, [['stick', 0, -0.35], ['token', -0.7, 0.3, {}, 1.0], ['token', 0.7, 0.3, {}, 0.2]], 12);
     w.spawnItem('power', 0, 40, 900);
-    yield* theme(w, '주사선', '선의 틈에 서라');
-    yield* wave(w, [['raster', 0, -0.62], ...row('pixel', 2, 0.3, 0.4)], 13);
+    yield* theme(w, '티켓 코너', '종이띠가 길게 놓인다', 'coin');
+    yield* wave(w, [['ticket', 0, -0.55], ...row('token', 2, 0.3, 0.4)], 13);
     yield* gates(w, 2, COLOR);
-    yield* wave(w, [['turret', 0, -0.5], ['pixel', -0.65, 0.2, {}, 0.6], ['pixel', 0.65, 0.2, {}, 0.2]], 13);
+    yield* wave(w, [['turret', 0, -0.5], ['token', -0.65, 0.2, {}, 0.6], ['token', 0.65, 0.2, {}, 0.2]], 13);
     yield* checker(w, 3, COLOR);
-    yield* wave(w, [['burnin', -0.5, -0.3], ['burnin', 0.5, -0.2, {}, 1.0]], 12);
+    yield* wave(w, [['stick', -0.5, -0.3], ['stick', 0.5, -0.2, {}, 1.0]], 12);
     supply(w, 'life');
-    yield* wave(w, [['cursor', -0.5, -0.4], ['raster', 0.2, -0.65, {}, 0.5], ['pixel', 0.6, 0.2, {}, 0.8]], 13);
+    yield* wave(w, [['ticket', -0.5, -0.4], ['token', 0.2, -0.6, {}, 0.5], ['token', 0.6, 0.2, {}, 0.8]], 13);
+    yield* tunnelRings(w, 3, COLOR);
+    yield* wave(w, [['token', -0.6, -0.3], ['token', 0.6, -0.3, {}, 0.8], ['stick', 0, -0.55, {}, 1.0]], 13);
   },
-  // 구간 2: 잔상과 선택 상자. 한 번에 둘씩.
+  // 구간 2: 핀볼과 슬롯머신. 한 번에 둘씩.
   function* (w) {
-    yield* theme(w, '잔상 구간', '지나간 자리가 뒤늦게 쏜다');
-    yield* wave(w, [['burnin', -0.5, -0.3], ['burnin', 0.5, -0.3, {}, 0.8], ['turret', 0, -0.55, {}, 0.6]], 13);
-    yield* wave(w, [['raster', 0, -0.65], ['raster', 0, 0.62, {}, 1.2], ['pixel', 0.7, -0.1, {}, 0.4]], 15);
-    yield* gates(w, 3, '#4df3ff');
+    yield* theme(w, '핀볼 코너', '벽에 튕겨 온다', 'coin');
+    yield* wave(w, [['pinball', -0.5, -0.3], ['pinball', 0.5, -0.3, {}, 0.8], ['slot', 0, -0.65, {}, 0.6]], 13);
+    yield* wave(w, [['slot', 0, -0.6], ['ticket', 0.7, 0.1, {}, 1.2]], 14);
+    yield* gates(w, 3, '#b48cff');
     w.spawnItem('power', 0, 40, 900);
-    yield* wave(w, [['burnin', -0.6, -0.4], ['cursor', 0.5, -0.3, {}, 0.7], ['raster', 0, -0.66, {}, 1.2]], 15);
-    yield* blooms(w, 2, '#c8b6ff');
-    yield* wave(w, [['cursor', -0.6, -0.4], ['cursor', 0.6, -0.4, {}, 1.2], ...row('pixel', 3, 0.3, 0.3)], 14);
+    yield* theme(w, '슬롯 코너', '멈춘 그림이 공격이다', 'coin');
+    yield* wave(w, [['pinball', -0.6, -0.4], ['stick', 0.5, -0.3, {}, 0.7], ['slot', 0, -0.62, {}, 1.2]], 14);
+    yield* blooms(w, 2, '#4de1ff');
+    yield* wave(w, [['stick', -0.6, -0.4], ['stick', 0.6, -0.4, {}, 1.2], ...row('token', 3, 0.3, 0.3)], 13);
     supply(w, 'life');
-    yield* wave(w, [['shield', 0, 0], ['burnin', -0.6, -0.5, {}, 0.8], ['sniper', 0.8, -0.6, {}, 0.8]], 14);
-    yield* tunnelRings(w, 4, '#4df3ff');
+    yield* wave(w, [['shield', 0, 0], ['pinball', -0.6, -0.5, {}, 0.8], ['sniper', 0.8, -0.6, {}, 0.8]], 13);
+    yield* tunnelRings(w, 4, '#4de1ff');
+    yield* checker(w, 3, '#b48cff');
+    yield* wave(w, [['pinball', 0.5, -0.4], ['ticket', -0.5, -0.3, {}, 0.8], ['stick', 0, 0.3, {}, 0.6]], 13);
   },
-  // 구간 3: 깨진 화면. 모든 몹이 섞인다.
+  // 구간 3: 오락실이 한꺼번에 켜진다. 모든 몹이 섞인다.
   function* (w) {
-    yield* theme(w, '깨진 화면', '모두 한꺼번에');
-    yield* wave(w, [['cursor', -0.5, -0.4], ['raster', 0.1, -0.65, {}, 0.5], ['pixel', -0.7, 0.3, {}, 0.5], ['pixel', 0.7, 0.3, {}, 0.2]], 14);
-    yield* blooms(w, 2, '#c8b6ff');
-    yield* wave(w, [['burnin', -0.55, -0.3], ['burnin', 0.55, -0.3, {}, 0.8], ...row('pixel', 4, 0.35, 0.25)], 14);
+    yield* theme(w, '개점 시간', '모든 기계가 켜졌다', 'coin');
+    yield* wave(w, [['stick', -0.5, -0.4], ['slot', 0.1, -0.65, {}, 0.5], ['token', -0.7, 0.3, {}, 0.5], ['token', 0.7, 0.3, {}, 0.2]], 13);
+    yield* blooms(w, 2, '#ffd23f');
+    yield* wave(w, [['pinball', -0.55, -0.3], ['pinball', 0.55, -0.3, {}, 0.8], ['ticket', 0, 0.2, {}, 0.6], ...row('token', 3, 0.35, 0.25)], 13);
     supply(w, 'life', 'power');
-    yield* gates(w, 3, '#ff4fd8');
-    yield* wave(w, [['cursor', 0, -0.4], ['raster', 0, -0.68, {}, 0.6], ['raster', 0, 0.62, {}, 1.4], ['burnin', -0.7, 0.2, {}, 0.6]], 16);
+    yield* gates(w, 3, '#ff5a6e');
+    yield* wave(w, [['ticket', 0, -0.4], ['slot', 0, -0.68, {}, 0.6], ['stick', 0, 0.62, {}, 1.4], ['pinball', -0.7, 0.2, {}, 0.6]], 15);
     w.spawnItem('bomb', 0, 40, 900);
-    yield* wave(w, [['sniper', -0.75, -0.55], ['cursor', 0.5, -0.4, {}, 0.5], ['burnin', 0, 0.2, {}, 1.0], ['pixel', 0.7, 0.3, {}, 0.3]], 15);
-    yield* tunnelRings(w, 4, '#c8b6ff');
-    yield* wave(w, [['turret', -0.55, -0.3], ['turret', 0.55, -0.3, {}, 0.6], ['cursor', 0, 0.1, {}, 1.0]], 14);
+    yield* wave(w, [['sniper', -0.75, -0.55], ['stick', 0.5, -0.4, {}, 0.5], ['ticket', 0, 0.2, {}, 1.0], ['token', 0.7, 0.3, {}, 0.3]], 14);
+    yield* tunnelRings(w, 3, '#b48cff');
+    yield* wave(w, [['slot', -0.55, -0.3], ['pinball', 0.55, -0.3, {}, 0.6], ['stick', 0, 0.1, {}, 1.0]], 13);
+    yield* wave(w, [['slot', 0, -0.62], ['stick', -0.7, -0.2, {}, 0.5], ['ticket', 0.7, -0.2, {}, 0.5]], 14);
   }
 ];
 
@@ -94,10 +89,13 @@ function* bossFight(w, index) {
   w.spawnItem('life', -90, 40, 800);
   w.spawnItem('power', 0, 40, 800);
   w.spawnItem('bomb', 90, 40, 800);
-  if (index === DISPLAY_BOSSES.length - 1) w.spawnItem('life', -30, 40, 800);
+  if (index === ARCADE_BOSSES.length - 1) {
+    w.spawnItem('life', -30, 40, 800);
+    w.spawnItem('life', 30, 40, 800);
+  }
   yield 2.4;
   w.emit('music', { track: intro.music });
-  const boss = w.spawnEnemy(DISPLAY_BOSSES[index], { x: 0, y: 0, z: VIEW.Z_FAR });
+  const boss = w.spawnEnemy(ARCADE_BOSSES[index], { x: 0, y: 0, z: VIEW.Z_FAR });
   yield () => boss.dead;
   clearOverlays(w);
   w.player.dashLock = 0;
@@ -106,50 +104,49 @@ function* bossFight(w, index) {
 
 // 이어하기(world.checkpoint)는 저장한 구간의 웨이브 앞부터. world.startBoss(0~2) 는 테스트용: 그 보스 앞(웨이브 없이)부터.
 export function* stage5(w, flow, source) {
-  const saved = w.checkpoint?.stage === DISPLAY_STAGE ? w.checkpoint : null;
-  let from = clamp(saved?.bossIndex | 0, 0, DISPLAY_BOSSES.length - 1);
+  const saved = w.checkpoint?.stage === ARCADE_STAGE ? w.checkpoint : null;
+  let from = clamp(saved?.bossIndex | 0, 0, ARCADE_BOSSES.length - 1);
   let skipFirst = false;
-  if (w.startStage === DISPLAY_STAGE && Number.isInteger(w.startBoss)) {
-    from = clamp(w.startBoss, 0, DISPLAY_BOSSES.length - 1);
+  if (w.startStage === ARCADE_STAGE && Number.isInteger(w.startBoss)) {
+    from = clamp(w.startBoss, 0, ARCADE_BOSSES.length - 1);
     skipFirst = true;
   }
 
-  // 추적 층의 간격 배율(구간이 오를수록 촘촘). 스테이지 4 의 하드웨어·네트워크 구역은 0.6, 데이터베이스는 0.5.
   const layers = (i) => {
-    const k = WAVE_FIERCE[i] ?? 1;
+    const k = ARCADE_WAVE_FIERCE[i] ?? 1;
     flow.hunt = createScript(huntLoop(w, source, ['cage', 'snipe', 'cut', 'pincer'], { every: heated(w, 0.8 * k), delay: 1.5 }));
     flow.zone = createScript(huntLoop(w, source, ZONERS, { every: heated(w, 1.4 * k), delay: 2.5 }));
-    flow.press = createScript(pressureLoop(w, source, { cycle: 1.0 * (0.5 + k / 2), delay: 1, color: SHOT }));
+    flow.press = createScript(pressureLoop(w, source, { cycle: 1.0, delay: 1, color: SHOT }));
   };
   const quiet = () => { flow.hunt = flow.press = flow.zone = null; };
 
   sweep(w, true);
   clearOverlays(w);
   calmWindow(w);
-  w.zone = 'display';
-  w.stageName = '디스플레이';
-  w.emit('music', { track: 'display' });
-  w.emit('banner', { title: 'STAGE 5', subtitle: '디스플레이', duration: 2.8, style: 'stage' });
-  w.emit('sfx', { name: 'glitch' });
+  w.zone = 'arcade';
+  w.stageName = '아케이드';
+  w.emit('music', { track: 'arcade' });
+  w.emit('banner', { title: 'STAGE 5', subtitle: '아케이드', duration: 2.8, style: 'stage' });
+  w.emit('sfx', { name: 'coin' });
   w.emit('flash', { color: COLOR, duration: 0.4 });
   if (from === 0 && !skipFirst) w.spawnItem('life', 0, 100, 700);
   yield 2.6;
 
-  for (let i = from; i < DISPLAY_BOSSES.length; i++) {
+  for (let i = from; i < ARCADE_BOSSES.length; i++) {
     if (!(skipFirst && i === from)) {
       saveCheckpoint(w, {
-        stage: DISPLAY_STAGE, zone: null, bossIndex: i, zonesCleared: [],
-        label: i === 0 ? '스테이지 5 「디스플레이」' : `디스플레이 · 구간 ${i + 1}`
+        stage: ARCADE_STAGE, zone: null, bossIndex: i, zonesCleared: [],
+        label: i === 0 ? '스테이지 5 「아케이드」' : `아케이드 · 구간 ${i + 1}`
       });
-      if (i > from || !saved) w.emit('music', { track: 'display' });
+      if (i > from || !saved) w.emit('music', { track: 'arcade' });
       layers(i);
-      yield* DISPLAY_WAVES[i](w);
+      yield* ARCADE_WAVES[i](w);
       quiet();
       yield* settle(w);
     }
     yield* bossFight(w, i);
     yield 3.5;
-    if (i < DISPLAY_BOSSES.length - 1) {
+    if (i < ARCADE_BOSSES.length - 1) {
       w.emit('banner', { title: `구간 ${i + 1} 돌파`, subtitle: '보급품을 챙겨라', duration: 3, style: 'stage' });
       w.spawnItem('life', -40, 100, 700);
       w.spawnItem('life', 40, 100, 700);
@@ -157,7 +154,7 @@ export function* stage5(w, flow, source) {
     }
   }
   sweep(w, true);
-  w.emit('banner', { title: '유리가 깨졌다', subtitle: '창 밖으로', duration: 3.6, style: 'stage' });
+  w.emit('banner', { title: 'GAME OVER', subtitle: '오락실의 불이 꺼진다', duration: 3.6, style: 'stage' });
   w.emit('flash', { color: '#ffffff', duration: 0.8 });
   yield 4.2;
 }

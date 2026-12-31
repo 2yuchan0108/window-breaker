@@ -71,6 +71,22 @@ export function hover(e, dt, w, behaviour) {
 
 // ── 보스 연출 도구 ──
 // 자세 연출을 sec 초에 걸쳐 진행한다(렌더러가 e.data.pose 를 읽는다).
+// 천천히 목표 칸으로 미끄러진다(hover 의 홈 좌표를 옮긴다)
+export function* glide(e, w, fx, fy, sec) {
+  const d = e.data;
+  let t = 0;
+  const x0 = d.fx;
+  const y0 = d.fy;
+  yield (dt) => {
+    t += dt;
+    const u = Math.min(1, t / sec);
+    const k = u * u * (3 - 2 * u);
+    d.fx = lerp(x0, fx, k);
+    d.fy = lerp(y0, fy, k);
+    return u >= 1;
+  };
+}
+
 export function* pose(e, name, sec) {
   let t = 0;
   yield (dt) => {

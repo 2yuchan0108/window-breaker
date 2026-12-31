@@ -4,7 +4,7 @@ import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import { setup, hover } from '../enemies.js';
 import { spawnFiber, flock, ready, asking, moveTo, pose, acting } from '../network.js';
-import { pace, aimed, shot, wall, vBeam, hBeam, safeX, safeY, predict, pressure, fierce, huntClear, movingBeam, flightTime } from '../patterns.js';
+import { pace, aimed, shot, wall, vBeam, hBeam, safeX, safeY, predict, bossLayers, huntClear, movingBeam, flightTime } from '../patterns.js';
 
 const COLOR = '#54a0ff';
 const LAG = 0.6;
@@ -191,8 +191,7 @@ const wires = (count) => (w) => cables(w, count);
 const requestSwarm = (w) => flock(w, { share: 0.75 });
 
 const layers = () => [
-  pressure({ cycle: 2.0, color: '#a5d8ff' }),
-  fierce(['cage', 'snipe', 'line'], { every: 0.9, delay: 2 })
+  ...bossLayers('#a5d8ff', { aim: 2.0, hunt: 0.9, types: ['cage', 'snipe', 'line'], delay: 2 })
 ];
 
 const base = createBoss({

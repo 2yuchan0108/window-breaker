@@ -27,7 +27,7 @@ export function drawBullet(ctx, b, view, base, t, w, h, slim) {
   ctx.globalAlpha = alpha;
 
   // 원본에서 잘라 쓰는 반폭/반높이 (BODY = SIZE/4)
-  const needle = kind === 'needle' || kind === 'bone';
+  const needle = kind === 'needle';
   const hw = slim && !needle ? SIZE * 0.36 : SIZE / 2;
   const hh = slim ? (needle ? SIZE * 0.26 : SIZE * 0.36) : SIZE / 2;
   const k = (r * 4) / SIZE;

@@ -88,9 +88,9 @@ test('잔상: 끝에서 들어가는 뼈는 가장 길었을 때의 모양을 �
 
 test('그리기: 등장·발동·잔상이 모든 모양(선·사각·원, 새 스타일 포함)에서 예외 없이 돌고, 조각 수가 예산을 넘지 않는다', () => {
   const defs = [
-    line(), line({ style: 'bone' }), line({ style: 'ticket' }), line({ style: 'scan' }), line({ style: 'pulse', on: true, charge: 1 }),
+    line(), line({ style: 'seg' }), line({ style: 'ticket' }), line({ style: 'pulse', on: true, charge: 1 }),
     { shape: 'rect', x: 0, y: 0, w: 150, h: 300, warn: 1, active: 0.5, color: '#b6ff3d', style: 'note' },
-    { shape: 'rect', x: 0, y: 0, w: 880, h: 640, warn: 1, active: 0.5, color: '#4de1ff', style: 'field', mode: 'stop' },
+    { shape: 'rect', x: 0, y: 0, w: 440, h: 320, warn: 1, active: 0.5, color: '#4dc3ff', style: 'pad', order: 2 },
     { shape: 'rect', x: 0, y: 0, w: 100, h: 80, warn: 1, active: 0.5, color: '#ff4d8d' },
     { shape: 'rect', x: 0, y: 0, w: 100, h: 80, warn: 1, active: 0.5, color: '#ffd23f', style: 'brick' },
     { shape: 'rect', x: 0, y: 0, w: 290, h: 210, warn: 1, active: 0.5, color: '#b48cff', style: 'reel', sym: 2 },
@@ -117,7 +117,7 @@ test('그리기: 등장·발동·잔상이 모든 모양(선·사각·원, 새 �
 
 test('발동 연출은 0.3초 안에 끝나고, 큰 면은 가장자리 불꽃을 내지 않는다(번쩍임 억제)', () => {
   const ctx = fakeCtx();
-  const big = { shape: 'rect', x: 0, y: 0, w: 880, h: 640, warn: 1, active: 1, color: '#4de1ff', style: 'field', age: 1.1, firing: true };
+  const big = { shape: 'rect', x: 0, y: 0, w: 880, h: 640, warn: 1, active: 1, color: '#4dc3ff', style: 'pad', age: 1.1, firing: true };
   const small = { shape: 'rect', x: 0, y: 0, w: 100, h: 80, warn: 1, active: 1, color: '#ff4d8d', age: 1.1, firing: true };
   const count = (h) => { const c = fakeCtx(); life.drawFireLife(c, h, view, 1.1, 0.1); return c.calls.stroke; };
   assert.ok(count(big) < count(small) + 1);
