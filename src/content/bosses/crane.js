@@ -4,14 +4,14 @@
 import { clamp } from '../../core/shared.js';
 import { createBoss, windowCmd, calmWindow } from '../boss.js';
 import { ready, moveTo, acting } from '../network.js';
-import { amount, aimed, predict, movingBeam, movingZone, rotatingBeam } from '../patterns.js';
+import { warnTime, amount, aimed, predict, movingBeam, movingZone, rotatingBeam } from '../patterns.js';
 import { layers, conductor } from './bossKit.js';
 import { beltLanes, blockStack, BLOCK_WARN, BLOCK_GAP } from '../arcadePlay.js';
 
 const COLOR = '#ff7a45';
 const SHOT = '#ffd0b8';
 export const CRANE_MIN = [34, 38, 44];
-const warn = (w, s) => s / Math.sqrt(w.diff.bulletSpeed);
+const warn = warnTime;
 const WARN = [1.25, 1.12, 1.02]; // 페이즈가 오를수록 예고가 짧다(그래도 0.9초 이상)
 const wr = (e) => WARN[Math.min(e.phase ?? 0, 2)];
 

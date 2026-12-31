@@ -2,7 +2,7 @@
 // 어둠 속에서도 착탄 표시와 장판 예고는 보이므로, 직선탄과 예고 장판만 쓴다.
 import { TAU } from '../../core/shared.js';
 import { createBoss, windowCmd, calmWindow } from '../boss.js';
-import { amount, pace, aimed, wall, zone, crossBeam, safeX, safeY, predict, pressure, fierce, huntClear, shot, rotatingBeam } from '../patterns.js';
+import { amount, pace, aimed, wall, zone, crossBeam, safeX, safeY, predict, bossLayers, huntClear, shot, rotatingBeam } from '../patterns.js';
 import { moveTo, pose, acting } from '../network.js';
 
 const COLOR = '#2ed573';
@@ -134,8 +134,7 @@ function* reboot(w, e) {
 
 const layers = () => [
   button, sparks,
-  pressure({ cycle: 2.2, color: '#7bed9f' }),
-  fierce(['cage', 'snipe', 'cut'], { every: 0.65, delay: 2.5 })
+  ...bossLayers('#7bed9f', { aim: 2.2, hunt: 0.65 })
 ];
 
 const base = createBoss({

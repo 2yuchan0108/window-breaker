@@ -7,7 +7,7 @@ import { calmWindow, sweep } from './boss.js';
 import { clearOverlays } from './overlays.js';
 import { saveCheckpoint } from './checkpoint.js';
 import { huntLoop, pressureLoop, heated, ZONERS } from './patterns.js';
-import { wave, row, gates, tunnelRings, checker, blooms } from './stages.js';
+import { theme, supply, wave, row, gates, tunnelRings, checker, blooms } from './stages.js';
 
 export const ARCADE_STAGE = 4; // world.stageIndex / 저장의 stage
 export const ARCADE_BOSSES = ['crane', 'beat', 'hiscore'];
@@ -21,26 +21,15 @@ const BOSS_INTRO = [
   { warning: '최고 기록이 갱신된다', music: 'hiscoreBoss' }
 ];
 
-function* theme(w, title, subtitle) {
-  w.emit('banner', { title, subtitle, duration: 2, style: 'spell' });
-  w.emit('sfx', { name: 'coin' });
-  yield 1.2;
-}
-
-// 보급품은 지금 플레이어가 있는 곳으로
-function supply(w, ...kinds) {
-  kinds.forEach((kind, i) => w.spawnItem(kind, w.player.x + (i - (kinds.length - 1) / 2) * 50, w.player.y, 700));
-}
-
 // ── 구간별 웨이브 ──
 export const ARCADE_WAVES = [
   // 구간 1: 오락실에 들어선다. 동전과 티켓에 익숙해지고, 조이스틱을 만난다.
   function* (w) {
-    yield* theme(w, '동전 투입', '튀어 오르는 동전');
+    yield* theme(w, '동전 투입', '튀어 오르는 동전', 'coin');
     yield* wave(w, row('token', 3, -0.4), 9);
     yield* wave(w, [['stick', 0, -0.35], ['token', -0.7, 0.3, {}, 1.0], ['token', 0.7, 0.3, {}, 0.2]], 12);
     w.spawnItem('power', 0, 40, 900);
-    yield* theme(w, '티켓 코너', '종이띠가 길게 놓인다');
+    yield* theme(w, '티켓 코너', '종이띠가 길게 놓인다', 'coin');
     yield* wave(w, [['ticket', 0, -0.55], ...row('token', 2, 0.3, 0.4)], 13);
     yield* gates(w, 2, COLOR);
     yield* wave(w, [['turret', 0, -0.5], ['token', -0.65, 0.2, {}, 0.6], ['token', 0.65, 0.2, {}, 0.2]], 13);
@@ -53,12 +42,12 @@ export const ARCADE_WAVES = [
   },
   // 구간 2: 핀볼과 슬롯머신. 한 번에 둘씩.
   function* (w) {
-    yield* theme(w, '핀볼 코너', '벽에 튕겨 온다');
+    yield* theme(w, '핀볼 코너', '벽에 튕겨 온다', 'coin');
     yield* wave(w, [['pinball', -0.5, -0.3], ['pinball', 0.5, -0.3, {}, 0.8], ['slot', 0, -0.65, {}, 0.6]], 13);
     yield* wave(w, [['slot', 0, -0.6], ['ticket', 0.7, 0.1, {}, 1.2]], 14);
     yield* gates(w, 3, '#b48cff');
     w.spawnItem('power', 0, 40, 900);
-    yield* theme(w, '슬롯 코너', '멈춘 그림이 공격이다');
+    yield* theme(w, '슬롯 코너', '멈춘 그림이 공격이다', 'coin');
     yield* wave(w, [['pinball', -0.6, -0.4], ['stick', 0.5, -0.3, {}, 0.7], ['slot', 0, -0.62, {}, 1.2]], 14);
     yield* blooms(w, 2, '#4de1ff');
     yield* wave(w, [['stick', -0.6, -0.4], ['stick', 0.6, -0.4, {}, 1.2], ...row('token', 3, 0.3, 0.3)], 13);
@@ -70,7 +59,7 @@ export const ARCADE_WAVES = [
   },
   // 구간 3: 오락실이 한꺼번에 켜진다. 모든 몹이 섞인다.
   function* (w) {
-    yield* theme(w, '개점 시간', '모든 기계가 켜졌다');
+    yield* theme(w, '개점 시간', '모든 기계가 켜졌다', 'coin');
     yield* wave(w, [['stick', -0.5, -0.4], ['slot', 0.1, -0.65, {}, 0.5], ['token', -0.7, 0.3, {}, 0.5], ['token', 0.7, 0.3, {}, 0.2]], 13);
     yield* blooms(w, 2, '#ffd23f');
     yield* wave(w, [['pinball', -0.55, -0.3], ['pinball', 0.55, -0.3, {}, 0.8], ['ticket', 0, 0.2, {}, 0.6], ...row('token', 3, 0.35, 0.25)], 13);

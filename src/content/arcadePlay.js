@@ -10,8 +10,8 @@
 //   박자선 = 선이 박자에 맞춰 켜지고 꺼진다(꺼진 순간에만 건널 수 있다)
 // 모두 평범한 장판(예고 ≥ 1초)이고 판정은 world.js 의 것이다. 경로 계산은 순수 함수라 테스트한다.
 import { clamp, lerp } from '../core/shared.js';
+import { warnTime } from './patterns.js';
 
-const warnTime = (w, warn) => warn / Math.sqrt(w.diff.bulletSpeed);
 const SIM_DT = 1 / 60;
 
 // ── 공통: 경로를 따라가는 장판 ──

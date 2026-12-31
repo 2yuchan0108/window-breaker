@@ -1,6 +1,6 @@
 // 플레이어 평면(z=0)의 장판과 레이저: 예고 → 발사
 import { TAU, clamp, project } from '../core/shared.js';
-import { rgba, mix, FONT_UI } from './util.js';
+import { rgba, mix } from './util.js';
 import { drawGlow } from './sprites.js';
 import { isLineStyle, isCircleStyle, isRectStyle, capsulePath, ghostLine, ghostCircle, ghostRect, fireLine, fireCircle, fireRect } from './hazardStyles.js';
 import { drawWarnLife, drawFireLife } from './hazardLife.js';

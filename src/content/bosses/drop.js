@@ -2,7 +2,7 @@
 // 지운 것은 지운 뒤로 일정 피해를 주면 되돌아온다. 마지막은 DROP DATABASE.
 import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss } from '../boss.js';
-import { pace, shot, vBeam, hBeam, predict, pressure, fierce, huntClear, movingBeam } from '../patterns.js';
+import { pace, shot, vBeam, hBeam, predict, bossLayers, huntClear, movingBeam } from '../patterns.js';
 import { ready, asking, moveTo, acting } from '../network.js';
 import { queryLoop, makeRoom } from '../query.js';
 
@@ -230,8 +230,7 @@ function* cascade(w, e) {
 }
 
 const layers = () => [
-  pressure({ cycle: 2.4, color: '#ff9aa2' }),
-  fierce(['cage', 'snipe', 'cut'], { every: 1.1, delay: 2.5 })
+  ...bossLayers('#ff9aa2', { aim: 2.4, hunt: 1.1 })
 ];
 
 function begin(w, e) {

@@ -10,9 +10,8 @@ import { spawnIdiot, spawnBomb, BOMB_TIME } from '../overlays.js';
 import { BOMB_TARGETS, spawnWorm } from '../virus.js';
 import { spawnPackets, ready, moveTo, pose, acting } from '../network.js';
 import { queryRound } from '../query.js';
-import { amount, pace, aimed, ring, shot, predict, swirl, movingZone, movingBeam, rotatingBeam } from '../patterns.js';
+import { warnTime, amount, pace, aimed, ring, shot, predict, swirl, movingZone, movingBeam, rotatingBeam } from '../patterns.js';
 
-const warnTime = (w, sec) => sec / Math.sqrt(w.diff.bulletSpeed);
 const home = (e) => { e.data.override = null; };
 
 // 사각 칸 장판 (퍼지는 감염, 시간 분할)

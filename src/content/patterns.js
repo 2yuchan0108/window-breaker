@@ -466,6 +466,11 @@ export const hunter = (types, opt = {}) => (w, e) => huntLoop(w, () => muzzle(e)
 export const heated = (w, every) => every * (w.diff.heat ?? 1);
 export const fierce = (types, { every = 1, delay } = {}) => (w, e) =>
   huntLoop(w, () => muzzle(e), types, { every: heated(w, every * gapOf(e, 'hunt')), delay });
+// 보스 공통 층 한 벌: 조준 압박(aim 초 주기) + 추적 공격(hunt 초 간격). 보스마다 색·주기·종류만 다르다.
+export const bossLayers = (color, { aim, hunt, types = ['cage', 'snipe', 'cut'], delay = 2.5 }) => [
+  pressure({ cycle: aim, color }),
+  fierce(types, { every: hunt, delay })
+];
 export const ZONERS = ['strike', 'rail'];
 
 // e.data[flag] 가 참인 동안에는 층을 멈춘다(창 분할, 버퍼링 등).

@@ -4,7 +4,7 @@ import { VIEW, TAU, clamp } from '../../core/shared.js';
 import { createBoss, windowCmd } from '../boss.js';
 import { setup, hover } from '../enemies.js';
 import { ready, asking, moveTo, pose, acting } from '../network.js';
-import { amount, pace, aimed, ring, wall, vBeam, hBeam, safeX, safeY, predict, pressure, fierce, huntClear, movingZone } from '../patterns.js';
+import { amount, pace, aimed, ring, wall, vBeam, hBeam, safeX, safeY, predict, bossLayers, huntClear, movingZone } from '../patterns.js';
 import { queryLoop } from '../query.js';
 
 const COLOR = '#ffd166';
@@ -168,8 +168,7 @@ function* fullRestore(w, e) {
 
 const layers = () => [
   tapes,
-  pressure({ cycle: 1.6, color: '#ffe29a' }),
-  fierce(['cage', 'snipe', 'cut'], { every: 0.45, delay: 2.5 })
+  ...bossLayers('#ffe29a', { aim: 1.6, hunt: 0.45 })
 ];
 
 const base = createBoss({

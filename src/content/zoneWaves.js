@@ -1,7 +1,7 @@
 // 스테이지 4 의 웨이브: 터미널, 구역 1 「바이러스」, 2 「네트워크」, 3 「하드웨어」, 4 「데이터베이스」. 구역마다 보스 앞에 하나씩.
 // 논리 폭탄이 떠 있는 동안에는 대상 몹이 함께 나온다: 그 몹은 피해서 나머지만 골라 쏜다.
 import { VIEW } from '../core/shared.js';
-import { wave, row, gates, tunnelRings, checker, scanLines, blooms } from './stages.js';
+import { theme, supply, wave, row, gates, tunnelRings, checker, scanLines, blooms } from './stages.js';
 import { spawnIdiot, spawnBomb } from './overlays.js';
 import { spawnWorm } from './virus.js';
 import { queryRound } from './query.js';
@@ -33,17 +33,6 @@ export function* terminalWaves(w) {
 }
 
 // 구간 안의 소제목 배너. 잠깐 숨을 돌릴 틈이 된다.
-function* theme(w, title, subtitle) {
-  w.emit('banner', { title, subtitle, duration: 2, style: 'spell' });
-  w.emit('sfx', { name: 'glitch' });
-  yield 1.2;
-}
-
-// 보급품은 지금 플레이어가 있는 곳으로 보낸다(긴 구간에서 놓치지 않게).
-function supply(w, ...kinds) {
-  kinds.forEach((kind, i) => w.spawnItem(kind, w.player.x + (i - (kinds.length - 1) / 2) * 50, w.player.y, 700));
-}
-
 // 웜 행렬: 좌우에서 번갈아 줄지어 지나간다.
 function* wormParade(w, rows, gap = 2.2) {
   for (let i = 0; i < rows.length; i++) {
