@@ -636,14 +636,6 @@ body.playing #game, body.playing #ui { cursor: none; }
 .ico.drop { border-radius: 2px; background: conic-gradient(#ff5a4a 0 25%, transparent 0 50%, #ff5a4a 0 75%, transparent 0); border: 1px solid #ff5a4a; }
 
 /* 지원 아이콘 */
-.ico.pixel { border-radius: 0; background: linear-gradient(#ff4fd8 0 0) 0 0 / 8px 8px no-repeat, linear-gradient(#5a2060 0 0) 10px 0 / 8px 8px no-repeat, linear-gradient(#5a2060 0 0) 0 10px / 8px 8px no-repeat, linear-gradient(#5a2060 0 0) 10px 10px / 8px 8px no-repeat; }
-.ico.select { border-radius: 0; border: 2px dashed #e8f0ff; background: rgba(232, 240, 255, 0.18); }
-.ico.scan { border-radius: 0; background: repeating-linear-gradient(0deg, #4df3ff 0 3px, #06303a 3px 6px); }
-.ico.burn { border-radius: 3px; border: 2px dashed #ffb347; background: radial-gradient(#ffb347 0 3px, transparent 4px); }
-.ico.mosaic { border-radius: 0; background: conic-gradient(#ff4fd8 0 25%, #5a2060 0 50%, #ff4fd8 0 75%, #5a2060 0); }
-.ico.tear { border-radius: 0; background: linear-gradient(#4df3ff 0 0) 0 0 / 14px 8px no-repeat, linear-gradient(#4df3ff 0 0) 4px 10px / 14px 8px no-repeat; }
-.ico.mirror { border-radius: 50%; border: 2px solid #c8b6ff; background: linear-gradient(135deg, transparent 40%, #fff 40% 55%, transparent 55%); }
-.ico.crack { border-radius: 0; background: linear-gradient(60deg, transparent 45%, #e8e0ff 45% 55%, transparent 55%), linear-gradient(-50deg, transparent 45%, #c8b6ff 45% 52%, transparent 52%); border: 1px solid #c8b6ff; }
 .ico.sp { border: 2px dashed #fff; }
 .ico.sp-shield { border-radius: 3px 3px 50% 50%; border: 2px solid #46d9ff; background: #0a1024; }
 .ico.sp-scan { border-radius: 0; background: linear-gradient(#5dffc0 0 0) center / 6px 16px no-repeat, linear-gradient(#5dffc0 0 0) center / 16px 6px no-repeat; }
@@ -651,14 +643,15 @@ body.playing #game, body.playing #ui { cursor: none; }
 .ico.sp-helper { border-radius: 0; background: #ffc14d; clip-path: polygon(50% 5%, 95% 90%, 50% 68%, 5% 90%); }
 .ico.sp-restore { border: 2px solid #ff6fb5; border-right-color: transparent; background: radial-gradient(#ff6fb5 0 3px, transparent 4px); }
 
-/* 스테이지 6 안내 아이콘 */
+/* 스테이지 5 안내 아이콘 */
 .ico.token { border: 2px solid #ffd23f; background: radial-gradient(#ffd23f 0 2px, #2a1f05 3px); }
 .ico.stick { border-radius: 50% 50% 3px 3px; border: 2px solid #ff5a6e; background: radial-gradient(circle at 50% 30%, #ff5a6e 0 4px, transparent 5px), #2a0a10; }
 .ico.pinball { border: 3px double #4de1ff; background: radial-gradient(#4de1ff 0 2px, #07202a 3px); }
 .ico.slot { border-radius: 2px; border: 2px solid #b48cff; background: linear-gradient(90deg, #b48cff 0 4px, #1b1030 4px 7px, #b48cff 7px 11px, #1b1030 11px 14px, #b48cff 14px); }
 .ico.ticket { border-radius: 2px; border: 1px dashed #8cffd0; background: repeating-linear-gradient(90deg, #8cffd0 0 2px, #0a2a1f 2px 5px); }
 .ico.crane { border-radius: 2px; border: 2px solid #ff7a45; background: linear-gradient(#ff7a45 0 0) 8px 0 / 2px 8px no-repeat, radial-gradient(circle at 50% 70%, #ff7a45 0 3px, transparent 4px); }
+.ico.hiscore { border-radius: 2px; border: 2px solid #ff4f9a; background: linear-gradient(#fff 0 0) 3px 3px / 5px 2px no-repeat, linear-gradient(#fff 0 0) 3px 3px / 2px 5px no-repeat, linear-gradient(#fff 0 0) 10px 3px / 2px 5px no-repeat, linear-gradient(#fff 0 0) 3px 8px / 9px 2px no-repeat, #2a0a1a; }
+.ico.panel { border-radius: 2px; border: 2px solid #4dc3ff; background: radial-gradient(#ff5a6e 0 2px, transparent 3px) 2px 2px / 8px 8px, radial-gradient(#ffd23f 0 2px, transparent 3px) 6px 6px / 8px 8px, #07202a; }
+.ico.wipe { border-radius: 2px; border: 2px solid #ff4f9a; background: linear-gradient(#0b0612 0 0) center / 8px 6px no-repeat, #ff4f9a; }
+.ico.slide { border-radius: 50% 50% 3px 3px; border: 2px solid #ff9ec8; background: radial-gradient(circle at 70% 30%, #ff9ec8 0 3px, transparent 4px), #2a0a1a; }
 .ico.beat { border-radius: 2px; border: 2px solid #b6ff3d; background: linear-gradient(90deg, #b6ff3d 0 3px, transparent 3px 5px, #b6ff3d 5px 8px, transparent 8px 12px, #b6ff3d 12px 14px, transparent 14px); }
-.ico.jackpot { border: 2px solid #ffe14d; background: radial-gradient(circle at 35% 40%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 65% 40%, #fff 0 1.5px, transparent 2px), radial-gradient(#ffe14d 0 8px, #2a2005 9px); }
-.ico.bone { border-radius: 4px; height: 8px; margin-top: 7px; border: 2px solid #f4f1e6; background: #f4f1e6; box-shadow: -3px 0 0 -1px #f4f1e6, 3px 0 0 -1px #f4f1e6; }
-.ico.gravity { border-radius: 0; border: 0; background: linear-gradient(#ffe14d 0 0) 8px 1px / 2px 12px no-repeat, linear-gradient(135deg, transparent 5px, #ffe14d 5px 7px, transparent 7px) 3px 9px / 9px 9px no-repeat, linear-gradient(225deg, transparent 5px, #ffe14d 5px 7px, transparent 7px) 6px 9px / 9px 9px no-repeat; }

@@ -28,6 +28,14 @@ export function createRng(seed = Date.now() >>> 0) {
   next.int = (a, b) => Math.floor(next.range(a, b + 1));
   next.pick = (arr) => arr[Math.floor(next() * arr.length)];
   next.sign = () => (next() < 0.5 ? -1 : 1);
+  // 제자리에서 섞고 돌려준다(Fisher–Yates)
+  next.shuffle = (arr) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(next() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
   return next;
 }
 

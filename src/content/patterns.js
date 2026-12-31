@@ -493,7 +493,7 @@ export function* haloLoop(w, source, { every = 1.6, R = 140, n = 12, delay = 1.5
 export const halo = (opt) => (w, e) => haloLoop(w, () => muzzle(e), opt);
 
 // ── 장판 / 레이저 (플레이어 평면). 선 레이저의 발사음은 엔진이 낸다. ──
-const warnTime = (w, warn) => warn / Math.sqrt(w.diff.bulletSpeed);
+export const warnTime = (w, warn) => warn / Math.sqrt(w.diff.bulletSpeed);
 
 function hazard(w, o) {
   // 쿼리가 떠 있는(곧 뜨는) 동안에는 안전한 칸을 가리지 않도록 다른 장판을 만들지 않는다

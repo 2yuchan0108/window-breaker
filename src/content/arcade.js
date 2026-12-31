@@ -1,13 +1,12 @@
-// 스테이지 6 「아케이드」의 몹: 토큰, 조이스틱, 핀볼, 슬롯머신, 티켓 배출기.
+// 스테이지 5 「아케이드」의 몹: 토큰, 조이스틱, 핀볼, 슬롯머신, 티켓 배출기.
 // 모두 등장 보호(guard)와 사격 예고(telegraph)를 쓴다. 각자 오락실 부품의 "규칙"이 곧 공격이다(`arcadePlay.js`):
 //   토큰 = 던져 올린 동전이 비틀거리며 안으로 조여 든다(나선), 조이스틱 = 스틱을 기울인 순서대로 유령이 격자를 걷는다,
 //   핀볼 = 공이 벽과 범퍼에 튕긴다(경로가 점선으로 미리 보인다), 슬롯 = 멈춘 릴의 그림 칸이 위험하다,
 //   티켓 = 종이띠가 구불구불 뽑혀 나와 쌓인다.
 import { clamp } from '../core/shared.js';
-import { setup, hover, telegraph } from './enemies.js';
+import { setup, hover, telegraph, glide } from './enemies.js';
 import { pace, aimed, predict, shot, flightTime } from './patterns.js';
 import { ready } from './network.js';
-import { glide } from './display.js';
 import { coinSpin, pinballRun, ghostWalk, pickInputs, reelCells, tapeFeed, GRID_COLS, REEL_ROWS } from './arcadePlay.js';
 
 export const ARCADE_COLORS = { token: '#ffd23f', stick: '#ff5a6e', pinball: '#4de1ff', slot: '#b48cff', ticket: '#8cffd0' };

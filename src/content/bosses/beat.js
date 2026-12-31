@@ -1,11 +1,11 @@
-// 스테이지 6 둘째 보스: BEAT(리듬 게임기). 박자에 맞춰 레인에 음표가 떨어지고, 판정선이 훑고, 스피커가 저음을 쏜다.
+// 스테이지 5 둘째 보스: BEAT(리듬 게임기). 박자에 맞춰 레인에 음표가 떨어지고, 판정선이 훑고, 스피커가 저음을 쏜다.
 // 3 페이즈: 예열 → 고조 → 피버. 음표는 박자 순서대로 하나씩 예고되므로 다음 칸을 미리 읽을 수 있다.
 //   data: beat = 마지막 박자 이후 시간(스프라이트가 스피커를 울린다), lane = 방금 켜진 레인들
 import { clamp } from '../../core/shared.js';
 import { createBoss, windowCmd, calmWindow } from '../boss.js';
 import { ready, moveTo, acting } from '../network.js';
 import { amount, aimed, predict } from '../patterns.js';
-import { layers, conductor } from './displayKit.js';
+import { layers, conductor } from './bossKit.js';
 import { beatGates } from '../arcadePlay.js';
 
 const COLOR = '#b6ff3d';

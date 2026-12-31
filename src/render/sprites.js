@@ -135,19 +135,6 @@ const painters = {
     tri(BODY * 0.68);
     g.fillStyle = mix(color, '#ffffff', 0.75); g.fill();
   },
-  // 디스플레이 구역의 네모 탄: 어두운 칸 + 색 테두리 + 밝은 속
-  pixel(g, color) {
-    halo(g, color, 0, 0, BODY * 1.8, 0.55);
-    const sq = (h) => { g.beginPath(); g.rect(-h, -h, h * 2, h * 2); };
-    sq(BODY * 1.02);
-    g.fillStyle = 'rgba(10,4,20,0.85)'; g.fill();
-    sq(BODY * 0.92);
-    g.fillStyle = color; g.fill();
-    sq(BODY * 0.56);
-    g.fillStyle = mix(color, '#ffffff', 0.7); g.fill();
-    sq(BODY * 0.26);
-    g.fillStyle = '#ffffff'; g.fill();
-  },
   // 아케이드의 동전 탄: 톱니 테두리의 금화
   coin(g, color) {
     halo(g, color, 0, 0, BODY * 1.8, 0.55);
@@ -158,19 +145,6 @@ const painters = {
     g.strokeStyle = mix(color, '#ffffff', 0.7); g.lineWidth = BODY * 0.12;
     g.beginPath(); g.arc(0, 0, BODY * 0.66, 0, TAU); g.stroke();
     g.fillStyle = '#ffffff'; g.fillRect(-BODY * 0.07, -BODY * 0.34, BODY * 0.14, BODY * 0.68);
-  },
-  // 뼈: 길이 방향 = +x. 양 끝이 둥근 마디 둘
-  bone(g, color) {
-    halo(g, color, 0, 0, BODY * 1.6, 0.4);
-    const L = BODY * 1.5;
-    const k = BODY * 0.5;
-    g.beginPath();
-    g.rect(-L, -k * 0.38, L * 2, k * 0.76);
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { g.moveTo(sx * L + k * 0.6, sy * k * 0.62); g.arc(sx * L, sy * k * 0.62, k * 0.6, 0, TAU); }
-    g.fillStyle = color; g.fill();
-    g.lineWidth = 3; g.strokeStyle = 'rgba(10,4,20,0.8)'; g.stroke();
-    g.fillStyle = mix(color, '#ffffff', 0.7);
-    g.fillRect(-L * 0.8, -k * 0.12, L * 1.6, k * 0.24);
   },
   // 길이 방향 = +x
   needle(g, color) {

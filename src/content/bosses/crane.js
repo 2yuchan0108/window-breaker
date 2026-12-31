@@ -1,11 +1,11 @@
-// 스테이지 6 첫 보스: CRANE(크레인 게임기). 레일 위에서 집게가 실제로 좌우로 달리고, 내려와서 집는다.
+// 스테이지 5 첫 보스: CRANE(크레인 게임기). 레일 위에서 집게가 실제로 좌우로 달리고, 내려와서 집는다.
 // 3 페이즈: 집기 → 고장 → 보너스. 뒤로 갈수록 앞 페이즈의 공격이 하나씩 합쳐진다.
 //   data: claw = 집게가 내려간 정도 0..1, open = 집게가 벌어진 정도(스프라이트), lift = 창을 집어 올리는 중
 import { clamp } from '../../core/shared.js';
 import { createBoss, windowCmd, calmWindow } from '../boss.js';
 import { ready, moveTo, acting } from '../network.js';
 import { amount, aimed, predict, movingBeam, movingZone, rotatingBeam } from '../patterns.js';
-import { layers, conductor } from './displayKit.js';
+import { layers, conductor } from './bossKit.js';
 import { beltLanes, blockStack, BLOCK_WARN, BLOCK_GAP } from '../arcadePlay.js';
 
 const COLOR = '#ff7a45';

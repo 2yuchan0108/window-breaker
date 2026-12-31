@@ -16,14 +16,12 @@ export const BURST = 0.3;        // 발동: 충격 고리가 번지는 시간
 // 스타일별 소멸 모양. n: 조각 수, size: 조각 크기, speed: 흩어지는 속도, kind: 'sq'(네모) | 'paper'(긴 종이) | 'dash'(금), life: 잔상 시간, collapse: 폭이 오므라드는 정도
 const FX = {
   default: { n: 12, size: 4, speed: 90, kind: 'sq', life: 0.36, collapse: 0.8 },
-  bone: { n: 14, size: 3.2, speed: 80, kind: 'sq', life: 0.32, collapse: 0.5 },
   note: { n: 12, size: 7, speed: 120, kind: 'paper', life: 0.34, collapse: 0.7, drift: 'down' },
   ticket: { n: 14, size: 7, speed: 100, kind: 'paper', life: 0.4, collapse: 0.7, drift: 'along' },
-  scan: { n: 4, size: 3, speed: 40, kind: 'sq', life: 0.3, collapse: 0.95 },
-  crack: { n: 14, size: 7, speed: 130, kind: 'dash', life: 0.4, collapse: 0.4 },
-  field: { n: 0, size: 0, speed: 0, kind: 'sq', life: 0.22, collapse: 0, quiet: true },
   reel: { n: 8, size: 5, speed: 90, kind: 'sq', life: 0.34, collapse: 0.6 },
   brick: { n: 10, size: 6, speed: 130, kind: 'sq', life: 0.38, collapse: 0.5 },
+  seg: { n: 8, size: 3.4, speed: 70, kind: 'sq', life: 0.32, collapse: 0.5 },
+  pad: { n: 10, size: 6, speed: 110, kind: 'sq', life: 0.36, collapse: 0.5 },
   belt: { n: 6, size: 4, speed: 60, kind: 'sq', life: 0.3, collapse: 0.8 }
 };
 export const fxOf = (style) => FX[style] ?? FX.default;
@@ -407,14 +405,6 @@ function drawGhost(ctx, g, view, F) {
   ctx.strokeStyle = rgba(light, a);
   ctx.lineWidth = 1.5 + 2.5 * e;
   ctx.strokeRect(x0, y0, w, h);
-  if (g.s.style === 'scan') {
-    // 주사선: 가는 한 줄로 오므라들며 양끝으로 빨려 나간다
-    ctx.strokeStyle = rgba('#ffffff', 0.8 * e);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(bw * 0.5 * u, 0); ctx.lineTo(bw - bw * 0.5 * u, 0);
-    ctx.stroke();
-  }
   if (shards) {
     const n = Math.min(shards, f.kind === 'line' ? clamp(Math.round(bw / 55), fx.n, fx.n + 8) : fx.n);
     budget -= n;

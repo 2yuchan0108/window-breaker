@@ -20,14 +20,10 @@ import { deadlock, deadtwin } from './bosses/deadlock.js';
 import { backup, backupdisk } from './bosses/backup.js';
 import { drop } from './bosses/drop.js';
 import { kernel } from './bosses/kernel.js';
-import { DISPLAY_ENEMIES } from './display.js';
-import { mosaic } from './bosses/mosaic.js';
-import { vsync } from './bosses/vsync.js';
-import { glass } from './bosses/glass.js';
 import { ARCADE_ENEMIES } from './arcade.js';
 import { crane } from './bosses/crane.js';
 import { beat } from './bosses/beat.js';
-import { jackpot } from './bosses/jackpot.js';
+import { hiscore } from './bosses/hiscore.js';
 
 export { DIFFICULTIES } from './difficulty.js';
 export { createDirector } from './director.js';
@@ -40,6 +36,5 @@ export const ENEMY_TYPES = {
   ...HARDWARE_ENEMIES, cpucore, cpu, gpu, power,
   ...DATABASE_ENEMIES, deadtwin, backupdisk, deadlock, backup, drop,
   kernel,
-  ...DISPLAY_ENEMIES, mosaic, vsync, glass,
-  ...ARCADE_ENEMIES, crane, beat, jackpot
+  ...ARCADE_ENEMIES, crane, beat, hiscore
 };
